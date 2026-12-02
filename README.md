@@ -14,7 +14,7 @@ music, the tests and this README.
 There are no asset files. No PNGs, no WAVs, no fonts and no game engine. The images in `docs/` are
 screenshots. It runs as a native Mac app and in the browser.
 
-![Gameplay: autumn woods, a bridge at dusk, snowfield and boss fight](docs/gameplay.gif)
+![Gameplay: autumn woods, a shrine in the snow, woods at night and the boss fight](docs/gameplay.gif)
 
 The Great Lantern has gone cold and the nights are getting longer. Cross a procedurally generated island, win back
 three embers from three shrines, and relight it before the Hollow King stops you.
@@ -22,7 +22,7 @@ three embers from three shrines, and relight it before the Hollow King stops you
 | | |
 |---|---|
 | ![Title screen](docs/title.png) | ![The Cinderwood](docs/cinderwood.png) |
-| ![Rimefell at night](docs/rimefell.png) | ![The Hollow King](docs/boss.png) |
+| ![The shrine in Rimefell](docs/rimefell.png) | ![The Hollow King](docs/boss.png) |
 
 ## Play it in a browser
 
@@ -146,7 +146,7 @@ The ground is coloured per pixel from noise-warped tile boundaries, which is why
 action.
 
 **A world generator.** Every seed gives an island with a village, three biomes, three walled shrines and bridged paths
-between them.
+between them. Islands can be made up to 512 tiles wide, and the largest draws as fast as the smallest.
 
 ![The in-game map of one generated island](docs/map.png)
 

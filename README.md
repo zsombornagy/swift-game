@@ -1,0 +1,129 @@
+# Emberwick
+
+**A pixel-art fantasy adventure in pure Swift, built entirely with AI.**
+
+I had the idea and set the direction. [Claude Code](https://claude.com/claude-code), running Claude Opus 5.5, wrote
+everything in this repository: the engine, the game, every pixel, every note of music, the tests and this README.
+
+There are no asset files. No PNGs, no WAVs, no fonts and no game engine. The images in `docs/` are screenshots.
+
+![Gameplay: meadow, shrine, snowfield and boss fight](docs/gameplay.gif)
+
+The Great Lantern has gone cold and the nights are getting longer. Cross a procedurally generated island, win back
+three embers from three shrines, and relight it before the Hollow King stops you.
+
+| | |
+|---|---|
+| ![Title screen](docs/title.png) | ![The Cinderwood](docs/cinderwood.png) |
+| ![Rimefell at night](docs/rimefell.png) | ![The Hollow King](docs/boss.png) |
+
+## Build it on a Mac
+
+You need macOS 13 or later and Swift 6, which comes with Xcode 16 or later.
+
+```sh
+brew install sdl2 pkg-config
+git clone <this repository> emberwick
+cd emberwick
+swift run -c release Emberwick
+```
+
+To work on it in Xcode, open `Package.swift` and run the `Emberwick` scheme.
+
+<details>
+<summary>If the build cannot find SDL</summary>
+
+- `'SDL.h' file not found` or `library 'SDL2' not found`: check that `pkg-config --cflags --libs sdl2` prints paths.
+  If it does not, run `brew reinstall sdl2 pkg-config`.
+- In Xcode only: Xcode does not always see Homebrew's `pkg-config`. Launch it from a terminal with `xed .`, or build
+  with `swift run`.
+- `prohibited flag(s)` is a harmless warning about a define in SDL's own configuration.
+
+</details>
+
+On Debian 13 the equivalent is `sudo apt install swiftlang libsdl2-dev pkg-config`.
+
+## Play
+
+| Keys | Gamepad | |
+|---|---|---|
+| WASD or arrows | Left stick | Move |
+| J or Space | X | Swing. It can also knock projectiles out of the air |
+| K or Shift | B | Roll. Nothing can hurt you mid-roll |
+| E | A | Talk, read, open |
+| M or Tab | Back | Map |
+| Esc | Start | Pause |
+| F / N | | Fullscreen / mute |
+
+```sh
+swift run -c release Emberwick --demo       # watch the autopilot play
+swift run -c release Emberwick --seed 1234  # a different island
+swift run -c release Emberwick --random     # any island
+```
+
+## What the AI built
+
+**A software renderer.** The game draws into a 384x216 buffer of palette indices. Water moves by cycling palette
+entries. Lamps, dusk and night are a per-pixel light buffer, quantized into eight bands with ordered dithering so the
+lighting stays pixel art. A frame takes about half a millisecond to simulate and draw on one core.
+
+**Art written as text.** Characters and monsters are typed out, one character per pixel:
+
+```
+.....KKKKKK.....
+....KcCCCccK....
+...KcCCccccUK...
+..KcCccccccUUK..
+..KcCkkkkkkcUK..
+..KcknFFFFnkUK..
+..KckFKFFKFkUK..
+```
+
+Trees, rocks, houses and terrain are painted by code. The ground is coloured per pixel from noise-warped tile
+boundaries, which is why the coastlines do not look like a grid.
+
+**A synthesizer.** Pulse, triangle and noise voices with an echo, plus a small tracker with five songs that follow the
+action.
+
+**A world generator.** Every seed gives an island with a village, three biomes, three walled shrines and bridged paths
+between them.
+
+![The in-game map of one generated island](docs/map.png)
+
+**A bot that finishes the game.** The autopilot sends the same `Input` a player does. It explores, shops, dodges,
+clears the shrines and beats the boss.
+
+## How the AI checked its own work
+
+The whole game ran headless in a Linux sandbox, so Claude could play it and look at it while building it.
+
+- **It looked at screenshots.** `--capture` writes frames to disk. Reading them turned up map markers that did not line
+  up with the shrines, a pause menu that was too hard to read, and a boss who could hide behind a house.
+- **It proved worlds can be finished.** The tests generate 200 islands and check that every shrine, villager and chest
+  is reachable, then play four full games from title screen to victory.
+- **It used the bot to tune difficulty.** In the first version the bot won 40 games out of 40 in about two minutes each,
+  so the shrines, the boss and the prices were all made tougher.
+
+```sh
+swift test
+```
+
+## Layout
+
+```
+Sources/
+  CSDL2/            Module map for the system SDL2 library
+  EmberwickCore/    The whole game. Does not know SDL exists
+    Support/        Vectors, random numbers, noise
+    Render/         Palette, canvas, font, lighting, scene and HUD drawing
+    Art/            Sprites as text, and procedural scenery
+    World/          Map data, world generation, terrain painting
+    Game/           Player, enemies, boss, dialogue, autopilot
+    Audio/          Synthesizer and music
+  Emberwick/        SDL2 shell: window, input, audio queue, main loop
+Tests/
+```
+
+SDL2 is only the window layer. It opens the window, reads the keyboard and gamepad, and accepts finished pixels and
+audio samples. The simulation runs at a fixed 60 steps a second and is deterministic: the same seed and the same input
+always give the same game.

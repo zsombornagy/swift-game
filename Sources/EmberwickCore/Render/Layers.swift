@@ -30,11 +30,18 @@ extension Game {
             for y in max(0, dy)..<min(Game.height, Game.layerHeight + dy) {
                 for x in max(0, dx)..<min(Game.width, Game.layerWidth + dx) {
                     let c = layer[(y - dy) * Game.layerWidth + x - dx]
-                    if c != 0 { out[y * Game.width + x] = c }
+                    if c != 0 { out[y * Game.width + x] = blend(c, over: out[y * Game.width + x]) }
                 }
             }
         }
         for i in out.indices where layers.ui[i] != 0 { out[i] = layers.ui[i] }
         return out
+    }
+
+    private func blend(_ top: UInt32, over under: UInt32) -> UInt32 {
+        let a = top >> 24
+        if a == 255 { return top }
+        func mix(_ shift: UInt32) -> UInt32 { ((((top >> shift) & 255) * a + ((under >> shift) & 255) * (255 - a)) / 255) << shift }
+        return 0xFF00_0000 | mix(16) | mix(8) | mix(0)
     }
 }

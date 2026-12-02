@@ -460,7 +460,7 @@ enum ItemArt {
     ]
     static let emberEmpty: Sprite = {
         var s = ember
-        s.pixels = s.pixels.map { $0 == 0 || $0 == Pal.ink ? $0 : Pal.shadow }
+        s.pixels = s.pixels.map { $0 == 0 || $0 == Pal.ink ? $0 : Pal.dusk }
         return s
     }()
     static let lantern = Sprite("""

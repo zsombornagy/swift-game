@@ -22,6 +22,7 @@ extension Game {
         drawProjectiles(cx, cy)
         drawParticles(cx, cy)
         drawWeather(cx, cy)
+        drawPrompt(cx, cy)
         swap(&canvas, &frontCanvas)
 
         switch phase {
@@ -29,7 +30,6 @@ extension Game {
         case .victory: drawVictory()
         default:
             drawHUD()
-            drawPrompt(cx + Game.margin, cy + Game.margin)
             if phase == .dialogue { drawDialogue() }
             if phase == .map { drawMap() }
             if phase == .paused { drawPause() }
@@ -42,9 +42,9 @@ extension Game {
             sky = RGB.mix(ambient, RGB(0.10, 0.08, 0.16), worldDim)
         }
         let table = lighting.table(ambient: sky, tick: tick, hurt: player.hurtFlash > 4)
-        lighting.resolve(canvas, table: table, originX: cx, originY: cy, into: &layers.back)
-        lighting.resolve(playerCanvas, table: table, originX: cx, originY: cy, into: &layers.player)
-        lighting.resolve(frontCanvas, table: table, originX: cx, originY: cy, into: &layers.front)
+        lighting.resolve(canvas, table: table, into: &layers.back)
+        lighting.resolve(playerCanvas, table: table, into: &layers.player)
+        lighting.resolve(frontCanvas, table: table, into: &layers.front)
         let base = Pal.cycled(tick: tick)
         for i in ui.pixels.indices {
             let c = Int(ui.pixels[i])
@@ -82,11 +82,13 @@ extension Game {
         list.sort { $0.y < $1.y }
         // Once the player is drawn, anything nearer goes on the front layer.
         var inFront = false
+        var prompted: Int?
+        if phase == .playing, case .npc(let i) = interactTarget { prompted = i }
         for d in list {
             switch d.what {
             case .prop(let i): drawProp(i, cx, cy)
             case .enemy(let i): drawEnemy(enemies[i], cx, cy)
-            case .npc(let i): drawNPC(npcs[i], cx, cy)
+            case .npc(let i): drawNPC(npcs[i], cx, cy, prompted: prompted == i)
             case .pickup(let i): drawPickup(pickups[i], cx, cy)
             case .player:
                 swap(&canvas, &playerCanvas)
@@ -98,7 +100,6 @@ extension Game {
         }
         if inFront { swap(&canvas, &frontCanvas) }
         if phase != .title && phase != .dead {
-            // A slow breath. Anything faster makes the dithered rim sparkle.
             let breath = sin(Float(tick) * 0.03) * 1.5
             lighting.add(x: Int(player.pos.x.rounded()) - cx, y: Int(player.pos.y.rounded()) - 8 - cy,
                          radius: player.lightRadius + breath, strength: 1.5)
@@ -108,24 +109,25 @@ extension Game {
     private func drawProp(_ id: Int, _ cx: Int, _ cy: Int) {
         let p = world.props[id]
         let x = p.tile.x * 16 + 8 - cx, y = p.tile.y * 16 + 16 - cy
-        func stand(_ s: Sprite, dy: Int = 0, shadow: Int = 0, opacity: Float = 1) {
+        func stand(_ s: Sprite, dy: Int = 0, shadow: Int = 0, translucent: Bool = false) {
             if shadow > 0 { canvas.shadow(x + 1, y - 2 + dy, shadow, max(2, shadow / 3)) }
-            canvas.blit(s, x - s.width / 2, y - s.height + dy, opacity: opacity)
+            canvas.blit(s, x - s.width / 2, y - s.height + dy, translucent: translucent)
         }
         switch p.kind {
         case .tree:
             let s = Scenery.trees[p.biome]![p.variant]
             let dx = player.pos.x - (p.tile.center.x), dy = Float(p.tile.y * 16 + 14) - player.pos.y
-            let hiding = phase != .title && abs(dx) < 17 && dy > 2 && dy < 42
-            stand(s, shadow: 12, opacity: hiding ? 0.45 : 1)
+            let hiding = phase != .title && phase != .dead && abs(dx) < 17 && dy > 2 && dy < 42
+            stand(s, shadow: 12, translucent: hiding)
         case .rock: stand(Scenery.rocks[p.biome]![p.variant], shadow: 8)
         case .bush: stand(Scenery.bushes[p.biome]![p.variant], shadow: 8)
         case .stump: stand(Scenery.stump, shadow: 7)
         case .tallGrass:
             guard p.active else { return }
-            let sway = Int((sin(Float(tick) * 0.04 + Float(p.tile.x) * 0.7 + Float(p.tile.y)) * 0.9).rounded())
             let s = Scenery.tallGrass[p.biome]![p.variant]
-            canvas.blit(s, x - s.width / 2 + sway, y - s.height)
+            // The phase varies across the field, so gusts travel through it.
+            let gust = sin(Float(tick) * 0.035 - Float(p.tile.x) * 0.5 - Float(p.tile.y) * 0.25)
+            canvas.blit(s, x - s.width / 2, y - s.height, bend: gust * 2)
         case .wall: stand(Scenery.walls[p.variant])
         case .gate: if p.active { stand(Scenery.gate, dy: -1) }
         case .torch:
@@ -254,7 +256,7 @@ extension Game {
         canvas.line(origin + dir * 4, origin + dir * 7, Pal.index("b"))
     }
 
-    private func drawNPC(_ n: NPC, _ cx: Int, _ cy: Int) {
+    private func drawNPC(_ n: NPC, _ cx: Int, _ cy: Int, prompted: Bool) {
         let x = Int(n.pos.x) - cx, y = Int(n.pos.y) - cy
         let s = [CharacterArt.elder, CharacterArt.smith, CharacterArt.baker, CharacterArt.child][n.role.rawValue]
         let bob = (tick / 32 + n.role.rawValue) & 1
@@ -266,7 +268,7 @@ extension Game {
             for yy in 0..<top.height { for xx in 0..<s.width { top[xx, yy] = s[xx, yy] } }
             canvas.blit(top, x - 8, y - s.height + 2)
         }
-        if n.talks == 0 && phase != .title {
+        if n.talks == 0 && phase != .title && !prompted {
             let b = (tick / 16) & 1
             canvas.text("!", x, y - 29 - b, Pal.ramp("YyO"), align: .center)
         }
@@ -296,12 +298,12 @@ extension Game {
         }
         if e.frozen > 0 { remap = .frozen }
         if e.flash > 3 { remap = .flash }
-        var opacity: Float = 1
-        if e.state == .spawning { opacity = 1 - Float(e.timer) / 45; remap = Remap(solid: "v") }
-        if e.kind == .king && bossIntro > 0 { opacity = 1 - Float(bossIntro) / 150 }
+        var rise: Float = 1
+        if e.state == .spawning { rise = 1 - Float(e.timer) / 45; remap = Remap(solid: "v") }
+        if e.kind == .king && bossIntro > 0 { rise = 1 - Float(bossIntro) / 150 }
         // Walkers bob as they move; flyers already do through z.
         let bob = e.kind == .husk || e.kind == .golem ? (e.age / 12) & 1 : 0
-        canvas.blit(sprite, x - sprite.width / 2 + jitter, y - sprite.height + 1 - lift - bob, flip: e.faceLeft, remap: remap, opacity: opacity)
+        canvas.blit(sprite, x - sprite.width / 2 + jitter, y - sprite.height + 1 - lift - bob, flip: e.faceLeft, remap: remap, rise: rise)
         if e.kind == .husk { lighting.add(x: x, y: y - 11, radius: e.state == .windup ? 34 : 16, strength: 0.7) }
         if e.kind == .golem && e.state == .recovering {
             for k in 0..<3 {

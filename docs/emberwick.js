@@ -42,8 +42,10 @@ function systemCalls(memory) {
 
 async function load() {
   let exports;
-  const response = await fetch("emberwick.wasm");
-  if (!response.ok) throw new Error(`emberwick.wasm: HTTP ${response.status}`);
+  // Always ask whether the cached copy is current, so page and game stay in step.
+  const response = await fetch("emberwick.wasm", { cache: "no-cache" });
+  // Safari reports status 0 for local files, even when it read them fine.
+  if (!response.ok && !(response.status === 0 && location.protocol === "file:")) throw new Error(`emberwick.wasm: HTTP ${response.status}`);
   const module = await WebAssembly.compile(await response.arrayBuffer());
   const wasi = systemCalls(() => exports.memory.buffer);
   const imports = {};
@@ -189,7 +191,7 @@ function present(game, layers, blend) {
 function fail(error) {
   console.error(error);
   message.hidden = false;
-  message.textContent = "Emberwick stopped working. Reload the page to start again.";
+  if (location.protocol !== "file:") message.textContent = "Emberwick stopped working. Reload the page to start again.";
 }
 
 try {

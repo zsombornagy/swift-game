@@ -48,6 +48,8 @@ extension Game {
         }
     }
 
+    /// Drawn into the world, not the interface, so that it stays put over its
+    /// subject while the camera glides. The player's lantern always lights it.
     func drawPrompt(_ cx: Int, _ cy: Int) {
         guard phase == .playing, let target = interactTarget else { return }
         let p: Vec2, label: String, above: Float
@@ -63,10 +65,10 @@ extension Game {
         }
         let text = "E  \(label)", w = Font.width(text) + 8
         let x = Int(p.x) - cx - w / 2, y = Int(p.y - above) - cy - 8
-        ui.rect(x, y - 2, w, 12, Pal.ink)
-        ui.rect(x + 1, y - 1, 10, 10, Pal.index("O"))
-        ui.text("E", x + 4, y + 1, [Pal.ink], outline: nil)
-        ui.text(label, x + 14, y + 1, [Pal.white], outline: nil)
+        canvas.rect(x, y - 2, w, 12, Pal.ink)
+        canvas.rect(x + 1, y - 1, 10, 10, Pal.index("O"))
+        canvas.text("E", x + 4, y + 1, [Pal.ink], outline: nil)
+        canvas.text(label, x + 14, y + 1, [Pal.white], outline: nil)
     }
 
     func drawDialogue() {
@@ -90,10 +92,6 @@ extension Game {
     }
 
     func drawTitle() {
-        for y in 0..<Game.height {
-            let edge = abs(Float(y) / Float(Game.height) - 0.5) * 1.5 - 0.22
-            for x in 0..<Game.width where bayer(x, y) < edge { ui.set(x, y, Pal.ink) }
-        }
         let bob = Int((sin(Float(tick) * 0.03) * 2).rounded())
         ui.text("EMBERWICK", Game.width / 2 + 2, 35 + bob, [Pal.index("r")], align: .center, scale: 5)
         ui.text("EMBERWICK", Game.width / 2, 32 + bob, Pal.ramp("WYyyOOoR"), align: .center, scale: 5)

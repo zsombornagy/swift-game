@@ -36,9 +36,9 @@ final class PresentationTests: XCTestCase {
         }
     }
 
-    /// Dithering must be glued to the world. If it is glued to the screen,
-    /// every shadow and light edge flickers as the camera scrolls.
-    func testScrollingDoesNotMakeDitheringFlicker() {
+    /// Light, shadow and ground must be glued to the world. Anything glued to
+    /// the screen flickers as the camera scrolls.
+    func testScrollingDoesNotFlicker() {
         let g = Game(seed: 7)
         g.enter(.playing)
         for night in [false, true] {
@@ -87,5 +87,32 @@ final class PresentationTests: XCTestCase {
             let jerk = ((views[i] - views[i - 1]) - (views[i - 1] - views[i - 2])).length
             XCTAssertLessThan(jerk, 0.25, "camera lurches at sample \(i)")
         }
+    }
+
+    func testBendingKeepsTheRootsStill() {
+        let grass = Scenery.tallGrass[.meadow]![0]
+        func draw(_ bend: Float) -> [[UInt8]] {
+            var c = Canvas(width: 24, height: grass.height)
+            c.blit(grass, 4, 0, bend: bend)
+            return (0..<c.height).map { Array(c.pixels[$0 * 24..<($0 + 1) * 24]) }
+        }
+        let still = draw(0), bent = draw(2)
+        XCTAssertEqual(Array(still.suffix(5)), Array(bent.suffix(5)))
+        XCTAssertNotEqual(still[2], bent[2])
+    }
+
+    /// The interface moves in whole pixels and the world does not, so anything
+    /// on the interface layer that tracks the world visibly shakes.
+    func testInterfaceIgnoresTheCamera() {
+        let g = Game(seed: 7)
+        g.enter(.playing)
+        g.player.pos = g.npcs[0].pos + Vec2(14, 0)
+        g.camera = g.player.pos
+        XCTAssertNotNil(g.interactTarget)
+        g.render()
+        let before = g.layers.ui
+        g.camera += Vec2(3, 2)
+        g.render()
+        XCTAssertEqual(before, g.layers.ui)
     }
 }

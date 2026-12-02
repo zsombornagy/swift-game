@@ -45,13 +45,6 @@ struct Sprite: Sendable {
     }
 }
 
-/// 4x4 ordered dither matrix, values 0..<16. Used for light, fades and shading.
-let bayer4: [UInt8] = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
-
-@inline(__always) func bayer(_ x: Int, _ y: Int) -> Float {
-    (Float(bayer4[(y & 3) * 4 + (x & 3)]) + 0.5) / 16
-}
-
 /// An indexed-color framebuffer and the handful of primitives the game needs.
 struct Canvas {
     let width: Int
@@ -80,32 +73,36 @@ struct Canvas {
         }
     }
 
-    /// `opacity` is resolved by ordered dithering: indexed color has no alpha.
-    /// The pattern is anchored to the sprite, so it does not crawl when scrolling.
-    mutating func blit(_ s: Sprite, _ dx: Int, _ dy: Int, flip: Bool = false,
-                       remap: Remap? = nil, opacity: Float = 1) {
-        let x0 = max(0, -dx), x1 = min(s.width, width - dx)
-        let y0 = max(0, -dy), y1 = min(s.height, height - dy)
-        guard x0 < x1, y0 < y1, opacity > 0 else { return }
+    /// `rise` below 1 shows the sprite climbing out of the ground. `bend` leans
+    /// it sideways by that many pixels at the top while the base stays put.
+    mutating func blit(_ s: Sprite, _ dx: Int, _ dy: Int, flip: Bool = false, remap: Remap? = nil,
+                       translucent: Bool = false, rise: Float = 1, bend: Float = 0) {
+        let rows = rise >= 1 ? s.height : max(0, Int(Float(s.height) * rise))
+        let top = dy + s.height - rows
+        let y0 = max(0, -top), y1 = min(rows, height - top)
+        guard y0 < y1 else { return }
+        let flag = translucent ? Pal.translucentBit : 0
         for y in y0..<y1 {
-            let src = y * s.width, dst = (y + dy) * width + dx
+            let up = 1 - Float(y) / Float(s.height)
+            let left = dx + (bend == 0 ? 0 : Int((bend * up * up).rounded()))
+            let x0 = max(0, -left), x1 = min(s.width, width - left)
+            guard x0 < x1 else { continue }
+            let src = y * s.width, dst = (y + top) * width + left
             for x in x0..<x1 {
                 var c = s.pixels[src + (flip ? s.width - 1 - x : x)]
                 if c == 0 { continue }
-                if opacity < 1 && bayer(x, y) >= opacity { continue }
                 if let remap { c = remap.map[Int(c)] }
-                pixels[dst + x] = c
+                pixels[dst + x] = c | flag
             }
         }
     }
 
-    /// Soft contact shadow: dithered ellipse, so ground detail shows through.
-    /// The checkerboard belongs to the shadow, not the screen.
+    /// Darkens whatever is already there, so ground detail shows through.
     mutating func shadow(_ cx: Int, _ cy: Int, _ rx: Int, _ ry: Int) {
-        for y in -ry...ry {
-            for x in -rx...rx {
+        for y in max(-ry, -cy)...max(ry, -cy) where cy + y < height && y <= ry {
+            for x in -rx...rx where cx + x >= 0 && cx + x < width {
                 let d = Float(x * x) / Float(rx * rx) + Float(y * y) / Float(max(1, ry * ry))
-                if d <= 1 && (d < 0.55 || (x + y) & 1 == 0) { set(cx + x, cy + y, Pal.shadow) }
+                if d <= 1 { pixels[(cy + y) * width + cx + x] |= Pal.shadeBit }
             }
         }
     }

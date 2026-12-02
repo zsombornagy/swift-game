@@ -19,6 +19,15 @@
 <body>
 <canvas id="game" aria-label="Emberwick, a keyboard-controlled adventure game"></canvas>
 <p id="message" role="status">Loading…</p>
+<script>
+  // Most browsers refuse to load a game from a local file. Say so up front; the
+  // game hides this if it starts after all.
+  if (location.protocol === "file:") {
+    document.getElementById("message").textContent =
+      "This page needs a web server. In the project folder, run: python3 -m http.server 8000 --directory docs "
+      + "and then open http://localhost:8000";
+  }
+</script>
 <script type="module" src="emberwick.js"></script>
 </body>
 </html>

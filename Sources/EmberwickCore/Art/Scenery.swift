@@ -1,5 +1,5 @@
-/// Procedurally drawn props. Shapes are lit from the top left and shaded with
-/// ordered dithering over a hand-picked color ramp, dark to light.
+/// Procedurally drawn props. Shapes are lit from the top left and shaded
+/// with a hand-picked color ramp, dark to light.
 enum Scenery {
     static let variants = 4
 
@@ -267,7 +267,7 @@ enum Scenery {
                 guard light >= 0 else { continue }
                 // Clumps of leaves, 3x2 pixels each, rather than per-pixel noise.
                 let clump = noise.cell((x + (y / 2 & 1) * 2) / 3 + 50, y / 2) - 0.5
-                let v = light + clump * 0.28 + (bayer(x, y) - 0.5) * 0.08
+                let v = light + clump * 0.28
                 s[x, y] = colors[clamp(Int(v * Float(colors.count)), 0, colors.count - 1)]
             }
         }
@@ -387,7 +387,7 @@ enum Scenery {
                 var c = r[1]
                 if ly == 4 || lx == 0 && ly > 1 { c = r[0] }
                 else if ly == 0 && lx < 5 && x < 48 { c = r[2] }
-                else if x > 58 - inset && (x + y) & 1 == 0 { c = r[0] }
+                else if x > 64 - inset { c = r[0] }
                 s[x, y] = c
             }
         }

@@ -31,6 +31,8 @@ python3 -m http.server 8000 --directory docs
 # then open http://localhost:8000
 ```
 
+Opening `index.html` directly does not work in most browsers, which refuse to load the game from a local file.
+
 Add `?demo` to the address to watch the autopilot, or `?seed=1234` for a particular island. You need a keyboard or a
 gamepad; on a phone the page shows the autopilot playing.
 
@@ -99,8 +101,7 @@ Every game starts on a new random island. Its number is on the title screen, so 
 ## What the AI built
 
 **A software renderer.** The game draws a 384x216 view as palette indices. Water moves by cycling palette
-entries. Lamps, dusk and night are a per-pixel light buffer, quantized into sixteen bands with ordered dithering so the
-lighting stays pixel art. The world, the player and the interface are separate layers, so the camera can glide between
+entries. Lamps, dusk and night are a per-pixel light buffer that relights the palette. The world, the player and the interface are separate layers, so the camera can glide between
 game pixels at any refresh rate. A frame takes about a millisecond to simulate and draw on one core.
 
 **Art written as text.** Characters and monsters are typed out, one character per pixel:

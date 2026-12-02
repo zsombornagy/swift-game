@@ -35,8 +35,12 @@ enum Pal {
     ]
 
     static let count = table.count
+    /// There are fewer than 64 colors, so the top two bits of a pixel are free.
+    /// A shaded pixel is darker; index 0 with the shade bit is a bare shadow.
+    static let shadeBit: Index = 0x80, translucentBit: Index = 0x40, colorMask: Index = 0x3F
     static let baseRGB: [UInt32] = table.map { $0.1 }
     private static let byKey: [Character: Index] = {
+        precondition(table.count <= 64, "the palette no longer fits beside the flag bits")
         var d: [Character: Index] = [:]
         for (i, e) in table.enumerated() {
             precondition(d.updateValue(Index(i), forKey: e.0) == nil, "duplicate palette key \(e.0)")
@@ -50,7 +54,7 @@ enum Pal {
     }
     static func ramp(_ s: String) -> [Index] { s.map(index) }
 
-    static let ink = index("K"), white = index("W"), shadow = index("k")
+    static let ink = index("K"), white = index("W"), dusk = index("k")
     static let waterCycle = ramp("2345")
 
     /// Base colors with the water entries rotated for this tick.

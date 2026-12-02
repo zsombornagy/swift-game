@@ -127,8 +127,8 @@ struct GroundPainter {
     }
 
     private func surface(_ x: Int, _ y: Int, _ st: Style, scale: Float, speckle: UInt32) -> UInt8 {
-        // Broad patches of two tones, with a dithered seam between them.
-        let v = noise.fbm(Float(x) * scale, Float(y) * scale * 1.3, octaves: 2) + (bayer(x, y) - 0.5) * 0.05
+        // Broad patches of two tones.
+        let v = noise.fbm(Float(x) * scale, Float(y) * scale * 1.3, octaves: 2)
         if speckle & 511 == 0 { return st.dark }
         if speckle & 511 == 1 { return st.light }
         return v > 0.6 ? st.light : st.base

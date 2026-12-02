@@ -13,7 +13,6 @@ extension Game {
             lights.append(Light(pos: player.pos + Vec2(0, 2), radius: 100, color: Self.emberLight(b), strength: 1.6))
             return
         }
-        if player.invulnerable > 0 && player.hurtFlash == 0 && (player.invulnerable / 4) & 1 == 1 { return }
 
         let remap = player.hurtFlash > 0 ? Remap.flash : nil
         let f = player.facing

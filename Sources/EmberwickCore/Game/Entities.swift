@@ -76,9 +76,9 @@ struct Pickup: Sendable {
     var vz: Float = 1.6
     var age = 0
     var isEmber: Bool { if case .ember = kind { true } else { false } }
-    /// Hearts and coins fade away in the end. Embers never do.
+    /// Hearts and coins sink into the ground in the end. Embers never do.
     static let lifetime = 60 * 25
-    var fading: Bool { !isEmber && age > Pickup.lifetime - 60 * 4 }
+    var rise: Float { isEmber ? 1 : clamp(Float(Pickup.lifetime - age) / 90, 0, 1) }
 }
 
 struct Particle: Sendable {

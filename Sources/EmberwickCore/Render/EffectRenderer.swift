@@ -2,13 +2,12 @@
 extension Game {
     func drawPickup(_ p: Pickup, _ cx: Int, _ cy: Int) {
         let x = Int(p.pos.x) - cx, y = Int(p.pos.y) - cy
-        if p.fading && (p.age / 5) & 1 == 0 { return }
         canvas.stand(at: y)
         defer { canvas.foot = Canvas.flat }
         lighting.contact(x, y, 3, 1)
         switch p.kind {
-        case .heart: canvas.blit(ItemArt.heartFull, x - 4, y - 9 - Int(p.z))
-        case .coin: canvas.blit((p.age / 10) & 3 == 3 ? ItemArt.coinThin : ItemArt.coin, x - 3, y - 7 - Int(p.z))
+        case .heart: canvas.blit(ItemArt.heartFull, x - 4, y - 9 - Int(p.z), rise: p.rise)
+        case .coin: canvas.blit((p.age / 10) & 3 == 3 ? ItemArt.coinThin : ItemArt.coin, x - 3, y - 7 - Int(p.z), rise: p.rise)
         case .ember(let b):
             let bob = Int((sin(Float(tick) * 0.06) * 2).rounded())
             canvas.glowing { $0.blit(ItemArt.ember, x - 6, y - 14 - Int(p.z) + bob, remap: ItemArt.emberTints[b]) }

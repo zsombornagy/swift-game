@@ -40,11 +40,11 @@ extension Game {
             ui.rect(x, y, fill, 2, Pal.index("V"))
         }
         if banner.age < 170 && phase == .playing {
-            let slide = Int((1 - smoothstep(0, 18, Float(banner.age))) * 12)
-            if banner.age < 155 || banner.age & 1 == 0 {
-                ui.text(banner.text, Game.width / 2, 36 - slide, Self.gold, align: .center, scale: 2)
-                if !banner.sub.isEmpty { ui.text(banner.sub, Game.width / 2, 56 - slide, Pal.ramp("S"), align: .center) }
-            }
+            // It settles in from above and leaves the same way.
+            let arriving = 1 - smoothstep(0, 18, Float(banner.age)), leaving = smoothstep(145, 170, Float(banner.age))
+            let slide = Int(arriving * 12 + leaving * 70)
+            ui.text(banner.text, Game.width / 2, 36 - slide, Self.gold, align: .center, scale: 2)
+            if !banner.sub.isEmpty { ui.text(banner.sub, Game.width / 2, 56 - slide, Pal.ramp("S"), align: .center) }
         }
     }
 
@@ -88,8 +88,9 @@ extension Game {
         guard d.shown >= d.pages[d.page].count else { return }
         if d.offer != nil && d.page == d.pages.count - 1 {
             ui.text("E  Yes     K  No", x + w - 12, y + h - 14, Pal.ramp("y"), outline: nil, align: .right)
-        } else if (tick / 20) & 1 == 0 {
-            for k in 0..<4 { ui.rect(x + w - 17 + k, y + h - 12 + k, 8 - 2 * k, 1, Pal.index("y")) }
+        } else {
+            let bob = Int((sin(Float(tick) * 0.08) * 1.2).rounded())
+            for k in 0..<4 { ui.rect(x + w - 17 + k, y + h - 12 + k + bob, 8 - 2 * k, 1, Pal.index("y")) }
         }
     }
 
@@ -98,7 +99,7 @@ extension Game {
         ui.text("EMBERWICK", Game.width / 2 + 2, 35 + bob, [Pal.index("r")], align: .center, scale: 5)
         ui.text("EMBERWICK", Game.width / 2, 32 + bob, Pal.ramp("WYyyOOoR"), align: .center, scale: 5)
         ui.text("The nights are getting longer", Game.width / 2, 76 + bob, Pal.ramp("S"), align: .center)
-        if (tick / 32) & 1 == 0 { ui.text("Press Enter", Game.width / 2, 162, Pal.ramp("YyO"), align: .center) }
+        ui.text("Press Enter", Game.width / 2, 162, Pal.ramp("YyO"), align: .center)
         ui.text("WASD move   J sword   K roll   E talk   M map", Game.width / 2, 186, Pal.ramp("s"), align: .center)
         ui.text("Island \(seed)", Game.width / 2, 200, Pal.ramp("N"), align: .center)
     }
@@ -119,7 +120,7 @@ extension Game {
         dim(min(0.85, Float(phaseTicks) / 70))
         guard phaseTicks > 30 else { return }
         ui.text("Your light went out", Game.width / 2, 80, Pal.ramp("WPR"), align: .center, scale: 2)
-        if phaseTicks > 70 && (tick / 30) & 1 == 0 { ui.text("Press Enter to rekindle it", Game.width / 2, 116, Pal.ramp("S"), align: .center) }
+        if phaseTicks > 70 { ui.text("Press Enter to rekindle it", Game.width / 2, 116, Pal.ramp("S"), align: .center) }
     }
 
     func drawVictory() {
@@ -134,7 +135,7 @@ extension Game {
             ui.text(r.0, 130, 142 + k * 12, Pal.ramp("y"), outline: nil)
             ui.text(r.1, 254, 142 + k * 12, [Pal.white], outline: nil, align: .right)
         }
-        if phaseTicks > 260 && (tick / 32) & 1 == 0 {
+        if phaseTicks > 260 {
             ui.text("Press Enter to keep exploring", Game.width / 2, 120, Pal.ramp("YyO"), align: .center)
         }
     }
@@ -157,11 +158,9 @@ extension Game {
         }
         let (vx, vy) = spot(world.village)
         ui.blit(ItemArt.lantern, vx - 2, vy - 4)
-        if (tick / 12) & 1 == 0 {
-            let (px, py) = spot(Tile(player.pos))
-            ui.disc(px, py, 2, Pal.ink)
-            ui.disc(px, py, 1, Pal.white)
-        }
+        let (px, py) = spot(Tile(player.pos))
+        ui.disc(px, py, 2, Pal.ink)
+        ui.disc(px, py, 1, Pal.white)
         let tx = x0 + size + 16
         ui.text("Emberwick", tx, y0 + 2, Self.gold, scale: 2)
         var y = y0 + 30

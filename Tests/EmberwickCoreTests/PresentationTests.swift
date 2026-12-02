@@ -93,6 +93,27 @@ final class PresentationTests: XCTestCase {
         }
     }
 
+    func testNothingBlinks() {
+        let g = Game(seed: 7)
+        g.enter(.playing)
+        g.hurtPlayer(1, from: g.player.pos + Vec2(5, 0))
+        for _ in 0..<80 {
+            g.update(Input())
+            g.render()
+            XCTAssertGreaterThan(g.playerCanvas.pixels.count { $0 != 0 }, 100, "the player vanished")
+        }
+        // Prompts stay put for as long as they are up.
+        g.enter(.dead)
+        g.phaseTicks = 100
+        g.render()
+        let prompt = g.layers.ui
+        for _ in 0..<80 {
+            g.update(Input())
+            g.render()
+            XCTAssertEqual(g.layers.ui, prompt)
+        }
+    }
+
     func testBendingKeepsTheRootsStill() {
         let grass = Scenery.tallGrass[.meadow]![0]
         func draw(_ bend: Float) -> [[UInt8]] {

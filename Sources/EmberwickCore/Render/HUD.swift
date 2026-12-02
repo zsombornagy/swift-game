@@ -229,7 +229,7 @@ extension Game {
             let (x, y) = spot(s.center)
             ui.blit(s.cleared ? ItemArt.emberEmpty : ItemArt.ember, x - 6, y - 8, remap: s.cleared ? nil : ItemArt.emberTints[s.biome])
         }
-        if let hut = world.hut, explored[hut] {
+        for hut in world.huts where explored[hut] {
             let (x, y) = spot(hut)
             ui.blit(ItemArt.potion, x - 4, y - 8)
         }

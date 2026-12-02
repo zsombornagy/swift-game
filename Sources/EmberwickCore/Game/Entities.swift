@@ -140,8 +140,12 @@ struct NPC: Sendable {
     enum Role: Int, Sendable { case elder, smith, baker, child, trader }
     let role: Role
     let pos: Vec2
+    /// Only matters for traders, who each belong to a land.
+    var land = Biome.meadow
     var talks = 0
-    var name: String { ["Elder Maren", "Toll the Smith", "Bryn", "Pip", "Nettle"][role.rawValue] }
+    var name: String {
+        role == .trader ? ["Clover", "Sorrel", "Nettle", "Juniper"][land.rawValue] : ["Elder Maren", "Toll the Smith", "Bryn", "Pip"][role.rawValue]
+    }
 }
 
 struct Dialogue: Sendable {

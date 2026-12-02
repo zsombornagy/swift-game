@@ -6,7 +6,7 @@ public enum Cheat: Int, CaseIterable, Sendable {
     var label: String {
         switch self {
         case .invincible: "Invincible on / off"
-        case .village: "Village, then the hut"
+        case .village: "Village, then the huts"
         case .cinderwood: "Cinderwood shrine"
         case .mirefen: "Mirefen shrine"
         case .rimefell: "Rimefell shrine"
@@ -26,11 +26,10 @@ extension Game {
             invincible.toggle()
             showBanner(invincible ? "Invincible" : "Mortal again", "")
         case .village:
-            if let hut = world.hut, player.pos.distance(to: villageRespawn) < 60 {
-                jump(to: Tile(hut.x + 2, hut.y + 2).center + Vec2(0, 20), "Hut")
-            } else {
-                jump(to: villageRespawn, "Village")
-            }
+            // Pressed again and again, it goes from one to the next.
+            let stops = [villageRespawn] + world.huts.map { Tile($0.x + 2, $0.y + 2).center + Vec2(0, 20) }
+            let next = (stops.firstIndex { $0.distance(to: player.pos) < 60 } ?? -1) + 1
+            jump(to: stops[next % stops.count], next % stops.count == 0 ? "Village" : "Hut")
         case .cinderwood: visitShrine(.autumn)
         case .mirefen: visitShrine(.fen)
         case .rimefell: visitShrine(.snow)

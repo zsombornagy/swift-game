@@ -122,7 +122,9 @@ public final class Game {
         camera = cameraTarget
         previousCamera = camera
         previousPlayerPos = player.pos
-        npcs = world.npcTiles.enumerated().map { NPC(role: NPC.Role(rawValue: $0.offset)!, pos: $0.element.center + Vec2(0, 5)) }
+        npcs = world.npcTiles.enumerated().map {
+            NPC(role: NPC.Role(rawValue: $0.offset) ?? .trader, pos: $0.element.center + Vec2(0, 5), land: world.biome($0.element))
+        }
         makeCanvases()
         exploreHome()
     }

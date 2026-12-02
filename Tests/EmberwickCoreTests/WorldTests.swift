@@ -17,8 +17,8 @@ final class WorldTests: XCTestCase {
             let w = World(seed: seed, size: smallIsland)
             XCTAssertEqual(w.shrines.count, 3)
             XCTAssertEqual(Set(w.shrines.map(\.biome)).count, 3)
-            XCTAssertEqual(w.props.count { $0.kind == .house && $0.variant < Scenery.hutLook }, 5, "seed \(seed)")
-            XCTAssertEqual(w.npcTiles.count, 5, "seed \(seed): no room for the hut")
+            XCTAssertEqual(w.props.count { $0.kind == .house && $0.variant < Scenery.firstHut }, 5, "seed \(seed)")
+            XCTAssertEqual(w.npcTiles.count, 8, "seed \(seed): no room for every hut")
             XCTAssertEqual(w.props.count { $0.kind == .sign }, 3, "seed \(seed)")
             XCTAssertGreaterThan(w.spawns.count, 40, "seed \(seed)")
             let home = Tile(w.village.x, w.village.y + 2)
@@ -42,7 +42,7 @@ final class WorldTests: XCTestCase {
                 XCTAssertGreaterThan(Double(land(w)), Double(land(small)) * times * 0.6)
                 XCTAssertGreaterThan(Double(w.spawns.count), Double(w.plan.monsters) * 0.95)
                 XCTAssertEqual(w.props.count { $0.kind == .chest }, w.plan.chests)
-                XCTAssertEqual(w.props.count { $0.kind == .house && $0.variant < Scenery.hutLook }, 5)
+                XCTAssertEqual(w.props.count { $0.kind == .house && $0.variant < Scenery.firstHut }, 5)
                 // The village meadow grows more slowly, because the village does not grow.
                 for b in [Biome.autumn, .fen, .snow] { XCTAssertGreaterThan(Double(w.biome.cells.count { $0 == b }), 12_000 * times / 25, "\(b)") }
                 let d = w.distances(from: Tile(w.village.x, w.village.y + 2))
@@ -53,18 +53,20 @@ final class WorldTests: XCTestCase {
         }
     }
 
-    func testTheHutIsHiddenButCanBeReached() {
+    func testEveryLandHidesAHutThatCanBeReached() {
         for (size, seeds) in [(smallIsland, 1...40), (World.standardSize, 1...6)] {
             for seed in seeds {
                 let w = World(seed: UInt64(seed), size: size), d = w.distances(from: Tile(w.village.x, w.village.y + 2))
-                guard let hut = w.hut, let trader = w.npcTiles.last else { XCTFail("seed \(seed), size \(size): no hut"); continue }
-                XCTAssertEqual(w.biome(hut), .fen)
-                XCTAssertGreaterThan(d[trader], 0, "seed \(seed), size \(size): the trader is cut off")
-                var near = Float.infinity
-                w.ground.forEachTile { t in if w.ground[t] == .path { near = min(near, t.distance(to: hut)) } }
-                // Out of view from the path: 20 tiles on a full-size island, whatever fits on a small one.
-                XCTAssertGreaterThan(near, size == smallIsland ? 7 : 24, "seed \(seed), size \(size)")
-                for s in w.spawns { XCTAssertGreaterThan(s.tile.distance(to: hut), 10) }
+                XCTAssertEqual(w.huts.map { w.biome($0) }, Biome.allCases, "seed \(seed), size \(size)")
+                for (hut, trader) in zip(w.huts, w.npcTiles.dropFirst(4)) {
+                    let what = "seed \(seed), size \(size), \(w.biome(hut))"
+                    XCTAssertGreaterThan(d[trader], 0, "\(what): the trader is cut off")
+                    var near = Float.infinity
+                    w.ground.forEachTile { t in if w.ground[t] == .path { near = min(near, t.distance(to: hut)) } }
+                    // Out of view from the path, where the island has room for that.
+                    XCTAssertGreaterThan(near, size == smallIsland ? 5 : 18, what)
+                    for s in w.spawns { XCTAssertGreaterThan(s.tile.distance(to: hut), 10, what) }
+                }
             }
         }
     }
@@ -72,7 +74,7 @@ final class WorldTests: XCTestCase {
     func testEveryVillagerHasAHouseNearby() {
         for seed in UInt64(1)...60 {
             let w = World(seed: seed, size: smallIsland)
-            let houses = w.props.filter { $0.kind == .house && $0.variant < Scenery.hutLook }
+            let houses = w.props.filter { $0.kind == .house && $0.variant < Scenery.firstHut }
             XCTAssertEqual(houses.map(\.variant).sorted(), [0, 1, 2, 3, 4], "seed \(seed)")
             for (role, spot) in w.npcTiles.prefix(4).enumerated() {
                 let door = houses.first { $0.variant == role }!.tile

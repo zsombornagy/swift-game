@@ -114,11 +114,15 @@ public final class Catalog {
     private func addVillagers() {
         group = "Villagers"
         for (role, name, code) in [(NPC.Role.elder, "Elder Maren", "elder"), (.smith, "Toll the smith", "smith"), (.baker, "Bryn the baker", "baker"),
-                                   (.child, "Pip the child", "child"), (.trader, "Nettle the trader", "trader")] {
+                                   (.child, "Pip the child", "child")] {
             live(name, "CharacterArt." + code + ", villager", steps: 230) { g, foot, _, _ in
                 g.player.pos = foot + Vec2(500, 0)
                 g.drawNPC(NPC(role: role, pos: foot), 0, 0)
             }
+        }
+        live("Traders: Clover, Sorrel, Nettle, Juniper", "CharacterArt.traders, villager", looks: 4, steps: 230) { g, foot, look, _ in
+            g.player.pos = foot + Vec2(500, 0)
+            g.drawNPC(NPC(role: .trader, pos: foot, land: Biome.allCases[look]), 0, 0)
         }
     }
 
@@ -198,7 +202,7 @@ public final class Catalog {
         add("Bakery", "Scenery.houses[2]", [Scenery.houses[2].sprite])
         add("Cottage", "Scenery.houses[3]", [Scenery.houses[3].sprite])
         add("Barn", "Scenery.houses[4]", [Scenery.houses[4].sprite])
-        add("Trader's hut", "Scenery.houses[5]", [Scenery.houses[Scenery.hutLook].sprite])
+        add("Traders' huts: meadow, Cinderwood, Mirefen, Rimefell", "Scenery.houses, firstHut", Scenery.houses[Scenery.firstHut...].map { $0.sprite })
         add("Great Lantern", "Scenery.greatLantern", [Scenery.greatLantern])
         live("Path torch", "Scenery.lamp", width: 16, height: 42, looks: 2, steps: 120) { g, foot, look, _ in
             let s = Scenery.lamp, x = Int(foot.x), y = Int(foot.y)

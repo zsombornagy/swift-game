@@ -108,7 +108,7 @@ extension Game {
 
     func drawNPC(_ n: NPC, _ cx: Int, _ cy: Int) {
         let x = Int(n.pos.x) - cx, y = Int(n.pos.y) - cy
-        let s = CharacterArt.villager(n.role, look: gaze(n), eyesShut: (tick + n.role.rawValue * 71) % 230 < 7)
+        let s = CharacterArt.villager(n.role, land: n.land, look: gaze(n), eyesShut: (tick + n.role.rawValue * 71) % 230 < 7)
         canvas.stand(at: y)
         defer { canvas.foot = Canvas.flat }
         lighting.contact(x, y, 7, 2)

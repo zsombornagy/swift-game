@@ -101,7 +101,8 @@ public struct Autopilot {
 
         if let purse = g.pickups.first(where: { $0.lasts }) { return follow(g, Tile(purse.pos), refresh: 60, finish: purse.pos) }
         // Potions come after the sword.
-        if p.potions == 0, p.damage > 1, p.coins >= g.potionPrice * 3, let trader = g.npcs.first(where: { $0.role == .trader }) {
+        if p.potions == 0, p.damage > 1, p.coins >= g.potionPrice * 3, 
+           let trader = g.npcs.filter({ $0.role == .trader }).min(by: { $0.pos.distance(to: p.pos) < $1.pos.distance(to: p.pos) }) {
             return visit(g, trader.pos)
         }
 

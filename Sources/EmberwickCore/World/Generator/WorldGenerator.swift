@@ -18,7 +18,7 @@ struct WorldGenerator {
         g.carvePaths()
         g.buildShrines()
         g.buildVillage()
-        g.hideHut()
+        for land in Biome.allCases { g.hideHut(in: land) }
         g.growScenery()
         g.hideChests()
         g.placeMonsters()

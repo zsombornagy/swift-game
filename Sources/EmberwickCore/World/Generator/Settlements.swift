@@ -34,7 +34,7 @@ extension WorldGenerator {
     private mutating func buildHouses(_ rng: inout RNG) {
         let c = plan.center
         var built = 0, tries = 0
-        while built < Scenery.hutLook && tries < 2000 {
+        while built < Scenery.firstHut && tries < 2000 {
             tries += 1
             // Crowded out? Look a little further from the lantern.
             let further = Float(tries / 400)
@@ -105,28 +105,31 @@ extension WorldGenerator {
         }
     }
 
-    /// A trader lives deep in the fen, where no path goes. No scenery grows on one
+    /// A trader lives in every land, where no path goes. No scenery grows on one
     /// way there, so the hut can always be reached, but nothing marks it either.
-    mutating func hideHut() {
+    mutating func hideHut(in land: Biome) {
         var rng = random(.hut)
+        for _ in 0..<land.rawValue { rng = RNG(seed: rng.next()) }
         let steps = world.distances(from: Tile(plan.center.x, plan.center.y + 2))
         var paths: [Tile] = [], open: [Tile] = []
         steps.forEachTile { t in
             let g = world.ground[t]
-            if g == .path || g == .plank { paths.append(t) } else if g == .fen && steps[t] > 0 { open.append(t) }
+            if g == .path || g == .plank { paths.append(t) } else if g == land.ground && steps[t] > 0 && t.distance(to: plan.center) > 13 { open.append(t) }
         }
         // As far from the paths as there is room for.
         var away = 20 * plan.scale.squareRoot()
         for tries in 1...6000 where !open.isEmpty {
-            if tries % 300 == 0 { away = max(7, away * 0.85) }
+            if tries % 300 == 0 { away = max(tries < 3000 ? 7 : 5, away * 0.85) }
             let t = open[rng.int(0..<open.count)], door = Tile(t.x + 2, t.y + 2)
             let yard = (-3..<5).flatMap { dy in (-2..<6).map { Tile(t.x + $0, t.y + dy) } }
-            // Small islands may only have room near the coast or a shrine.
-            let picky = tries < 3000
-            guard t.distance(to: plan.center) < plan.shore * (picky ? 0.7 : 1), !nearShrine(t, picky ? 18 : 14),
-                  yard.allSatisfy({ world.ground($0) == .fen && world.prop($0) == nil && !reserved[$0] }),
+            // Small islands may only have room near the coast, a shrine or the village,
+            // and as a last resort the yard spreads into the land next to it.
+            let picky = tries < 3000, spreads = tries > 4500
+            guard t.distance(to: plan.center) < plan.shore * (picky ? 0.7 : 1), !picky || t.distance(to: plan.center) > 16, !nearShrine(t, picky ? 18 : 14),
+                  yard.allSatisfy({ world.ground($0) == (spreads ? world.biome($0) : land).ground && world.prop($0) == nil && !reserved[$0] }),
                   steps[door] > 0, paths.allSatisfy({ $0.distance(to: t) > away }) else { continue }
-            let id = place(.house, t, variant: Scenery.hutLook)
+            for q in yard { world.ground[q] = land.ground; world.biome[q] = land }
+            let id = place(.house, t, variant: Scenery.firstHut + land.rawValue)
             for dy in 0..<2 {
                 for dx in 0..<4 {
                     world.solid[Tile(t.x + dx, t.y + dy)] = true
@@ -134,7 +137,7 @@ extension WorldGenerator {
                 }
             }
             for q in yard { reserved[q] = true }
-            world.hut = t
+            world.huts.append(t)
             world.npcTiles.append(Tile(t.x + 3, t.y + 2))
             keepWayOpen(from: door)
             return

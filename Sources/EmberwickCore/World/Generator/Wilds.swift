@@ -34,7 +34,7 @@ extension WorldGenerator {
         let steps = world.distances(from: Tile(plan.center.x, plan.center.y + 2))
         var open: [Tile] = []
         steps.forEachTile { t in
-            if steps[t] > 0 && t.distance(to: plan.center) > 14 && !nearShrine(t, 11) && (world.hut?.distance(to: t) ?? 100) > 13 { open.append(t) }
+            if steps[t] > 0 && t.distance(to: plan.center) > 14 && !nearShrine(t, 11) && world.huts.allSatisfy({ $0.distance(to: t) > 13 }) { open.append(t) }
         }
         return open
     }

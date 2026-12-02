@@ -124,8 +124,8 @@ struct CharacterArt: Sendable {
     // Villagers
     /// Looking left (-1), ahead or right (1). All villagers have their eyes in the
     /// same two columns, with room for them to move a pixel either way.
-    static func villager(_ role: NPC.Role, look: Int, eyesShut: Bool) -> Sprite {
-        var s = [elder, smith, baker, child, trader][role.rawValue]
+    static func villager(_ role: NPC.Role, land: Biome, look: Int, eyesShut: Bool) -> Sprite {
+        var s = role == .trader ? traders[land.rawValue] : [elder, smith, baker, child][role.rawValue]
         let skin = Pal.index("F")
         for y in role == .child ? 8...9 : 5...5 {
             for x in [6, 9] { s[x, y] = skin }
@@ -194,7 +194,9 @@ struct CharacterArt: Sendable {
     ....KddKKddK....
     ....KKK..KKK....
     """)
-    static let trader = Sprite("""
+    /// One for each land, in cloaks that suit it.
+    static let traders = ["GhHo", "orPo", "MqQO", "xXZR"].map { Scenery.recolor(trader, Remap("MqQO", $0)) }
+    private static let trader = Sprite("""
     ......KKKK......
     .....KQqqMK.....
     ....KQqqqqMK....

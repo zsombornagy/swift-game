@@ -6,12 +6,12 @@ struct House: Sendable {
     var smoke: (x: Int, y: Int)?
 }
 
-/// One house for every villager, in the order of `NPC.Role`, a barn, and the hut in the fen.
+/// One house for every villager, in the order of `NPC.Role`, a barn, and a trader's hut for every land.
 /// All are 72 pixels wide and stand on the bottom row of a 76 pixel drawing.
 extension Scenery {
-    static let houses: [House] = [elderHall(), smithy(), bakery(), cottage(), barn(), hut()]
-    /// All but the hut stand in the village.
-    static let hutLook = 5
+    static let houses: [House] = [elderHall(), smithy(), bakery(), cottage(), barn()] + Biome.allCases.map { hut($0) }
+    /// The ones before it stand in the village.
+    static let firstHut = 5
 
     private static let ground = 74
 
@@ -253,9 +253,9 @@ extension Scenery {
     }
 
     /// Crooked boards under a heap of moss, with flasks glowing in the hatch.
-    private static func hut() -> House {
+    private static func hut(_ land: Biome) -> House {
         var s = Sprite(width: 72, height: 76)
-        let board = Pal.ramp("dbB"), moss = Pal.ramp("gmMqQ"), strands = Noise(seed: 57)
+        let board = Pal.ramp("dbB"), moss = Pal.ramp(["gGhwH", "7oaOe", "gmMqQ", "ExXZW"][land.rawValue]), strands = Noise(seed: 57)
         for y in 44..<ground {
             for x in 11..<60 { s[x, y] = board[(x + y / 11) % 6 == 0 ? 0 : strands.cell(x / 6, y / 5) < 0.3 ? 2 : 1] }
         }
@@ -273,6 +273,13 @@ extension Scenery {
             }
         }
         for (x, y, r) in [(20, 30, 3), (27, 35, 2), (45, 22, 2)] {
+            if land == .snow { continue }
+            if land == .meadow {
+                // Daisies instead of toadstools.
+                s.fill(x - 1, y - 1, 3, 1, Pal.white); s.fill(x, y - 2, 1, 3, Pal.white); s[x, y - 1] = Pal.index("y")
+                s.fill(x + 5, y + 5, 2, 1, Pal.index("V")); s.fill(x - 6, y + 4, 2, 1, Pal.index("y"))
+                continue
+            }
             s.fill(x - 1, y, 2, 4, Pal.index("S"))
             for k in 0..<r { s.fill(x - r + k - 1, y - 1 - k, 2 * (r - k) + 2, 1, Pal.index(k == 0 ? "r" : "R")) }
             s[x - 1, y - 2] = Pal.index("W")
@@ -286,10 +293,12 @@ extension Scenery {
         }
         s.fill(14, 66, 25, 2, Pal.index("t")); s.fill(14, 68, 25, 1, board[0])
         door(&s, 42, 12, 20)
-        // A lamp with marsh light in it.
-        s.fill(39, 54, 1, 3, Pal.ink); s.fill(38, 57, 3, 4, lit("l")); s.fill(38, 61, 3, 1, Pal.index("n"))
+        // A lamp with the light of the land in it.
+        let lamp: Character = ["y", "O", "l", "C"][land.rawValue]
+        let shine: RGB = [Light.window, Light.fire, Light.moss, Light.ice][land.rawValue]
+        s.fill(39, 54, 1, 3, Pal.ink); s.fill(38, 57, 3, 4, lit(lamp)); s.fill(38, 61, 3, 1, Pal.index("n"))
         plinth(&s, 11, 28); plinth(&s, 54, 6)
-        return House(sprite: s.outlined(), lights: [(26, Light.window), (39, Light.moss)], smoke: (53, 3))
+        return House(sprite: s.outlined(), lights: [(26, Light.window), (39, shine)], smoke: (53, 3))
     }
 
     /// Red boards with white trim, and hay in the loft.

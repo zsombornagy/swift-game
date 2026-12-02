@@ -126,10 +126,10 @@ struct World: Sendable {
     var shrines: [Shrine] = []
     var spawns: [Spawn] = []
     var signText: [Int: String] = [:]
-    /// Where everyone stands, in the order of `NPC.Role`.
+    /// Where everyone stands: the villagers in the order of `NPC.Role`, then the traders in the order of `huts`.
     var npcTiles: [Tile] = []
-    /// The trader's, at its top left tile.
-    var hut: Tile?
+    /// The top left tile of every trader's hut, one in each land.
+    var huts: [Tile] = []
 
     var village: Tile { plan.center }
 

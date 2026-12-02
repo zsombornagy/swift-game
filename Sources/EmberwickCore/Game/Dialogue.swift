@@ -38,14 +38,14 @@ extension Game {
                     // A heart still on its way goes first.
                     banner.age = min(0, heartAge - Self.heartLanding)
                 }
-                if let offer = d.offer, yes { accept(offer) }
+                if let offer = d.offer, yes { accept(offer, from: d.speaker) }
                 return
             }
         }
         dialogue = d
     }
 
-    private func accept(_ offer: Dialogue.Offer) {
+    private func accept(_ offer: Dialogue.Offer, from seller: String) {
         switch offer {
         case .whetstone:
             guard player.coins >= whetstonePrice else { return say("Toll the Smith", ["Come back with a heavier purse."]) }
@@ -61,18 +61,30 @@ extension Game {
             play(.fanfare)
             say("Bryn", ["Eat up. You'll feel twice as brave."], news: heartNews)
         case .potion:
-            guard player.coins >= potionPrice else { return say("Nettle", ["No glimmers, no flask. Moss doesn't pick itself."]) }
+            guard player.coins >= potionPrice else { return say(seller, ["No glimmers, no flask. Herbs don't pick themselves."]) }
             player.coins -= potionPrice
             player.potions += 1
             play(.chest)
             let line = "There. Drink it with Q, somewhere quiet. One good knock and you'll be wearing it."
-            if player.potions >= Player.potionLimit { return say("Nettle", [line, "That's all your belt will hold."]) }
-            if player.coins < potionPrice { return say("Nettle", [line]) }
-            say("Nettle", [player.potions == 1 ? line : "You have \(player.potions) now.",
+            if player.potions >= Player.potionLimit { return say(seller, [line, "That's all your belt will hold."]) }
+            if player.coins < potionPrice { return say(seller, [line]) }
+            say(seller, [player.potions == 1 ? line : "You have \(player.potions) now.",
                            "Another, for \(potionPrice) glimmers? You have \(player.coins)."], offer: .potion)
         case .lightLantern:
             beginBoss()
         }
+    }
+
+    /// Where the nearest hut is that has not been found yet.
+    private var hutRumor: String {
+        let home = world.village
+        let hidden = world.huts.filter { !explored[$0] }
+        guard let hut = hidden.min(by: { $0.distance(to: home) < $1.distance(to: home) }) else {
+            return "You found all the potion sellers? All of them? I only ever saw the smoke!"
+        }
+        let land = ["out in the meadow", "in the Cinderwood", "in Mirefen", "up on Rimefell"][world.biome(hut).rawValue]
+        let way = WorldGenerator.compass((hut.center - home.center).normalized)
+        return "Somebody lives \(land), \(way) of here, nowhere near the path. I saw the smoke! Mum says they sell potions."
     }
 
     func talk(to i: Int) {
@@ -109,14 +121,19 @@ extension Game {
             say(n.name, ["Ember cake! Puts heart in you. I mean that literally.",
                          "One more heart, for good, for \(cakePrice) glimmers? You have \(player.coins)."], offer: .heartCake)
         case .trader:
-            let hello = n.talks == 0 ? "Oh! Nobody finds this place. That was rather the point of it." : "You again. Mind the toadstools."
+            let first = ["A visitor! The village is so close, and still nobody ever looks behind the trees.",
+                         "Careful where you step. Half of these leaves are for sale.",
+                         "Oh! Nobody finds this place. That was rather the point of it.",
+                         "Shut the door! Oh, you're outside. So am I. Cold, isn't it?"]
+            let again = ["Back so soon? I'll put the kettle on.", "Still in one piece, I see. Mostly.",
+                         "You again. Mind the toadstools.", "You came back! In this weather!"]
+            let hello = (n.talks == 0 ? first : again)[n.land.rawValue]
             if player.potions >= Player.potionLimit { return say(n.name, [hello, "Your belt is full. Come back when you've bled a bit."]) }
             say(n.name, [hello, "I brew. The red ones close wounds: three hearts a flask.",
                          "One for \(potionPrice) glimmers? You have \(player.coins)."], offer: .potion)
         case .child:
-            let way = world.hut.map { WorldGenerator.compass(($0.center - world.village.center).normalized) } ?? "somewhere"
             let lines = ["Stone golems can't turn when they charge. I saw one run into a wall! It just sat there!",
-                         "Somebody lives out in the fen, \(way) of here, nowhere near the path. I saw the smoke! Mum says they sell potions.",
+                         hutRumor,
                          "If you roll at just the right time nothing can touch you. I practise on the chickens.",
                          "I bet there's treasure off the path. There's always treasure off the path.",
                          "Long grass is full of glimmers. Mum says don't cut it. You could cut it."]

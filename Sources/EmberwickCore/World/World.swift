@@ -53,6 +53,13 @@ struct Prop: Sendable {
     /// of the island does not depend on how many looks there are.
     var look: Int { Int(Prop.looks.hash(tile.x, tile.y) >> 3) }
     private static let looks = Noise(seed: 1811)
+
+    /// One kind of grass tends to grow in patches, with strays at the edges.
+    var grassLook: Int {
+        let n = Scenery.grassSpecies, stray = Float(look % 100) / 100 * 1.3
+        let patch = Prop.looks.value(Float(tile.x) * 0.23, Float(tile.y) * 0.23) * Float(2 * n)
+        return Int(patch + stray) % n * Scenery.grassDrawings + look / 128 % Scenery.grassDrawings
+    }
 }
 
 struct Shrine: Sendable {

@@ -78,33 +78,130 @@ enum Scenery {
         return out
     }()
 
+    /// What a grass looks like. Colors run from the shaded roots to the tips.
+    private struct Grass {
+        var ramp: String
+        var height: Range<Int>
+        /// How far the tips fall outward. 0 is bolt upright.
+        var spread: Float = 1
+        var blades = 11
+        var broad = false
+        var head = Head.none
+        var petals = ""
+        enum Head { case none, seeds, plume, flower }
+    }
+
+    /// Every land has six grasses, and each is drawn four times.
+    static let grassSpecies = 6, grassDrawings = 4
     static let tallGrass: [Biome: [Sprite]] = {
-        let ramps: [Biome: String] = [.meadow: "GhHl", .autumn: "baAy", .fen: "mMqQ", .snow: "UxXW"]
+        let species: [Biome: [Grass]] = [
+            .meadow: [
+                Grass(ramp: "GhwHl", height: 9..<15),
+                Grass(ramp: "gGhwH", height: 7..<12, spread: 1.5, blades: 9, broad: true),
+                Grass(ramp: "GhwHl", height: 11..<18, spread: 0.7, blades: 9, head: .seeds, petals: "lT"),
+                Grass(ramp: "Gh2Hl", height: 8..<13, spread: 1.2, head: .flower, petals: "WSy"),
+                Grass(ramp: "GhwHl", height: 8..<14, head: .flower, petals: "VvY"),
+                Grass(ramp: "Gh2wH", height: 5..<9, spread: 1.3),
+            ],
+            .autumn: [
+                Grass(ramp: "b3AeT", height: 9..<15),
+                Grass(ramp: "da3Ae", height: 7..<12, spread: 1.5, blades: 9, broad: true),
+                Grass(ramp: "baAeT", height: 12..<18, spread: 0.6, blades: 9, head: .plume, petals: "tTJ"),
+                Grass(ramp: "daoOy", height: 8..<14, spread: 1.1),
+                Grass(ramp: "ba3Ae", height: 8..<13, head: .flower, petals: "RrO"),
+                Grass(ramp: "b3AAe", height: 5..<9, spread: 1.3),
+            ],
+            .fen: [
+                Grass(ramp: "mMqQQ", height: 9..<15, spread: 1.2),
+                Grass(ramp: "gmGMq", height: 8..<13, spread: 1.6, blades: 9, broad: true),
+                Grass(ramp: "mMqQt", height: 12..<19, spread: 0.6, blades: 8, head: .seeds, petals: "Qt"),
+                Grass(ramp: "m4qQe", height: 9..<15, spread: 1.3),
+                Grass(ramp: "gMqQQ", height: 8..<13, head: .flower, petals: "iCW"),
+                Grass(ramp: "mM4qQ", height: 5..<9, spread: 1.4),
+            ],
+            .snow: [
+                Grass(ramp: "NstTW", height: 8..<14, spread: 1.1, blades: 9),
+                Grass(ramp: "xxXZW", height: 7..<12, spread: 1.5, blades: 9, broad: true),
+                Grass(ramp: "NBtTW", height: 11..<17, spread: 0.6, blades: 7, head: .plume, petals: "TWW"),
+                Grass(ramp: "cxxXW", height: 8..<13, spread: 1.2, blades: 9),
+                Grass(ramp: "hhHXW", height: 6..<10, spread: 1.3, blades: 9),
+                Grass(ramp: "NsXZW", height: 5..<9, spread: 1.3, blades: 8),
+            ],
+        ]
         var out: [Biome: [Sprite]] = [:]
-        for (b, ramp) in ramps {
-            let r = Pal.ramp(ramp)
-            out[b] = (0..<7).map { v in
-                var rng = RNG(seed: UInt64(v + 80))
-                var s = Sprite(width: 16, height: 17)
-                let tall = v < 4 ? 6..<13 : v < 6 ? 9..<16 : 4..<9
-                let bloom = v == 5 ? Pal.ramp([.meadow: "VW", .autumn: "Ro", .fen: "QT", .snow: "iC"][b]!) : []
-                for i in 0..<9 {
-                    let x = 1 + i * 13 / 8 + rng.int(0..<2), h = rng.int(tall), lean = rng.int(0..<3) - 1
-                    for k in 0..<h {
-                        let c = k < 2 ? r[0] : k < h / 2 ? r[1] : k < h - 1 ? r[2] : r[3]
-                        s[x + (k > h * 2 / 3 ? lean : 0), 16 - k] = c
-                    }
-                    // Seed heads, or a few wildflowers among the blades.
-                    if v == 4 && i % 3 == 1 { for k in 0..<3 { s[x + lean, 16 - h - k] = r[k & 1 == 0 ? 3 : 2] } }
-                    if !bloom.isEmpty && i % 3 == 0 {
-                        s[x + lean, 16 - h] = bloom[0]; s[x + lean - 1, 17 - h] = bloom[0]; s[x + lean + 1, 17 - h] = bloom[1]
-                    }
-                }
-                return s
+        for (b, kinds) in species {
+            out[b] = (0..<(grassSpecies * grassDrawings)).map { v in
+                var rng = RNG(seed: UInt64(b.rawValue * 1000 + v + 80))
+                return meadowPatch(kinds[v / grassDrawings], drawing: v % grassDrawings, &rng)
             }
         }
         return out
     }()
+
+    /// What a sword leaves behind.
+    static let stubble: [Biome: Sprite] = {
+        var out: [Biome: Sprite] = [:]
+        for (b, ramp) in [(Biome.meadow, "Ghl"), (.autumn, "baT"), (.fen, "mMQ"), (.snow, "NsT")] {
+            var rng = RNG(seed: 12), s = Sprite(width: 18, height: 10)
+            let c = Pal.ramp(ramp)
+            for _ in 0..<13 {
+                let x = rng.int(1..<17), y = rng.int(3..<9)
+                s[x, y] = c[0]; s[x, y - 1] = c[1]
+                if rng.chance(0.4) { s[x, y - 2] = c[2] }
+            }
+            out[b] = s
+        }
+        return out
+    }()
+
+    /// Two or three clumps at different depths, so that a field has no rows.
+    private static func meadowPatch(_ g: Grass, drawing: Int, _ rng: inout RNG) -> Sprite {
+        var s = Sprite(width: 28, height: 28)
+        let places = [[(9, 19, 0.8), (18, 22, 1.0), (11, 26, 0.9)], [(19, 18, 0.8), (9, 22, 1.0), (18, 26, 0.8)],
+                      [(14, 20, 0.9), (8, 25, 0.8), (20, 25, 1.0)], [(8, 21, 1.0), (19, 24, 1.0)]][drawing] as [(Int, Int, Float)]
+        for (x, y, size) in places { clump(&s, x + rng.int(0..<3) - 1, y, size, g, &rng) }
+        return s
+    }
+
+    private static func clump(_ s: inout Sprite, _ cx: Int, _ base: Int, _ size: Float, _ g: Grass, _ rng: inout RNG) {
+        let c = Pal.ramp(g.ramp), petals = Pal.ramp(g.petals)
+        for i in 0..<g.blades {
+            // Blades at the back are tall and dark, those in front short and bright.
+            let front = Float(i) / Float(g.blades - 1)
+            let side = rng.range(-1, 1)
+            let length = Float(rng.int(g.height)) * size * (1 - abs(side) * 0.25) * (1 - front * 0.35)
+            let root = Float(cx) + side * 3.6, fall = side * g.spread * length * 0.42
+            let steps = max(2, Int(length))
+            var tip = (x: 0, y: 0)
+            for k in 0...steps {
+                let t = Float(k) / Float(steps)
+                let x = Int((root + fall * t * t).rounded())
+                let y = base - Int((length * t * (1 - abs(side) * g.spread * 0.22 * t)).rounded())
+                // Shading by height, not per blade, keeps the clump in one piece.
+                let tone = Float(base - y) / (Float(g.height.upperBound) * size) * 4.4 + front * 0.7 + (side < -0.3 ? 0.5 : side > 0.4 ? -0.4 : 0)
+                let color = c[clamp(Int(tone), 0, c.count - 1)]
+                s[x, y] = color
+                // Broad blades keep their width until near the tip and have a shaded side.
+                if g.broad && t < 0.75 { s[x + 1, y] = c[clamp(Int(tone) - 1, 0, c.count - 1)] }
+                tip = (x, y)
+            }
+            guard i % 3 == 0 else { continue }
+            let (x, y) = tip
+            switch g.head {
+            case .none: break
+            case .seeds:
+                for k in 0..<4 { s[x, y - k] = petals[k / 2]; if k & 1 == 1 { s[x + (side < 0 ? -1 : 1), y - k] = petals[0] } }
+            case .plume:
+                for k in 0..<5 {
+                    s[x, y - k] = petals[min(2, k / 2)]
+                    if k > 0 && k < 4 { s[x + 1, y - k] = petals[0]; s[x - 1, y - k] = petals[1] }
+                }
+            case .flower:
+                s[x, y - 1] = petals[0]; s[x - 1, y] = petals[0]; s[x + 1, y] = petals[1]; s[x, y + 1] = petals[1]
+                s[x, y] = petals[2]
+            }
+        }
+    }
 
     static let flowers: [Sprite] = (0..<12).map { v in
         let c = Pal.ramp(["PRy", "WSy", "VvY", "yOr", "CcW", "WPR"][v % 6])

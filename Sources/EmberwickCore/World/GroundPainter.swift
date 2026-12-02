@@ -105,6 +105,10 @@ struct GroundPainter {
                 let st = Self.styles[Int(g.rawValue)]
                 let h = noise.hash(wx, wy)
                 var c = st.base
+                if g == .path || g == .sand || g == .stone || g == .snow, let blade = fringe(kinds, i, n, wx, wy) {
+                    out[y * s + x] = blade
+                    continue
+                }
 
                 switch g {
                 case .water:
@@ -142,6 +146,7 @@ struct GroundPainter {
                 default:
                     c = surface(wx, wy, st, scale: 0.05, speckle: h)
                     c = detail(wx, wy, g) ?? tuft(wx, wy, g, st) ?? c
+                    if Self.isGrass(g) { c = turf(wx, wy, st, under: c) }
                     if kinds[i + n] == .path || kinds[i + n] == .water { c = st.dark }
                 }
                 out[y * s + x] = c
@@ -176,8 +181,11 @@ struct GroundPainter {
     }
 
     private func surface(_ x: Int, _ y: Int, _ st: Style, scale: Float, speckle: UInt32) -> UInt8 {
-        // Broad patches of three tones.
-        let v = noise.fbm(Float(x) * scale, Float(y) * scale * 1.3, octaves: 2)
+        // Broad patches of three tones. On grass every column is shifted a little,
+        // so one tone meets the next in a fringe of blades, not a smooth line.
+        let grassy = st.base == Self.styles[2].base || st.base == Self.styles[3].base || st.base == Self.styles[4].base
+        let shift = grassy ? Int(noise.hash(x, y / 14 + 500) % 6) : 0
+        let v = noise.fbm(Float(x) * scale, Float(y + shift) * scale * 1.3, octaves: 2)
         if speckle & 511 == 0 { return st.dark }
         if speckle & 511 == 1 { return st.light }
         return v > 0.63 ? st.light : v < 0.39 ? st.shade : st.base
@@ -214,7 +222,7 @@ struct GroundPainter {
             for (y, row) in rows.enumerated() { for (x, c) in row.enumerated() { s[x, y] = Pal.index(c) } }
             return s
         }
-        let clover = art(".h.h", "hHhHh", ".h.h.", "..h.hH", "...hHh", "....h")
+        let clover = art(".hH.hh", "hHhGhHh", "GhG.GhG", "..hHh..", "..GhG..")
         let daisies = art(".W...", "WyW..W", ".W..WyW", ".h...W", ".....h")
         let stones = art(".ss...", "sSNn.ss", "NNn.sNn", ".....")
         let leaves = art("O....R.", "oO..RR.", "......", "..y...o", ".yy..oO")
@@ -230,28 +238,64 @@ struct GroundPainter {
                 [puddle, moss, moss, twig, stones], [ridges, ridges, ridges, frost, stones], [], [], []]
     }()
 
-    /// Small grass marks on a jittered 12px grid.
+    private static func isGrass(_ g: Ground) -> Bool { g == .meadow || g == .autumn || g == .fen }
+
+    /// Grass growing up over the edge of whatever lies behind it.
+    private func fringe(_ kinds: [Ground], _ i: Int, _ n: Int, _ x: Int, _ y: Int) -> UInt8? {
+        let h = noise.hash(x, 7700)
+        let reach = [0, 2, 1, 4, 0, 3, 2, 5][Int(h % 8)]
+        guard reach > 0 else { return nil }
+        for k in 1...reach where Self.isGrass(kinds[i + k * n]) {
+            let st = Self.styles[Int(kinds[i + k * n].rawValue)]
+            return k == reach ? st.light : k * 2 > reach ? st.base : st.dark
+        }
+        return nil
+    }
+
+    /// Single short blades all over the turf, thicker in some places than others.
+    private func turf(_ x: Int, _ y: Int, _ st: Style, under c: UInt8) -> UInt8 {
+        guard c == st.base || c == st.light || c == st.shade else { return c }
+        let row = y / 4, h = noise.hash(x + 4100, row)
+        let thick = noise.value(Float(x) * 0.03 + 20, Float(y) * 0.045)
+        guard Float(h % 1000) < 20 + thick * 105 else { return c }
+        let top = Int(h >> 12) % 3, ly = y - row * 4
+        guard ly >= top && ly < top + 2 else { return c }
+        // One step lighter or darker than the patch it grows in.
+        if h & 0x8000 != 0 { return c == st.shade ? st.base : st.light }
+        return c == st.light ? st.base : c == st.base ? st.shade : st.dark
+    }
+
+    /// Small tufts on a jittered grid, gathered in drifts.
     private func tuft(_ x: Int, _ y: Int, _ g: Ground, _ st: Style) -> UInt8? {
-        let cell = 12
-        let cx = x / cell, cy = y / cell
+        let grassy = Self.isGrass(g)
+        let cw = grassy ? 11 : 12, ch = grassy ? 9 : 12
+        let cx = x / cw, cy = y / ch
         let h = noise.hash(cx + 7000, cy)
-        guard h % 5 < 2 else { return nil }
-        let px = x - cx * cell - Int((h >> 8) % 7), py = y - cy * cell - Int((h >> 12) % 8)
-        guard px >= 0, py >= 0, px < 5, py < 3 else { return nil }
-        let shapes = g == .snow || g == .sand ? Self.drifts : Self.tufts
-        switch shapes[Int((h >> 16) % UInt32(shapes.count))][py * 5 + px] {
+        let lush = grassy ? noise.value(Float(cx) * 0.21 + 33, Float(cy) * 0.21) * 1.1 - 0.12 : 0.35
+        guard Float(h % 256) / 256 < lush else { return nil }
+        let px = x - cx * cw - Int((h >> 8) % 5), py = y - cy * ch - Int((h >> 12) % 5)
+        guard px >= 0, py >= 0, px < 7, py < 5 else { return nil }
+        let shapes = grassy ? Self.tufts : Self.drifts
+        switch shapes[Int((h >> 16) % UInt32(shapes.count))][py * 7 + px] {
         case 1: return st.dark
         case 2: return st.light
+        case 3: return st.shade
         default: return nil
         }
     }
 
+    private static func marks(_ art: String) -> [UInt8] { art.utf8.map { $0 == 46 ? 0 : $0 - 48 } }
     private static let drifts: [[UInt8]] = [
-        [0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 1, 0, 0, 0, 0], [0, 1, 1, 0, 0, 1, 0, 0, 1, 1, 0, 0, 0, 0, 0],
+        marks("........111....1..................."), marks(".11....1..11......................."),
     ]
     private static let tufts: [[UInt8]] = [
-        [1, 0, 0, 0, 2, 0, 1, 0, 2, 0, 0, 1, 1, 0, 0], [0, 2, 0, 0, 0, 1, 0, 2, 0, 1, 0, 1, 1, 1, 0],
-        [0, 0, 2, 0, 0, 0, 1, 2, 1, 0, 0, 0, 1, 0, 0], [2, 0, 0, 2, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0],
+        marks("2.....2" + "12...21" + ".12.21." + "..1111." + "...11.."),
+        marks("...2..." + ".2.1.2." + ".1.1.1." + "..111.." + "...1..."),
+        marks("2..2..." + "1.12.2." + ".1111.." + "..11..." + "......."),
+        marks("....2.." + "2..21.." + ".1.1.2." + ".11111." + "..333.."),
+        marks("..2...." + ".21..2." + ".1.21.." + "..11..." + "......."),
+        marks("......." + ".2...2." + "..1.1.." + "..111.." + "......."),
+        marks("2......" + ".1..2.." + ".11.1.2" + "..1111." + "...33.."),
     ]
 
     private func flagstone(_ x: Int, _ y: Int, _ st: Style) -> UInt8 {

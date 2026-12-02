@@ -16,6 +16,8 @@ final class PresentationTests: XCTestCase {
         for b in Biome.allCases {
             for set in [Scenery.trees[b], Scenery.rocks[b], Scenery.bushes[b], Scenery.tallGrass[b], Scenery.litter[b]] { XCTAssertNotNil(set) }
             XCTAssertNotNil(Scenery.embers[b])
+            XCTAssertNotNil(Scenery.stubble[b])
+            XCTAssertEqual(Scenery.tallGrass[b]?.count, Scenery.grassSpecies * Scenery.grassDrawings)
         }
     }
 
@@ -94,13 +96,13 @@ final class PresentationTests: XCTestCase {
     func testBendingKeepsTheRootsStill() {
         let grass = Scenery.tallGrass[.meadow]![0]
         func draw(_ bend: Float) -> [[UInt8]] {
-            var c = Canvas(width: 24, height: grass.height)
+            var c = Canvas(width: 40, height: grass.height)
             c.blit(grass, 4, 0, bend: bend)
-            return (0..<c.height).map { Array(c.pixels[$0 * 24..<($0 + 1) * 24]) }
+            return (0..<c.height).map { Array(c.pixels[$0 * 40..<($0 + 1) * 40]) }
         }
-        let still = draw(0), bent = draw(2)
+        let still = draw(0), bent = draw(4.4)
         XCTAssertEqual(Array(still.suffix(5)), Array(bent.suffix(5)))
-        XCTAssertNotEqual(Array(still.prefix(8)), Array(bent.prefix(8)))
+        XCTAssertNotEqual(still, bent)
     }
 
     /// The interface moves in whole pixels and the world does not, so anything

@@ -89,6 +89,8 @@ extension Game {
                     lighting.contact(left + s.width / 2, bottom - 1, s.width / 2, 2)
                     canvas.blit(s, left, bottom - s.height, flip: p.look & 64 != 0)
                 case .floating: drawFloating(p, cx, cy)
+                case .tallGrass where !p.active:
+                    canvas.blit(Scenery.stubble[p.biome]!, x * 16 - 1 - cx, y * 16 + 6 - cy, flip: p.look & 64 != 0)
                 default:
                     list.append((p.kind == .house ? Float(y + 2) * 16 : Float(y + 1) * 16 - 2, .prop(id)))
                 }
@@ -137,7 +139,7 @@ extension Game {
         case .tree: return pick(Scenery.trees[p.biome]!, flips: false)
         case .rock: return pick(Scenery.rocks[p.biome]!, flips: false)
         case .bush: return pick(Scenery.bushes[p.biome]!, flips: false)
-        case .tallGrass: return p.active ? pick(Scenery.tallGrass[p.biome]!) : nil
+        case .tallGrass: return p.active ? (Scenery.tallGrass[p.biome]![p.grassLook], p.look & 64 != 0) : nil
         case .reeds: return pick(Scenery.reeds)
         case .stump: return (Scenery.stump, false)
         case .wall: return (Scenery.walls[p.variant], false)
@@ -292,8 +294,12 @@ extension Game {
             // Blades lean out of the way of anyone walking through.
             let away = p.tile.center - player.pos
             if p.kind == .tallGrass && away.length < 15 { bend += (away.x < 0 ? -1 : 1) * (15 - away.length) * 0.4 }
+            // `blit` bends by sprite height, and most grass is far shorter than its sprite.
+            if p.kind == .tallGrass { bend *= 2.2 }
             if p.kind == .reeds { mirror(s, x - s.width / 2, y - 1, flip: flip, cx, cy) }
-            canvas.blit(s, x - s.width / 2, y - s.height, flip: flip, bend: bend)
+            // Off the tile grid by a few pixels, or fields would show rows.
+            let dx = p.kind == .tallGrass ? p.look / 4 % 5 - 2 : 0, dy = p.kind == .tallGrass ? p.look / 512 % 5 - 1 : 0
+            canvas.blit(s, x - s.width / 2 + dx, y - s.height + dy, flip: flip, bend: bend)
         case .gate: stand(dy: -1)
         case .torch:
             stand()

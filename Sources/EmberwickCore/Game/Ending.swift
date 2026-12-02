@@ -34,6 +34,7 @@ extension Game {
         player.swing = 0
         player.attackBuffer = 0
         player.roll = 0
+        player.drinking = 0
         player.hurtFlash = 0
         player.knock = .zero
         player.moving = false

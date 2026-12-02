@@ -3,6 +3,7 @@ extension Game {
     static let cakeLimit = 2
     /// The second cake costs twice the first.
     var cakePrice: Int { price(25) * (player.cakes + 1) }
+    var potionPrice: Int { price(12) }
     private func price(_ base: Float) -> Int { Int((base * world.plan.prices / 5).rounded()) * 5 }
 
     func say(_ speaker: String, _ pages: [String], offer: Dialogue.Offer? = nil, news: (text: String, sub: String)? = nil) {
@@ -59,6 +60,16 @@ extension Game {
             gainHeart()
             play(.fanfare)
             say("Bryn", ["Eat up. You'll feel twice as brave."], news: heartNews)
+        case .potion:
+            guard player.coins >= potionPrice else { return say("Nettle", ["No glimmers, no flask. Moss doesn't pick itself."]) }
+            player.coins -= potionPrice
+            player.potions += 1
+            play(.chest)
+            let line = "There. Drink it with Q, somewhere quiet. One good knock and you'll be wearing it."
+            if player.potions >= Player.potionLimit { return say("Nettle", [line, "That's all your belt will hold."]) }
+            if player.coins < potionPrice { return say("Nettle", [line]) }
+            say("Nettle", [player.potions == 1 ? line : "You have \(player.potions) now.",
+                           "Another, for \(potionPrice) glimmers? You have \(player.coins)."], offer: .potion)
         case .lightLantern:
             beginBoss()
         }
@@ -76,9 +87,12 @@ extension Game {
                 say(n.name, ["You have all three. I had stopped letting myself hope.",
                              "Set them in the Great Lantern. But know this: the one who put it out will come to stop you."])
             } else if n.talks == 0 {
+                player.potions = min(Player.potionLimit, player.potions + 2)
+                play(.chest)
                 say(n.name, ["So the lantern-bearer wakes at last. Look up. The Great Lantern is cold, and each night runs longer than the last.",
                              "Its three embers were carried off to the old shrines: in the Cinderwood, in Mirefen, and up on Rimefell.",
-                             "Bring them home. Follow the paths, and read the signposts if you lose your way."])
+                             "Bring them home. Follow the paths, and read the signposts if you lose your way.",
+                             "And take these two flasks, the last I have. Q to drink, when it hurts and nothing is close enough to knock it from your hands."])
             } else {
                 say(n.name, [found == 0 ? "Three shrines, three embers. The paths all start here at the lantern."
                     : "\(found) of 3 already! I can feel the dark loosening its grip."])
@@ -94,8 +108,15 @@ extension Game {
             if player.cakes >= Self.cakeLimit { return say(n.name, ["You've cleaned me out, love! Go and save the world on a full stomach."]) }
             say(n.name, ["Ember cake! Puts heart in you. I mean that literally.",
                          "One more heart, for good, for \(cakePrice) glimmers? You have \(player.coins)."], offer: .heartCake)
+        case .trader:
+            let hello = n.talks == 0 ? "Oh! Nobody finds this place. That was rather the point of it." : "You again. Mind the toadstools."
+            if player.potions >= Player.potionLimit { return say(n.name, [hello, "Your belt is full. Come back when you've bled a bit."]) }
+            say(n.name, [hello, "I brew. The red ones close wounds: three hearts a flask.",
+                         "One for \(potionPrice) glimmers? You have \(player.coins)."], offer: .potion)
         case .child:
+            let way = world.hut.map { WorldGenerator.compass(($0.center - world.village.center).normalized) } ?? "somewhere"
             let lines = ["Stone golems can't turn when they charge. I saw one run into a wall! It just sat there!",
+                         "Somebody lives out in the fen, \(way) of here, nowhere near the path. I saw the smoke! Mum says they sell potions.",
                          "If you roll at just the right time nothing can touch you. I practise on the chickens.",
                          "I bet there's treasure off the path. There's always treasure off the path.",
                          "Long grass is full of glimmers. Mum says don't cut it. You could cut it."]

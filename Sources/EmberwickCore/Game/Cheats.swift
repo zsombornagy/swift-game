@@ -6,14 +6,14 @@ public enum Cheat: Int, CaseIterable, Sendable {
     var label: String {
         switch self {
         case .invincible: "Invincible on / off"
-        case .village: "Village"
+        case .village: "Village, then the hut"
         case .cinderwood: "Cinderwood shrine"
         case .mirefen: "Mirefen shrine"
         case .rimefell: "Rimefell shrine"
         case .boss: "Final boss"
         case .ending: "Ending"
         case .chest: "Next chest"
-        case .riches: "250 glimmers, full health"
+        case .riches: "Money, potions, health"
         case .time: "Next time of day"
         }
     }
@@ -25,7 +25,12 @@ extension Game {
         case .invincible:
             invincible.toggle()
             showBanner(invincible ? "Invincible" : "Mortal again", "")
-        case .village: jump(to: villageRespawn, "Village")
+        case .village:
+            if let hut = world.hut, player.pos.distance(to: villageRespawn) < 60 {
+                jump(to: Tile(hut.x + 2, hut.y + 2).center + Vec2(0, 20), "Hut")
+            } else {
+                jump(to: villageRespawn, "Village")
+            }
         case .cinderwood: visitShrine(.autumn)
         case .mirefen: visitShrine(.fen)
         case .rimefell: visitShrine(.snow)
@@ -41,6 +46,7 @@ extension Game {
             jump(to: next.tile.center + Vec2(0, 14), "Chest")
         case .riches:
             player.coins += 250
+            player.potions = Player.potionLimit
             player.hp = player.maxHP
             play(.coin)
         case .time:
@@ -57,7 +63,7 @@ extension Game {
     private func jump(to p: Vec2, _ name: String) {
         resume(at: p)
         dialogue = nil
-        pickups.removeAll()
+        pickups.removeAll { !$0.lasts || $0.isEmber }
         lastBiome = world.biome(Tile(p))
         showBanner(name, "")
     }

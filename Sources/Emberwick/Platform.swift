@@ -66,11 +66,11 @@ final class Platform {
         (SDL_SCANCODE_J, .attack), (SDL_SCANCODE_SPACE, .attack), (SDL_SCANCODE_X, .attack),
         (SDL_SCANCODE_K, .roll), (SDL_SCANCODE_LSHIFT, .roll), (SDL_SCANCODE_C, .roll),
         (SDL_SCANCODE_E, .interact), (SDL_SCANCODE_M, .map), (SDL_SCANCODE_TAB, .map),
-        (SDL_SCANCODE_ESCAPE, .pause), (SDL_SCANCODE_RETURN, .confirm),
+        (SDL_SCANCODE_Q, .drink), (SDL_SCANCODE_ESCAPE, .pause), (SDL_SCANCODE_RETURN, .confirm),
     ]
     private static let padButtons: [(SDL_GameControllerButton, Buttons)] = [
         (SDL_CONTROLLER_BUTTON_X, .attack), (SDL_CONTROLLER_BUTTON_B, .roll), (SDL_CONTROLLER_BUTTON_A, .interact),
-        (SDL_CONTROLLER_BUTTON_BACK, .map), (SDL_CONTROLLER_BUTTON_START, .pause),
+        (SDL_CONTROLLER_BUTTON_Y, .drink), (SDL_CONTROLLER_BUTTON_BACK, .map), (SDL_CONTROLLER_BUTTON_START, .pause),
     ]
 
     func pumpEvents() {

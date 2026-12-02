@@ -14,6 +14,7 @@ extension Game {
             return
         }
 
+        if player.drinking > 0 { return drawDrinking(x, y, cx, cy) }
         let remap = player.hurtFlash > 0 ? Remap.flash : nil
         let f = player.facing
         let step = player.moving ? Int(player.walk) & 3 : 0
@@ -36,6 +37,21 @@ extension Game {
             canvas.glowing { $0.blit(ItemArt.lantern, lx, y - 7 + bob, remap: remap) }
         }
         if player.swing > 0 && f != .up { drawSword(x, y - 8) }
+    }
+
+    /// Head back, flask up, until it is empty.
+    private func drawDrinking(_ x: Int, _ y: Int, _ cx: Int, _ cy: Int) {
+        let step = player.moving ? Int(player.walk) & 3 : 0, torso = CharacterArt.heroCast
+        canvas.blit(step & 1 == 1 ? CharacterArt.legsStep : CharacterArt.legsStand, x - 8, y - 2, flip: step == 3)
+        canvas.blit(torso, x - 8, y - 18)
+        lighting.cast(torso, left: Float(x - 8), base: Float(y), sky: sky, byPlayer: true)
+        mirror(torso, x - 8, y + 1, cx, cy)
+        var flask = ItemArt.potion
+        let left = Float(player.drinking) / Float(Player.drinkFrames), full = 6, bottom = 10
+        for yy in full..<max(full, bottom + 1 - Int((left * Float(bottom + 1 - full)).rounded(.up))) {
+            for xx in 0..<flask.width where flask[xx, yy] != Pal.ink && flask[xx, yy] != 0 { flask[xx, yy] = Pal.index(xx < 4 ? "X" : "x") }
+        }
+        canvas.blit(flask, x - 4, y - 30)
     }
 
     private func drawRoll(_ x: Int, _ y: Int) {

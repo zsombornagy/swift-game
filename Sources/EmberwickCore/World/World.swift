@@ -126,7 +126,10 @@ struct World: Sendable {
     var shrines: [Shrine] = []
     var spawns: [Spawn] = []
     var signText: [Int: String] = [:]
+    /// Where everyone stands, in the order of `NPC.Role`.
     var npcTiles: [Tile] = []
+    /// The trader's, at its top left tile.
+    var hut: Tile?
 
     var village: Tile { plan.center }
 

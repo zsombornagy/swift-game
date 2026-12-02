@@ -237,8 +237,6 @@ extension Game {
             }
             if e.kind == .king { continue }
             for _ in 0..<rng.int(e.kind.coins.lowerBound..<(e.kind.coins.upperBound + 1)) { drop(.coin, at: e.pos) }
-            let missing = 1 - Float(player.hp) / Float(player.maxHP)
-            if rng.chance(0.02 + missing * 0.2) { drop(.heart, at: e.pos) }
         }
         let king = enemies.first { $0.kind == .king && $0.hp <= 0 }
         enemies.removeAll { $0.hp <= 0 }

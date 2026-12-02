@@ -31,6 +31,11 @@ extension Game {
         }
         ui.blit(ItemArt.coin, 7, 18)
         ui.text("\(player.coins)", 17, 18)
+        if player.potions > 0 {
+            ui.blit(ItemArt.potion, 6, 28)
+            ui.text("\(player.potions)", 17, 31)
+            ui.text("Q", 27, 31, Pal.ramp("N"))
+        }
         for (k, b) in [Biome.autumn, .fen, .snow].enumerated() {
             let has = player.embers.contains(b)
             ui.blit(has ? ItemArt.ember : ItemArt.emberEmpty, viewWidth - 48 + k * 14, 5, remap: has ? ItemArt.emberTints[b] : nil)
@@ -159,7 +164,7 @@ extension Game {
         ui.text("EMBERWICK", viewWidth / 2, top + 32, Pal.ramp("WYyyOOoR"), align: .center, scale: 5)
         ui.text("The nights are getting longer", viewWidth / 2, top + 76, Pal.ramp("S"), align: .center)
         ui.text("Press Enter", viewWidth / 2, top + 162, Pal.ramp("YyO"), align: .center)
-        ui.text("WASD move   J sword   K roll   E talk   M map", viewWidth / 2, top + 186, Pal.ramp("s"), align: .center)
+        ui.text("WASD move   J sword   K roll   Q potion   E talk   M map", viewWidth / 2, top + 186, Pal.ramp("s"), align: .center)
         ui.text("Island \(seed)", viewWidth / 2, top + 200, Pal.ramp("N"), align: .center)
     }
 
@@ -167,7 +172,7 @@ extension Game {
         dim(0.6)
         ui.text("Paused", viewWidth / 2, top + 40, Self.gold, align: .center, scale: 3)
         var rows = [("WASD / Arrows", "Move"), ("J / Space", "Swing sword"), ("K / Shift", "Roll, brief invulnerability"),
-                    ("E", "Talk, read, open"), ("M / Tab", "Map"), ("F / N", "Fullscreen / Mute"), ("Esc", "Resume")]
+                    ("Q", "Drink a potion"), ("E", "Talk, read, open"), ("M / Tab", "Map"), ("F / N", "Fullscreen / Mute"), ("Esc", "Resume")]
         if showsQuitKey { rows.append(("Cmd+Q", "Quit")) }
         // Two columns when there are cheats to list as well.
         let middle = left + (showsCheats ? 84 : 176)
@@ -186,6 +191,7 @@ extension Game {
         dim(min(0.85, Float(phaseTicks) / 70))
         guard phaseTicks > 30 else { return }
         ui.text("Your light went out", viewWidth / 2, top + 80, Pal.ramp("WPR"), align: .center, scale: 2)
+        if droppedCoins > 0 { ui.text("You dropped \(droppedCoins) glimmers", viewWidth / 2, top + 100, Self.gold, align: .center) }
         if phaseTicks > 70 { ui.text("Press Enter to rekindle it", viewWidth / 2, top + 116, Pal.ramp("S"), align: .center) }
     }
 
@@ -222,6 +228,14 @@ extension Game {
         for s in world.shrines where found(s) {
             let (x, y) = spot(s.center)
             ui.blit(s.cleared ? ItemArt.emberEmpty : ItemArt.ember, x - 6, y - 8, remap: s.cleared ? nil : ItemArt.emberTints[s.biome])
+        }
+        if let hut = world.hut, explored[hut] {
+            let (x, y) = spot(hut)
+            ui.blit(ItemArt.potion, x - 4, y - 8)
+        }
+        for p in pickups where p.lasts && !p.isEmber {
+            let (x, y) = spot(Tile(p.pos))
+            ui.blit(ItemArt.purse, x - 5, y - 8)
         }
         let (vx, vy) = spot(world.village)
         ui.blit(ItemArt.lantern, vx - 2, vy - 4)

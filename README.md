@@ -28,7 +28,7 @@ three embers from three shrines, and relight it before the Hollow King stops you
 
 **[zsombornagy.github.io/swift-game](https://zsombornagy.github.io/swift-game/)**
 
-The same Swift code also compiles to WebAssembly. Everything, art and music included, is a download of about 300 KB
+The same Swift code also compiles to WebAssembly. Everything, art and music included, is a download of about 310 KB
 compressed. The page is in `docs/`, and GitHub Pages serves it from there. To try it locally:
 
 ```sh
@@ -92,6 +92,7 @@ On Debian 13 the equivalent is `sudo apt install swiftlang libsdl2-dev pkg-confi
 | WASD or arrows | Left stick | Move |
 | J or Space | X | Swing. It can also knock projectiles out of the air |
 | K or Shift | B | Roll. Nothing can hurt you mid-roll |
+| Q | Y | Drink a healing potion. It takes a moment, and a hit interrupts it |
 | E | A | Talk, read, open |
 | M or Tab | Back | Map |
 | Esc | Start | Pause |

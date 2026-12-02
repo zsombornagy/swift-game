@@ -33,6 +33,9 @@ public struct Autopilot {
     private mutating func fight(_ g: Game) -> Input? {
         let p = g.player
         let ready = p.rollCooldown == 0 && p.invulnerable == 0
+        if p.drinking == 0, p.potions > 0, p.hp <= 5, !g.enemies.contains(where: { $0.body.distance(to: p.body) < 55 }) {
+            return Input(held: g.tick % 2 == 0 ? .drink : [])
+        }
         // Roll across the path of anything about to connect.
         if ready {
             for s in g.projectiles where !s.friendly {
@@ -96,15 +99,21 @@ public struct Autopilot {
         }
         if g.activeShrine != nil || g.bossActive { return Input() }
 
-        // Spend money, but only when already home.
+        if let purse = g.pickups.first(where: { $0.lasts }) { return follow(g, Tile(purse.pos), refresh: 60, finish: purse.pos) }
+        // Potions come after the sword.
+        if p.potions == 0, p.damage > 1, p.coins >= g.potionPrice * 3, let trader = g.npcs.first(where: { $0.role == .trader }) {
+            return visit(g, trader.pos)
+        }
+
+        // Spend money when at home, and go there for the sword before it is lost.
         let home = Tile(p.pos).distance(to: g.world.village) < 12
-        if home || p.embers.count == 3 {
+        if home || p.embers.count == 3 || p.damage == 1 && p.coins >= g.whetstonePrice {
             for n in g.npcs {
                 let wants = switch n.role {
                 case .elder: n.talks == 0
                 case .smith: p.damage == 1 && p.coins >= g.whetstonePrice
                 case .baker: p.damage > 1 && p.cakes < Game.cakeLimit && p.coins >= g.cakePrice
-                case .child: false
+                case .child, .trader: false
                 }
                 if wants { return visit(g, n.pos) }
             }

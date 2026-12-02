@@ -7,6 +7,7 @@ public struct Buttons: OptionSet, Sendable {
     public static let map = Buttons(rawValue: 8)
     public static let pause = Buttons(rawValue: 16)
     public static let confirm = Buttons(rawValue: 32)
+    public static let drink = Buttons(rawValue: 64)
 }
 
 /// One frame of player intent: what is held right now. The game derives

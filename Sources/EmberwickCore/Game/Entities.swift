@@ -68,7 +68,7 @@ struct Projectile: Sendable {
 }
 
 struct Pickup: Sendable {
-    enum Kind: Sendable, Equatable { case heart, coin, ember(Biome) }
+    enum Kind: Sendable, Equatable { case heart, coin, ember(Biome), purse(Int) }
     var kind: Kind
     var pos: Vec2
     var vel: Vec2
@@ -78,9 +78,10 @@ struct Pickup: Sendable {
     /// Steps before it can be picked up, so that it is seen first.
     var wait = 25
     var isEmber: Bool { if case .ember = kind { true } else { false } }
-    /// Hearts and coins sink into the ground in the end. Embers never do.
+    /// Hearts and coins sink into the ground in the end. Embers never do, nor does the money of the fallen.
+    var lasts: Bool { if case .purse = kind { true } else { isEmber } }
     static let lifetime = 60 * 25
-    var rise: Float { isEmber ? 1 : clamp(Float(Pickup.lifetime - age) / 90, 0, 1) }
+    var rise: Float { lasts ? 1 : clamp(Float(Pickup.lifetime - age) / 90, 0, 1) }
 }
 
 struct Particle: Sendable {
@@ -98,6 +99,8 @@ struct Player: Sendable {
     static let half = Vec2(4, 3)
     static let swingFrames = 17
     static let rollFrames = 20
+    static let drinkFrames = 40
+    static let potionLimit = 5
 
     var pos: Vec2
     var facing = Facing.down
@@ -108,6 +111,9 @@ struct Player: Sendable {
     var coins = 0
     var damage = 1
     var cakes = 0
+    var potions = 0
+    /// Counts down while a potion is being drunk. A hit puts an end to it.
+    var drinking = 0
     var embers: Set<Biome> = []
     var walk: Float = 0
     var moving = false
@@ -131,15 +137,15 @@ struct Player: Sendable {
 }
 
 struct NPC: Sendable {
-    enum Role: Int, Sendable { case elder, smith, baker, child }
+    enum Role: Int, Sendable { case elder, smith, baker, child, trader }
     let role: Role
     let pos: Vec2
     var talks = 0
-    var name: String { ["Elder Maren", "Toll the Smith", "Bryn", "Pip"][role.rawValue] }
+    var name: String { ["Elder Maren", "Toll the Smith", "Bryn", "Pip", "Nettle"][role.rawValue] }
 }
 
 struct Dialogue: Sendable {
-    enum Offer: Sendable { case whetstone, heartCake, lightLantern }
+    enum Offer: Sendable { case whetstone, heartCake, potion, lightLantern }
     var speaker: String
     var pages: [String]
     var page = 0

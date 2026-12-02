@@ -34,7 +34,7 @@ extension WorldGenerator {
         let steps = world.distances(from: Tile(plan.center.x, plan.center.y + 2))
         var open: [Tile] = []
         steps.forEachTile { t in
-            if steps[t] > 0 && t.distance(to: plan.center) > 14 && !nearShrine(t, 11) { open.append(t) }
+            if steps[t] > 0 && t.distance(to: plan.center) > 14 && !nearShrine(t, 11) && (world.hut?.distance(to: t) ?? 100) > 13 { open.append(t) }
         }
         return open
     }
@@ -58,6 +58,8 @@ extension WorldGenerator {
         for _ in 0..<(21 * plan.monsters) where world.spawns.count < plan.monsters && !open.isEmpty {
             let t = open[rng.int(0..<open.count)]
             guard spacing.allows(t) else { continue }
+            // Paths are the safer way, though not a safe one.
+            if rng.chance(0.5), disc(t, 7).contains(where: { world.ground[$0.tile] == .path }) { continue }
             let b = world.biome(t), r = rng.unit()
             let kind: EnemyKind = switch b {
             case .meadow: .slime
@@ -134,7 +136,7 @@ extension WorldGenerator {
         for h in world.props where h.kind == .house {
             for (dx, dy) in [(-1, 2), (4, 2), (5, 1), (-2, 1)] where rng.chance(0.6) {
                 let t = Tile(h.tile.x + dx, h.tile.y + dy)
-                if world.ground(t) == .meadow && roomy(t, busy) { place(.clutter, t) }
+                if world.ground(t) == world.biome(t).ground && roomy(t, busy) { place(.clutter, t) }
             }
         }
     }

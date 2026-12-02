@@ -13,6 +13,7 @@ extension Game {
 
         if !pressed.isDisjoint(with: [.interact, .confirm]), interact() { return }
 
+        updateDrinking()
         if player.roll > 0 {
             player.roll -= 1
             let t = Float(player.roll) / Float(Player.rollFrames)
@@ -25,7 +26,9 @@ extension Game {
                 player.facing = Facing(move, current: player.facing)
                 if player.swing == 0 { player.aim = move.normalized }
             }
-            if pressed.contains(.roll) && player.rollCooldown == 0 {
+            if player.drinking > 0 {
+                // Both hands are busy.
+            } else if pressed.contains(.roll) && player.rollCooldown == 0 {
                 player.rollDir = move.length > 0.15 ? move.normalized : player.facing.vector
                 player.roll = Player.rollFrames
                 player.rollCooldown = Player.rollFrames + 14
@@ -36,7 +39,7 @@ extension Game {
             } else if player.attackBuffer > 0 && player.swing <= 3 {
                 startSwing(move)
             }
-            let speed: Float = player.swing > 4 ? 0.55 : 1.35
+            let speed: Float = player.swing > 4 || player.drinking > 0 ? 0.55 : 1.35
             player.moving = move.length > 0.15
             if player.moving {
                 world.slip(&player.pos, by: move * speed, half: Player.half)
@@ -62,6 +65,24 @@ extension Game {
             if d.length > limit { world.move(&player.pos, by: d.normalized * (limit - d.length), half: Player.half) }
         }
         if player.swing > 0 { updateSwing() }
+    }
+
+    /// Half hearts in one flask.
+    static let potionStrength = 6
+
+    private func updateDrinking() {
+        if player.drinking > 0 {
+            player.drinking -= 1
+            guard player.drinking == 0 else { return }
+            player.potions -= 1
+            player.hp = min(player.maxHP, player.hp + Self.potionStrength)
+            play(.heal)
+            burst(player.body, "PRW", count: 14, speed: 1.4)
+        } else if pressed.contains(.drink), player.potions > 0, player.hp < player.maxHP, player.roll == 0, player.swing == 0 {
+            player.drinking = Player.drinkFrames
+            player.attackBuffer = 0
+            play(.blip)
+        }
     }
 
     private func startSwing(_ move: Vec2) {
@@ -140,6 +161,7 @@ extension Game {
         player.hurtFlash = 8
         player.knock = (player.body - from).normalized * 3.6
         player.swing = 0
+        player.drinking = 0
         hitStop = 5
         play(.hurt)
         burst(player.body, "WPR", count: 8, speed: 1.6)

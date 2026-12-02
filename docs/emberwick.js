@@ -22,17 +22,17 @@ const message = document.getElementById("message");
 // MARK: Input
 
 // Raw values of `Buttons` in Input.swift.
-const ATTACK = 1, ROLL = 2, INTERACT = 4, MAP = 8, PAUSE = 16, CONFIRM = 32;
+const ATTACK = 1, ROLL = 2, INTERACT = 4, MAP = 8, PAUSE = 16, CONFIRM = 32, DRINK = 64;
 const KEYS = {
   KeyJ: ATTACK, Space: ATTACK, KeyX: ATTACK,
   KeyK: ROLL, ShiftLeft: ROLL, KeyC: ROLL,
-  KeyE: INTERACT, KeyM: MAP, Tab: MAP, Escape: PAUSE, KeyP: PAUSE, Enter: CONFIRM,
+  KeyE: INTERACT, KeyQ: DRINK, KeyM: MAP, Tab: MAP, Escape: PAUSE, KeyP: PAUSE, Enter: CONFIRM,
 };
 const MOVES = {
   KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0],
   KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1],
 };
-const PAD = { 0: INTERACT, 1: ROLL, 2: ATTACK, 8: MAP, 9: PAUSE };
+const PAD = { 0: INTERACT, 1: ROLL, 2: ATTACK, 3: DRINK, 8: MAP, 9: PAUSE };
 
 const down = new Set();
 let tapped = 0; // presses since the last step, so that a quick tap is never lost

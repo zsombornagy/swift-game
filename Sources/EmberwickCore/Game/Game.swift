@@ -63,6 +63,8 @@ public final class Game {
     /// What the map shows, and where the player last looked around.
     var explored: Grid<Bool>
     var exploredFrom: Tile?
+    /// What the last death cost.
+    var droppedCoins = 0
     var banner = (text: "", sub: "", age: 10_000)
     /// Steps since the last new heart, which flies to its place before it counts as landed.
     var heartAge = 10_000
@@ -280,6 +282,12 @@ public final class Game {
     private func die() {
         stats.deaths += 1
         play(.death)
+        droppedCoins = player.coins
+        if player.coins > 0 {
+            // It lies there until someone comes back for it, however long that takes.
+            pickups.append(Pickup(kind: .purse(player.coins), pos: player.pos, vel: .zero))
+            player.coins = 0
+        }
         burst(player.body, "WCcU", count: 30, speed: 2)
         enter(.dead)
     }
@@ -287,7 +295,7 @@ public final class Game {
     private func respawn() {
         resume(at: villageRespawn)
         lastBiome = .meadow
-        showBanner("The lantern calls you back", "")
+        showBanner("The lantern calls you back", droppedCoins > 0 ? "Your \(droppedCoins) glimmers lie where you fell" : "")
     }
 
     /// Calls off any fight and puts the player at `p`, in full health.
@@ -297,6 +305,7 @@ public final class Game {
         player.knock = .zero
         player.swing = 0
         player.roll = 0
+        player.drinking = 0
         player.invulnerable = 120
         dismissEnemies()
         projectiles.removeAll()

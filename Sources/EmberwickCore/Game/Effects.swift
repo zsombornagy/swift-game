@@ -58,12 +58,16 @@ extension Game {
                 case .heart: player.hp = min(player.maxHP, player.hp + 2); play(.heal)
                 case .coin: player.coins += 1; play(.coin)
                 case .ember(let b): claimed.append(b)
+                case .purse(let coins):
+                    player.coins += coins
+                    play(.chest)
+                    showBanner("\(coins) glimmers", "are yours again")
                 }
                 burst(p.pos, "WY", count: 4, speed: 0.8)
             }
             pickups[i] = p
         }
-        pickups.removeAll { $0.age < 0 || !$0.isEmber && $0.age > Pickup.lifetime }
+        pickups.removeAll { $0.age < 0 || !$0.lasts && $0.age > Pickup.lifetime }
         for b in claimed { gainEmber(b) }
     }
 

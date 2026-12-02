@@ -105,13 +105,16 @@ public final class Catalog {
             p.rollDir = Vec2(1, 0)
         }
         hero("Holding an ember", "CharacterArt.heroCast", size: 40, looks: 3, steps: 90) { p, look, _ in p.holding = [.autumn, .fen, .snow][look] }
+        hero("Drinking a potion", "Game.drawDrinking", size: 34, steps: 60) { p, _, step in
+            p.drinking = max(0, Player.drinkFrames - step)
+        }
         hero("Getting hurt", "Remap.flash", steps: 40) { p, _, step in p.hurtFlash = max(0, 12 - step) }
     }
 
     private func addVillagers() {
         group = "Villagers"
         for (role, name, code) in [(NPC.Role.elder, "Elder Maren", "elder"), (.smith, "Toll the smith", "smith"), (.baker, "Bryn the baker", "baker"),
-                                   (.child, "Pip the child", "child")] {
+                                   (.child, "Pip the child", "child"), (.trader, "Nettle the trader", "trader")] {
             live(name, "CharacterArt." + code + ", villager", steps: 230) { g, foot, _, _ in
                 g.player.pos = foot + Vec2(500, 0)
                 g.drawNPC(NPC(role: role, pos: foot), 0, 0)
@@ -174,6 +177,8 @@ public final class Catalog {
         add("Ember: Cinder, Thorn, Rime", "ItemArt.ember", [Biome.autumn, .fen, .snow].map { b in
             ItemArt.emberTints[b].map { Scenery.recolor(ItemArt.ember, $0) } ?? ItemArt.ember
         })
+        add("Healing potion", "ItemArt.potion", [ItemArt.potion])
+        add("Dropped purse", "ItemArt.purse", [ItemArt.purse])
         add("Ember not found yet", "ItemArt.emberEmpty", [ItemArt.emberEmpty])
         shot("Husk's fireball", "ProjectileArt.fireball") { ProjectileArt.fireball(angle: $0, age: $1) }
         shot("King's dark orb", "ProjectileArt.darkOrb") { ProjectileArt.darkOrb(angle: $0, age: $1) }
@@ -193,6 +198,7 @@ public final class Catalog {
         add("Bakery", "Scenery.houses[2]", [Scenery.houses[2].sprite])
         add("Cottage", "Scenery.houses[3]", [Scenery.houses[3].sprite])
         add("Barn", "Scenery.houses[4]", [Scenery.houses[4].sprite])
+        add("Trader's hut", "Scenery.houses[5]", [Scenery.houses[Scenery.hutLook].sprite])
         add("Great Lantern", "Scenery.greatLantern", [Scenery.greatLantern])
         live("Path torch", "Scenery.lamp", width: 16, height: 42, looks: 2, steps: 120) { g, foot, look, _ in
             let s = Scenery.lamp, x = Int(foot.x), y = Int(foot.y)

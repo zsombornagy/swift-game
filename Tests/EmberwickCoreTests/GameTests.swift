@@ -93,6 +93,78 @@ final class GameTests: XCTestCase {
         XCTAssertLessThan(g.player.pos.distance(to: g.world.village.center), 48)
     }
 
+    func testTheMoneyOfTheFallenWaitsForThem() {
+        let g = started()
+        let first = g.world.shrines[0].center.center + g.world.shrines[0].gate * 150
+        func die(at p: Vec2) {
+            g.player.pos = p
+            g.enemies.removeAll()
+            g.player.hp = 0
+            g.update(Input())
+            XCTAssertEqual(g.phase, .dead)
+            XCTAssertEqual(g.player.coins, 0)
+            for _ in 0..<80 { g.update(Input()) }
+            g.update(Input(held: .confirm))
+            XCTAssertEqual(g.phase, .playing)
+        }
+        g.player.coins = 70
+        die(at: first)
+        g.invincible = true
+        // Longer than anything else stays on the ground.
+        for _ in 0..<(Pickup.lifetime + 100) { g.update(Input()) }
+        // A second death neither loses it nor leaves an empty purse.
+        die(at: g.villageRespawn)
+        XCTAssertEqual(g.pickups.count { $0.kind == .purse(70) }, 1)
+        XCTAssertEqual(g.pickups.count { $0.lasts }, 1)
+        g.player.pos = first
+        for _ in 0..<40 { g.update(Input()) }
+        XCTAssertGreaterThanOrEqual(g.player.coins, 70)
+        XCTAssertFalse(g.pickups.contains { $0.lasts })
+    }
+
+    func testPotionsHealUnlessInterrupted() {
+        let g = started()
+        g.player.hp = 1
+        g.update(Input(held: .drink))
+        XCTAssertEqual(g.player.drinking, 0, "there is nothing to drink")
+        g.player.potions = 2
+        g.update(Input())
+        g.update(Input(held: .drink))
+        for _ in 0..<(Player.drinkFrames - 5) { g.update(Input()) }
+        XCTAssertEqual(g.player.hp, 1)
+        for _ in 0..<10 { g.update(Input()) }
+        XCTAssertEqual(g.player.hp, 1 + Game.potionStrength)
+        XCTAssertEqual(g.player.potions, 1)
+        g.player.hp = 4
+        g.update(Input(held: .drink))
+        g.hurtPlayer(1, from: g.player.pos + Vec2(5, 0))
+        for _ in 0..<60 { g.update(Input()) }
+        XCTAssertEqual(g.player.hp, 3)
+        XCTAssertEqual(g.player.potions, 1, "a spoiled drink costs nothing")
+    }
+
+    func testTheTraderSellsAsManyAsTheBeltHolds() {
+        let g = started()
+        let trader = g.npcs.first { $0.role == .trader }!
+        g.player.pos = trader.pos + Vec2(0, 14)
+        g.player.coins = g.potionPrice * 9 + 1
+        for k in 0..<2000 { g.enemies.removeAll(); g.update(Input(held: k % 2 == 0 ? .interact : [])) }
+        XCTAssertEqual(g.player.potions, Player.potionLimit)
+        XCTAssertEqual(g.player.coins, g.potionPrice * 4 + 1)
+    }
+
+    func testMonstersDropNoHearts() {
+        let g = started()
+        g.player.hp = 1
+        g.invincible = true
+        for _ in 0..<200 {
+            let e = g.spawn(.slime, biome: .meadow, at: g.player.pos + Vec2(60, 0))
+            g.enemies[e].hp = 0
+            g.update(Input())
+        }
+        XCTAssertFalse(g.pickups.contains { $0.kind == .heart })
+    }
+
     func testANewHeartIsAnnouncedAfterTheDialogue() {
         let g = started()
         g.player.coins = 25

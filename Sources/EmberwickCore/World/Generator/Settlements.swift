@@ -34,7 +34,7 @@ extension WorldGenerator {
     private mutating func buildHouses(_ rng: inout RNG) {
         let c = plan.center
         var built = 0, tries = 0
-        while built < Scenery.houses.count && tries < 2000 {
+        while built < Scenery.hutLook && tries < 2000 {
             tries += 1
             // Crowded out? Look a little further from the lantern.
             let further = Float(tries / 400)
@@ -102,6 +102,51 @@ extension WorldGenerator {
                     }
                 }
             }
+        }
+    }
+
+    /// A trader lives deep in the fen, where no path goes. No scenery grows on one
+    /// way there, so the hut can always be reached, but nothing marks it either.
+    mutating func hideHut() {
+        var rng = random(.hut)
+        let steps = world.distances(from: Tile(plan.center.x, plan.center.y + 2))
+        var paths: [Tile] = [], open: [Tile] = []
+        steps.forEachTile { t in
+            let g = world.ground[t]
+            if g == .path || g == .plank { paths.append(t) } else if g == .fen && steps[t] > 0 { open.append(t) }
+        }
+        // As far from the paths as there is room for.
+        var away = 20 * plan.scale.squareRoot()
+        for tries in 1...6000 where !open.isEmpty {
+            if tries % 300 == 0 { away = max(7, away * 0.85) }
+            let t = open[rng.int(0..<open.count)], door = Tile(t.x + 2, t.y + 2)
+            let yard = (-3..<5).flatMap { dy in (-2..<6).map { Tile(t.x + $0, t.y + dy) } }
+            // Small islands may only have room near the coast or a shrine.
+            let picky = tries < 3000
+            guard t.distance(to: plan.center) < plan.shore * (picky ? 0.7 : 1), !nearShrine(t, picky ? 18 : 14),
+                  yard.allSatisfy({ world.ground($0) == .fen && world.prop($0) == nil && !reserved[$0] }),
+                  steps[door] > 0, paths.allSatisfy({ $0.distance(to: t) > away }) else { continue }
+            let id = place(.house, t, variant: Scenery.hutLook)
+            for dy in 0..<2 {
+                for dx in 0..<4 {
+                    world.solid[Tile(t.x + dx, t.y + dy)] = true
+                    world.propAt[Tile(t.x + dx, t.y + dy)] = Int32(id)
+                }
+            }
+            for q in yard { reserved[q] = true }
+            world.hut = t
+            world.npcTiles.append(Tile(t.x + 3, t.y + 2))
+            keepWayOpen(from: door)
+            return
+        }
+    }
+
+    private mutating func keepWayOpen(from door: Tile) {
+        let steps = world.distances(from: Tile(plan.center.x, plan.center.y + 2))
+        var t = door
+        while steps[t] > 0, let next = t.neighbors.first(where: { steps.contains($0) && steps[$0] == steps[t] - 1 }) {
+            reserved[t] = true
+            t = next
         }
     }
 

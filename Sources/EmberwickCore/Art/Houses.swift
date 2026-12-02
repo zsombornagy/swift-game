@@ -6,10 +6,12 @@ struct House: Sendable {
     var smoke: (x: Int, y: Int)?
 }
 
-/// One house for every villager, in the order of `NPC.Role`, and a barn.
+/// One house for every villager, in the order of `NPC.Role`, a barn, and the hut in the fen.
 /// All are 72 pixels wide and stand on the bottom row of a 76 pixel drawing.
 extension Scenery {
-    static let houses: [House] = [elderHall(), smithy(), bakery(), cottage(), barn()]
+    static let houses: [House] = [elderHall(), smithy(), bakery(), cottage(), barn(), hut()]
+    /// All but the hut stand in the village.
+    static let hutLook = 5
 
     private static let ground = 74
 
@@ -248,6 +250,46 @@ extension Scenery {
         }
         for k in 0..<13 { s[43 + [0, 1, 2, 2, 1, 0][k % 6] + k / 3, 34 + k] = Pal.index(k % 4 == 3 ? "W" : "Y") }
         return House(sprite: s.outlined(), lights: [(17, Light.window)], smoke: (18, 10))
+    }
+
+    /// Crooked boards under a heap of moss, with flasks glowing in the hatch.
+    private static func hut() -> House {
+        var s = Sprite(width: 72, height: 76)
+        let board = Pal.ramp("dbB"), moss = Pal.ramp("gmMqQ"), strands = Noise(seed: 57)
+        for y in 44..<ground {
+            for x in 11..<60 { s[x, y] = board[(x + y / 11) % 6 == 0 ? 0 : strands.cell(x / 6, y / 5) < 0.3 ? 2 : 1] }
+        }
+        for x in [11, 57] { post(&s, x, 46) }
+        chimney(&s, 49, 6, 8, 24, "zDs")
+
+        // The roof leans to one side, and moss hangs from its edge.
+        for y in 13..<54 {
+            let up = max(0, Float(50 - y) / 37), half = Int(33 * max(0, 1 - up * up).squareRoot()), middle = 35 + Int(up * up * 5)
+            for x in (middle - half)..<(middle + half) {
+                if y > 48 && strands.cell(x / 2, 3) * 6 < Float(y - 48) { continue }
+                let side = Float(x - middle) / Float(max(1, half))
+                let tone = 2.5 - side * 1.3 + up * 0.7 + (strands.cell(x / 2, (y + x * 3 % 5) / 5) - 0.5) * 1.8 - (y > 46 ? 1.1 : 0)
+                s[x, y] = moss[clamp(Int(tone), 0, 4)]
+            }
+        }
+        for (x, y, r) in [(20, 30, 3), (27, 35, 2), (45, 22, 2)] {
+            s.fill(x - 1, y, 2, 4, Pal.index("S"))
+            for k in 0..<r { s.fill(x - r + k - 1, y - 1 - k, 2 * (r - k) + 2, 1, Pal.index(k == 0 ? "r" : "R")) }
+            s[x - 1, y - 2] = Pal.index("W")
+        }
+
+        // The hatch and what is for sale.
+        s.fill(16, 54, 21, 13, board[0])
+        s.fill(17, 55, 19, 11, lit("y")); s.fill(17, 55, 19, 2, lit("O"))
+        for (x, a, b) in [(18, "R", "P"), (24, "G", "H"), (30, "v", "V")] as [(Int, Character, Character)] {
+            s.fill(x + 1, 58, 2, 3, Pal.index("S")); s.fill(x, 61, 4, 5, lit(a)); s.fill(x, 61, 2, 2, lit(b))
+        }
+        s.fill(14, 66, 25, 2, Pal.index("t")); s.fill(14, 68, 25, 1, board[0])
+        door(&s, 42, 12, 20)
+        // A lamp with marsh light in it.
+        s.fill(39, 54, 1, 3, Pal.ink); s.fill(38, 57, 3, 4, lit("l")); s.fill(38, 61, 3, 1, Pal.index("n"))
+        plinth(&s, 11, 28); plinth(&s, 54, 6)
+        return House(sprite: s.outlined(), lights: [(26, Light.window), (39, Light.moss)], smoke: (53, 3))
     }
 
     /// Red boards with white trim, and hay in the loft.

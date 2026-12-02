@@ -18,6 +18,7 @@ struct WorldGenerator {
         g.carvePaths()
         g.buildShrines()
         g.buildVillage()
+        g.hideHut()
         g.growScenery()
         g.hideChests()
         g.placeMonsters()
@@ -25,7 +26,7 @@ struct WorldGenerator {
         return g.world
     }
 
-    enum Step: UInt64 { case paths = 1, shrines, village, scenery, chests, monsters, decoration }
+    enum Step: UInt64 { case paths = 1, shrines, village, scenery, chests, monsters, decoration, hut }
     func random(_ step: Step) -> RNG { RNG(seed: (world.seed &+ 1) &* 0x9E37_79B9_7F4A_7C15 ^ step.rawValue &* 0xD1B5_4A32) }
 
     // MARK: - For every step

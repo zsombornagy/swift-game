@@ -35,8 +35,10 @@ to get wrong.
 
 ## Checking your work
 
-- Run `swift test -c release -Xswiftc -enable-testing`. It includes a bot finishing four whole games. Plain `swift test`
-  works too, but drawing without optimization makes it take minutes instead of seconds.
+- Run `swift test -Xswiftc -O`. It includes a bot finishing four whole games. Plain `swift test` works too, but drawing
+  without optimization makes it take minutes. With `-c release`, every change compiles the whole game again.
+- Do not delete scratch files with `rm`: it stops the session to ask for permission. Write each batch to a new folder, or
+  over the old files.
 - Tests cannot tell whether something looks good. Capture frames and look at them, in every land and at different times
   of day:
 

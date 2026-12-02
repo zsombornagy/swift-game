@@ -11,8 +11,8 @@ struct RGB: Sendable {
 /// Turns the indexed canvas into RGB. Light is accumulated per pixel, then
 /// quantized to a few bands with ordered dithering so it stays pixel art.
 struct Lighting {
-    static let bands = 8
-    static let warm = RGB(1.06, 0.95, 0.76)
+    static let bands = 16
+    static let warm = RGB(1.0, 0.91, 0.73)
 
     let width: Int
     let height: Int
@@ -47,8 +47,9 @@ struct Lighting {
         }
     }
 
-    /// `ui` is composited on top, unlit.
-    func resolve(_ canvas: Canvas, ui: Canvas, ambient: RGB, tick: Int, into out: inout [UInt32]) {
+    /// `ui` is composited on top, unlit. The camera position anchors the dither
+    /// pattern to the world; anchored to the screen it would flicker on scroll.
+    func resolve(_ canvas: Canvas, ui: Canvas, ambient: RGB, tick: Int, camX: Int, camY: Int, into out: inout [UInt32]) {
         let base = Pal.cycled(tick: tick)
         let colors = Pal.count
         var lut = [UInt32](repeating: 0, count: colors * (Self.bands + 1))
@@ -79,7 +80,7 @@ struct Lighting {
                                         continue
                                     }
                                     let level = min(1, light[i]) * Float(Self.bands)
-                                    let band = min(Self.bands, Int(level + bayer(x, y)))
+                                    let band = min(Self.bands, Int(level + bayer(x + camX, y + camY)))
                                     out[i] = lut[band * colors + Int(px[i])]
                                 }
                             }

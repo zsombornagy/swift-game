@@ -83,6 +83,7 @@ struct Canvas {
     }
 
     /// `opacity` is resolved by ordered dithering: indexed color has no alpha.
+    /// The pattern is anchored to the sprite, so it does not crawl when scrolling.
     mutating func blit(_ s: Sprite, _ dx: Int, _ dy: Int, flip: Bool = false,
                        remap: Remap? = nil, opacity: Float = 1) {
         let x0 = max(0, -dx), x1 = min(s.width, width - dx)
@@ -93,7 +94,7 @@ struct Canvas {
             for x in x0..<x1 {
                 var c = s.pixels[src + (flip ? s.width - 1 - x : x)]
                 if c == 0 { continue }
-                if opacity < 1 && bayer(x + dx, y + dy) >= opacity { continue }
+                if opacity < 1 && bayer(x, y) >= opacity { continue }
                 if let remap { c = remap.map[Int(c)] }
                 pixels[dst + x] = c
             }
@@ -101,11 +102,12 @@ struct Canvas {
     }
 
     /// Soft contact shadow: dithered ellipse, so ground detail shows through.
+    /// The checkerboard belongs to the shadow, not the screen.
     mutating func shadow(_ cx: Int, _ cy: Int, _ rx: Int, _ ry: Int) {
         for y in -ry...ry {
             for x in -rx...rx {
                 let d = Float(x * x) / Float(rx * rx) + Float(y * y) / Float(max(1, ry * ry))
-                if d <= 1 && (d < 0.55 || (cx + x + cy + y) & 1 == 0) { set(cx + x, cy + y, Pal.shadow) }
+                if d <= 1 && (d < 0.55 || (x + y) & 1 == 0) { set(cx + x, cy + y, Pal.shadow) }
             }
         }
     }

@@ -35,4 +35,32 @@ final class PresentationTests: XCTestCase {
             XCTAssertGreaterThan(peak, 0.05, "\(mood) is silent")
         }
     }
+
+    /// Dithering must be glued to the world. If it is glued to the screen,
+    /// every shadow and light edge flickers as the camera scrolls.
+    func testScrollingDoesNotMakeDitheringFlicker() {
+        let g = Game(seed: 7)
+        g.enter(.playing)
+        for night in [false, true] {
+            g.ambient = night ? RGB(0.24, 0.27, 0.5) : RGB(1, 1, 1)
+            for (dx, dy) in [(1, 0), (0, 1), (3, 2)] {
+                let start = g.camera
+                g.render()
+                let before = g.frame
+                g.camera += Vec2(Float(dx), Float(dy))
+                g.render()
+                var changed = 0, total = 0
+                // Skip the HUD at the top, and the edges where fireflies wrap.
+                for y in 70..<(Game.height - 20) {
+                    for x in 20..<(Game.width - 20) {
+                        total += 1
+                        if g.frame[y * Game.width + x] != before[(y + dy) * Game.width + x + dx] { changed += 1 }
+                    }
+                }
+                g.camera = start
+                let share = Double(changed) / Double(total)
+                XCTAssertLessThan(share, 0.002, "night \(night), scroll \(dx),\(dy): \(share * 100)% of pixels flicker")
+            }
+        }
+    }
 }

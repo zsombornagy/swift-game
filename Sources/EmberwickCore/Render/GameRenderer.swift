@@ -33,7 +33,7 @@ extension Game {
             lighting.begin()
             sky = RGB.mix(ambient, RGB(0.10, 0.08, 0.16), worldDim)
         }
-        lighting.resolve(canvas, ui: ui, ambient: sky, tick: tick, into: &frame)
+        lighting.resolve(canvas, ui: ui, ambient: sky, tick: tick, camX: cx, camY: cy, into: &frame)
         if player.hurtFlash > 4 { tintFrame() }
     }
 
@@ -98,8 +98,10 @@ extension Game {
             }
         }
         if phase != .title && phase != .dead {
-            let flicker = sin(Float(tick) * 0.21) * 1.5 + sin(Float(tick) * 0.057) * 2
-            lighting.add(x: Int(player.pos.x) - cx, y: Int(player.pos.y) - 8 - cy, radius: player.lightRadius + flicker, strength: 1.5)
+            // A slow breath. Anything faster makes the dithered rim sparkle.
+            let breath = sin(Float(tick) * 0.03) * 1.5
+            lighting.add(x: Int(player.pos.x.rounded()) - cx, y: Int(player.pos.y.rounded()) - 8 - cy,
+                         radius: player.lightRadius + breath, strength: 1.5)
         }
     }
 

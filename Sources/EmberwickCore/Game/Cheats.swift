@@ -13,7 +13,7 @@ public enum Cheat: Int, CaseIterable, Sendable {
         case .boss: "Final boss"
         case .ending: "Ending"
         case .chest: "Next chest"
-        case .riches: "50 glimmers, full health"
+        case .riches: "250 glimmers, full health"
         case .time: "Next time of day"
         }
     }
@@ -40,7 +40,7 @@ extension Game {
             }
             jump(to: next.tile.center + Vec2(0, 14), "Chest")
         case .riches:
-            player.coins += 50
+            player.coins += 250
             player.hp = player.maxHP
             play(.coin)
         case .time:

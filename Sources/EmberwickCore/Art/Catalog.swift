@@ -15,7 +15,7 @@ public final class Catalog {
 
     public private(set) var entries: [Entry] = []
     /// Animations are drawn by a game that nobody plays.
-    private let stage = Game(seed: 1)
+    private let stage = Game(seed: 1, size: World.sizes.lowerBound)
 
     /// Where things stand on it: far enough from the edges for a whole shrine.
     private static let spot = 200

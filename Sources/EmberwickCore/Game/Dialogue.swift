@@ -1,8 +1,9 @@
 extension Game {
-    static let whetstonePrice = 40
+    var whetstonePrice: Int { price(40) }
     static let cakeLimit = 2
     /// The second cake costs twice the first.
-    var cakePrice: Int { 25 * (player.cakes + 1) }
+    var cakePrice: Int { price(25) * (player.cakes + 1) }
+    private func price(_ base: Float) -> Int { Int((base * world.plan.prices / 5).rounded()) * 5 }
 
     func say(_ speaker: String, _ pages: [String], offer: Dialogue.Offer? = nil, news: (text: String, sub: String)? = nil) {
         dialogue = Dialogue(speaker: speaker, pages: pages, offer: offer, news: news)
@@ -46,8 +47,8 @@ extension Game {
     private func accept(_ offer: Dialogue.Offer) {
         switch offer {
         case .whetstone:
-            guard player.coins >= Self.whetstonePrice else { return say("Toll the Smith", ["Come back with a heavier purse."]) }
-            player.coins -= Self.whetstonePrice
+            guard player.coins >= whetstonePrice else { return say("Toll the Smith", ["Come back with a heavier purse."]) }
+            player.coins -= whetstonePrice
             player.damage = 2
             play(.fanfare)
             say("Toll the Smith", ["There. It'll cut moonlight now."], news: ("Sword sharpened", "It does double damage"))
@@ -87,7 +88,7 @@ extension Game {
                 say(n.name, ["That edge will outlive us both. Swat their bolts out of the air with it, if you're quick."])
             } else {
                 say(n.name, ["A blunt sword is just a rude stick. I can put a proper edge on it.",
-                             "Double your sword's damage for \(Self.whetstonePrice) glimmers? You have \(player.coins)."], offer: .whetstone)
+                             "Double your sword's damage for \(whetstonePrice) glimmers? You have \(player.coins)."], offer: .whetstone)
             }
         case .baker:
             if player.cakes >= Self.cakeLimit { return say(n.name, ["You've cleaned me out, love! Go and save the world on a full stomach."]) }

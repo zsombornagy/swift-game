@@ -102,7 +102,7 @@ public struct Autopilot {
             for n in g.npcs {
                 let wants = switch n.role {
                 case .elder: n.talks == 0
-                case .smith: p.damage == 1 && p.coins >= Game.whetstonePrice
+                case .smith: p.damage == 1 && p.coins >= g.whetstonePrice
                 case .baker: p.damage > 1 && p.cakes < Game.cakeLimit && p.coins >= g.cakePrice
                 case .child: false
                 }

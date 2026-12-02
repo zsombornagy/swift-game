@@ -16,6 +16,8 @@ struct Plan: Sendable {
     let meadow: Float
     let shrines: [(biome: Biome, center: Tile)]
     let chests: Int, monsters: Int
+    /// What the village charges, compared to the model island. There is more to earn on a larger one.
+    let prices: Float
 
     init(seed: UInt64, size: Int) {
         var rng = RNG(seed: seed &* 0x2545_F491 &+ 77)
@@ -29,6 +31,7 @@ struct Plan: Sendable {
         // More to find on a larger island, but not so much more that money means nothing.
         chests = Int((9 * scale).rounded())
         monsters = Int(120 * area)
+        prices = scale
 
         let lands: [Biome] = [.autumn, .fen, .snow]
         let turn = rng.range(0, 2 * .pi), c = center, out = shore * 0.75

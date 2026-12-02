@@ -1,9 +1,12 @@
 import XCTest
 @testable import EmberwickCore
 
+/// Most tests do not need a large island, and this one is ready in a few milliseconds.
+let smallIsland = World.sizes.lowerBound
+
 final class WorldTests: XCTestCase {
     func testSameSeedBuildsSameWorld() {
-        let a = World(seed: 42), b = World(seed: 42), c = World(seed: 43)
+        let a = World(seed: 42, size: smallIsland), b = World(seed: 42, size: smallIsland), c = World(seed: 43, size: smallIsland)
         XCTAssertEqual(a.ground, b.ground)
         XCTAssertEqual(a.propAt, b.propAt)
         XCTAssertNotEqual(a.ground, c.ground)
@@ -11,7 +14,7 @@ final class WorldTests: XCTestCase {
 
     func testEveryWorldIsCompletable() {
         for seed in UInt64(1)...60 {
-            let w = World(seed: seed)
+            let w = World(seed: seed, size: smallIsland)
             XCTAssertEqual(w.shrines.count, 3)
             XCTAssertEqual(Set(w.shrines.map(\.biome)).count, 3)
             XCTAssertEqual(w.props.count { $0.kind == .house }, 5, "seed \(seed)")
@@ -30,9 +33,9 @@ final class WorldTests: XCTestCase {
 
     /// Larger islands are the same game with more room, not the same island in more sea.
     func testLargeIslandsGrowInEveryWay() {
-        let small = World(seed: 5)
+        let small = World(seed: 5, size: smallIsland)
         func land(_ w: World) -> Int { w.ground.cells.count { $0 != .water } }
-        for size in [224, 448] {
+        for size in [224, World.standardSize] {
             for seed in UInt64(1)...4 {
                 let w = World(seed: seed, size: size), times = Double(w.plan.area)
                 XCTAssertEqual(w.size, size)
@@ -52,7 +55,7 @@ final class WorldTests: XCTestCase {
 
     func testEveryVillagerHasAHouseNearby() {
         for seed in UInt64(1)...60 {
-            let w = World(seed: seed)
+            let w = World(seed: seed, size: smallIsland)
             let houses = w.props.filter { $0.kind == .house }
             XCTAssertEqual(houses.map(\.variant).sorted(), [0, 1, 2, 3, 4], "seed \(seed)")
             for (role, spot) in w.npcTiles.enumerated() {
@@ -66,7 +69,7 @@ final class WorldTests: XCTestCase {
     func testTreesAndTorchesAreEasyToGetAround() {
         var tried = 0
         for seed in UInt64(1)...5 {
-            let w = World(seed: seed)
+            let w = World(seed: seed, size: smallIsland)
             for p in w.props where [.tree, .lamp, .torch].contains(p.kind) {
                 // Only ones that stand alone, so that there is a way around.
                 let t = p.tile
@@ -91,7 +94,7 @@ final class WorldTests: XCTestCase {
     /// Nor may anyone squeeze out of a closed arena, however they push.
     func testNobodySlipsOutOfTheArena() {
         for seed in UInt64(1)...5 {
-            var w = World(seed: seed)
+            var w = World(seed: seed, size: smallIsland)
             for i in w.shrines.indices {
                 w.setGates(shrine: i, closed: true)
                 let c = w.shrines[i].center.center
@@ -109,7 +112,7 @@ final class WorldTests: XCTestCase {
     /// The wall is round, but paths are found on square tiles. Both must agree.
     func testShrinesCanBeEnteredOnlyThroughTheGate() {
         for seed in UInt64(1)...10 {
-            let w = World(seed: seed)
+            let w = World(seed: seed, size: smallIsland)
             for s in w.shrines {
                 let c = s.center.center
                 for k in 0..<120 {
@@ -127,7 +130,7 @@ final class WorldTests: XCTestCase {
 
     func testClosedGatesSealTheArena() {
         for seed in UInt64(1)...20 {
-            var w = World(seed: seed)
+            var w = World(seed: seed, size: smallIsland)
             for i in w.shrines.indices {
                 let inside = Tile(w.shrines[i].center.x, w.shrines[i].center.y + 2)
                 let home = Tile(w.village.x, w.village.y + 2)

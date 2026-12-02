@@ -2,7 +2,7 @@
 // The game itself is Swift, compiled to emberwick.wasm by scripts/build-web.sh.
 //
 //   ?seed=1234   play that island instead of a random one
-//   ?size=256    a larger map, in tiles (112 to 512)
+//   ?size=112    a smaller map, in tiles (112 to 512)
 //   ?demo        let the autopilot play
 //   ?cheats      number keys jump around the game; the pause screen lists them
 

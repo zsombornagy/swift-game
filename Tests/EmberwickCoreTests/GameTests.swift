@@ -3,7 +3,7 @@ import XCTest
 
 final class GameTests: XCTestCase {
     private func started(seed: UInt64 = 7) -> Game {
-        let g = Game(seed: seed)
+        let g = Game(seed: seed, size: smallIsland)
         g.enter(.playing)
         return g
     }
@@ -11,7 +11,7 @@ final class GameTests: XCTestCase {
     /// The headline test: a bot using ordinary input finishes the whole game.
     func testAutopilotWinsTheGame() {
         for seed in UInt64(1)...4 {
-            let g = Game(seed: seed)
+            let g = Game(seed: seed, size: smallIsland)
             var bot = Autopilot()
             let limit = 60 * 60 * 45
             while g.phase != .victory && g.tick < limit { g.update(bot.input(for: g)); _ = g.drainSounds() }
@@ -19,16 +19,16 @@ final class GameTests: XCTestCase {
         }
     }
 
-    func testAutopilotWinsOnALargeIsland() {
-        let g = Game(seed: 7, size: 224)
+    func testAutopilotWinsOnAFullSizeIsland() {
+        let g = Game(seed: 7)
         var bot = Autopilot()
-        while g.phase != .victory && g.tick < 60 * 60 * 45 { g.update(bot.input(for: g)); _ = g.drainSounds() }
+        while g.phase != .victory && g.tick < 60 * 60 * 90 { g.update(bot.input(for: g)); _ = g.drainSounds() }
         XCTAssertEqual(g.phase, .victory, "embers \(g.player.embers), deaths \(g.stats.deaths), at \(Tile(g.player.pos))")
     }
 
     func testReplayIsDeterministic() {
         func run(rendering: Bool) -> (Vec2, Int, Int, UInt64) {
-            let g = Game(seed: 11)
+            let g = Game(seed: 11, size: smallIsland)
             var bot = Autopilot()
             for _ in 0..<4000 {
                 g.update(bot.input(for: g))
@@ -129,7 +129,7 @@ final class GameTests: XCTestCase {
 
     /// Every cheat must work from every state, in any order.
     func testCheatsLeaveAPlayableGame() {
-        let g = Game(seed: 3)
+        let g = Game(seed: 3, size: smallIsland)
         for first in Cheat.allCases {
             for second in Cheat.allCases {
                 for c in [first, second] {

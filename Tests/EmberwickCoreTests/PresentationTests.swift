@@ -86,7 +86,7 @@ final class PresentationTests: XCTestCase {
     }
 
     func testTheViewFillsTheWindow() {
-        let g = Game(seed: 7)
+        let g = Game(seed: 7, size: smallIsland)
         g.enter(.playing)
         for (w, h) in [(1152, 648), (1920, 1080), (2560, 1440), (1920, 947), (3024, 1890), (3456, 2234), (3440, 1440), (2880, 1800), (1153, 649)] {
             let scale = g.fit(width: w, height: h)
@@ -96,7 +96,7 @@ final class PresentationTests: XCTestCase {
             XCTAssertEqual(g.snapshot().count, g.layers.width * g.layers.height)
         }
         // The view must not leak into the simulation.
-        let small = Game(seed: 7)
+        let small = Game(seed: 7, size: smallIsland)
         small.enter(.playing)
         for _ in 0..<200 {
             for game in [g, small] { game.update(Input(move: Vec2(1, 0.3))) }
@@ -110,7 +110,7 @@ final class PresentationTests: XCTestCase {
     /// Light, shadow and ground must be glued to the world. Anything glued to
     /// the screen flickers as the camera scrolls.
     func testScrollingDoesNotFlicker() {
-        let g = Game(seed: 7)
+        let g = Game(seed: 7, size: smallIsland)
         g.enter(.playing)
         for night in [false, true] {
             g.ambient = night ? RGB(0.24, 0.27, 0.5) : RGB(1, 1, 1)
@@ -140,7 +140,7 @@ final class PresentationTests: XCTestCase {
     func testThePlayerStandsStillOnTheGround() {
         for scale in [3, 4, 6] {
             for way in [Vec2(1, 0), Vec2(0.7, 0.7), Vec2(0, -1)] {
-                let g = Game(seed: 7)
+                let g = Game(seed: 7, size: smallIsland)
                 g.enter(.playing)
                 for _ in 0..<37 { g.update(Input(move: way)) }
                 var spots: Set<[Float]> = [], views: Set<[Float]> = []
@@ -161,7 +161,7 @@ final class PresentationTests: XCTestCase {
 
     /// Runs, reverses, stops, swings and gets hit, watching what the display shows.
     func testCameraMovesSmoothly() {
-        let g = Game(seed: 7)
+        let g = Game(seed: 7, size: smallIsland)
         g.enter(.playing)
         for _ in 0..<120 { g.update(Input()) }
         g.spawn(.golem, biome: .meadow, at: g.player.pos + Vec2(26, 0))
@@ -184,7 +184,7 @@ final class PresentationTests: XCTestCase {
     }
 
     func testNothingBlinks() {
-        let g = Game(seed: 7)
+        let g = Game(seed: 7, size: smallIsland)
         g.enter(.playing)
         g.hurtPlayer(1, from: g.player.pos + Vec2(5, 0))
         for _ in 0..<80 {
@@ -206,7 +206,7 @@ final class PresentationTests: XCTestCase {
 
     /// The ending is bright, but it must swell and fade. Nothing may flash.
     func testTheKingFallsWithoutFlashing() {
-        let g = Game(seed: 7)
+        let g = Game(seed: 7, size: smallIsland)
         g.enter(.playing)
         g.beginBoss()
         for _ in 0..<200 { g.player.hp = g.player.maxHP; g.update(Input()) }
@@ -252,7 +252,7 @@ final class PresentationTests: XCTestCase {
     /// The interface moves in whole pixels and the world does not, so anything
     /// on the interface layer that tracks the world visibly shakes.
     func testInterfaceIgnoresTheCamera() {
-        let g = Game(seed: 7)
+        let g = Game(seed: 7, size: smallIsland)
         g.enter(.playing)
         g.player.pos = g.npcs[0].pos + Vec2(14, 0)
         g.camera = g.player.pos

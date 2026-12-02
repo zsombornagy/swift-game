@@ -39,7 +39,7 @@ python3 -m http.server 8000 --directory docs
 Opening `index.html` directly does not work in most browsers, which refuse to load the game from a local file.
 
 Add [`?demo`](https://zsombornagy.github.io/swift-game/?demo) to the address to watch the autopilot, or `?seed=1234` for a particular island
-(and `&size=448` for one four times as wide). You need a keyboard or a
+(and `&size=112` for a small one). You need a keyboard or a
 gamepad; on a phone the page shows the autopilot playing.
 
 <details>
@@ -100,7 +100,7 @@ On Debian 13 the equivalent is `sudo apt install swiftlang libsdl2-dev pkg-confi
 ```sh
 swift run -c release Emberwick --demo       # watch the autopilot play
 swift run -c release Emberwick --seed 1234  # a particular island
-swift run -c release Emberwick --size 448   # an island four times as wide
+swift run -c release Emberwick --size 112   # a small island, for a short game
 swift run -c release Emberwick --cheats     # number keys jump to shrines, the boss, the ending and more
 ```
 
@@ -146,7 +146,7 @@ The ground is coloured per pixel from noise-warped tile boundaries, which is why
 action.
 
 **A world generator.** Every seed gives an island with a village, three biomes, three walled shrines and bridged paths
-between them. Islands can be made up to 512 tiles wide, and the largest draws as fast as the smallest.
+between them. They are 512 tiles wide, or as small as 112 if you ask, and the largest draws as fast as the smallest.
 
 ![The in-game map of one generated island](docs/map.png)
 
@@ -160,7 +160,7 @@ The whole game ran headless in a Linux sandbox, so Claude could play it and look
 - **It looked at screenshots.** `--capture` writes frames to disk. Reading them turned up map markers that did not line
   up with the shrines, a pause menu that was too hard to read, and a boss who could hide behind a house.
 - **It proved worlds can be finished.** The tests generate 60 islands and check that every shrine, villager and chest
-  is reachable, then play four full games from title screen to victory.
+  is reachable, then play five full games from title screen to victory, one of them on a full-size island.
 - **It used the bot to tune difficulty.** In the first version the bot won 40 games out of 40 in about two minutes each,
   so the shrines, the boss and the prices were all made tougher.
 

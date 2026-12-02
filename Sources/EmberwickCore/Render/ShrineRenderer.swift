@@ -88,19 +88,25 @@ extension Game {
     }
 
     private func drawRunes(_ s: Int, _ x: Int, _ y: Int) {
-        let shrine = world.shrines[s], lit = runesLit(s), c = Self.shrineColors(shrine.biome)
-        let carved = Pal.index(shrine.biome == .fen ? "K" : shrine.biome == .snow ? "u" : "k")
+        let shrine = world.shrines[s], lit = runesLit(s)
+        paintRunes(shrine.biome, x, y, lit: lit)
+        for k in 0..<lit {
+            lights.append(Light(pos: shrine.center.center + Self.runeSpot(k), radius: 26, color: Self.emberLight(shrine.biome), strength: 0.7, casts: false))
+        }
+    }
+
+    private static func runeSpot(_ k: Int) -> Vec2 { Vec2(angle: (Float(k) + 0.5) * .pi / 4 - .pi / 2, length: 63.5) }
+
+    func paintRunes(_ b: Biome, _ x: Int, _ y: Int, lit: Int) {
+        let c = Self.shrineColors(b), carved = Pal.index(b == .fen ? "K" : b == .snow ? "u" : "k")
         for (k, rune) in ShrineArt.runes.enumerated() {
-            let p = Vec2(angle: (Float(k) + 0.5) * .pi / 4 - .pi / 2, length: 63.5)
+            let p = Self.runeSpot(k)
             let left = x + Int(p.x.rounded()) - 5, top = y + Int(p.y.rounded()) - 5, on = k < lit
             canvas.glow = on ? Pal.glowBit : 0
             for (j, row) in rune.enumerated() {
                 for (i, mark) in row.enumerated() where mark == "#" { canvas.rect(left + i * 2, top + j * 2, 2, 2, on ? c[j == 2 ? 2 : 1] : carved) }
             }
             canvas.glow = 0
-            if on {
-                lights.append(Light(pos: shrine.center.center + p, radius: 26, color: Self.emberLight(shrine.biome), strength: 0.7, casts: false))
-            }
         }
     }
 }

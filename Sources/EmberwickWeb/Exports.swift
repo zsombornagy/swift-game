@@ -108,6 +108,45 @@ func fit(width: Int32, height: Int32) -> Int32 {
     Int32(Session.current.game.fit(width: Int(width), height: Int(height)))
 }
 
+// MARK: - The sprite page
+
+private enum Gallery {
+    nonisolated(unsafe) static let catalog = Catalog()
+    nonisolated(unsafe) static let text = UnsafeMutablePointer<UInt8>.allocate(capacity: 512)
+    nonisolated(unsafe) static let pixels = UnsafeMutablePointer<UInt32>.allocate(capacity: 400 * 400)
+    nonisolated(unsafe) static var size: (width: Int, height: Int) = (0, 0)
+}
+
+@_expose(wasm, "spriteCount") @_cdecl("spriteCount") func spriteCount() -> Int32 { Int32(Gallery.catalog.entries.count) }
+@_expose(wasm, "spriteLooks") @_cdecl("spriteLooks") func spriteLooks(_ i: Int32) -> Int32 { Int32(Gallery.catalog.entries[Int(i)].looks) }
+@_expose(wasm, "spriteSteps") @_cdecl("spriteSteps") func spriteSteps(_ i: Int32) -> Int32 { Int32(Gallery.catalog.entries[Int(i)].steps) }
+
+/// Group, name and source name, one per line, ending in a zero.
+@_expose(wasm, "spriteText") @_cdecl("spriteText")
+func spriteText(_ i: Int32) -> UnsafeMutablePointer<UInt8> {
+    let e = Gallery.catalog.entries[Int(i)]
+    var n = 0
+    for part in [e.group, "\n", e.name, "\n", e.code] {
+        for c in part.utf8 where n < 511 { Gallery.text[n] = c; n += 1 }
+    }
+    Gallery.text[n] = 0
+    return Gallery.text
+}
+
+/// Draws one picture as RGBA bytes. Its size is in the two functions below.
+@_expose(wasm, "sprite") @_cdecl("sprite")
+func sprite(_ i: Int32, look: Int32, step: Int32) -> UnsafeMutablePointer<UInt32> {
+    let p = Gallery.catalog.picture(Int(i), look: Int(look), step: Int(step))
+    Gallery.size = (p.width, p.height)
+    for k in 0..<p.pixels.count {
+        let c = p.pixels[k]
+        Gallery.pixels[k] = (c & 0xFF00_FF00) | (c >> 16 & 0xFF) | (c & 0xFF) << 16
+    }
+    return Gallery.pixels
+}
+@_expose(wasm, "spriteWidth") @_cdecl("spriteWidth") func spriteWidth() -> Int32 { Int32(Gallery.size.width) }
+@_expose(wasm, "spriteHeight") @_cdecl("spriteHeight") func spriteHeight() -> Int32 { Int32(Gallery.size.height) }
+
 @_expose(wasm, "viewWidth") @_cdecl("viewWidth") func viewWidth() -> Int32 { Int32(Session.current.game.layers.width) }
 @_expose(wasm, "viewHeight") @_cdecl("viewHeight") func viewHeight() -> Int32 { Int32(Session.current.game.layers.height) }
 @_expose(wasm, "layerWidth") @_cdecl("layerWidth") func layerWidth() -> Int32 { Int32(Session.current.game.layers.layerWidth) }

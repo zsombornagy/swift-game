@@ -3,6 +3,7 @@
 **A pixel-art fantasy adventure in pure Swift, directed by me and written by AI.**
 
 **[Play it in your browser](https://zsombornagy.github.io/swift-game/)** ·
+**[See every sprite](https://zsombornagy.github.io/swift-game/sprites.html)** ·
 **[How it works, an illustrated PDF](docs/how-it-works.pdf)**
 
 This was not one prompt and a finished game. I worked on it continuously with
@@ -27,7 +28,7 @@ three embers from three shrines, and relight it before the Hollow King stops you
 
 **[zsombornagy.github.io/swift-game](https://zsombornagy.github.io/swift-game/)**
 
-The same Swift code also compiles to WebAssembly. Everything, art and music included, is a download of about 265 KB
+The same Swift code also compiles to WebAssembly. Everything, art and music included, is a download of about 290 KB
 compressed. The page is in `docs/`, and GitHub Pages serves it from there. To try it locally:
 
 ```sh

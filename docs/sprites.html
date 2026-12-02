@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Emberwick sprites</title>
+<meta name="description" content="Every drawing and animation in Emberwick, by name.">
+<link rel="icon" href="data:,">
+<style>
+  :root { --ink: #1a1423; --panel: #3a2b45; --line: #5d4a66; --text: #e4ddd6; --soft: #b8afb4; --gold: #ffd15c; --ground: #659c48; }
+  body { margin: 0; background: var(--ink); color: var(--text); font: 16px/1.5 system-ui, sans-serif; }
+  header { position: sticky; top: 0; z-index: 1; background: var(--ink); border-bottom: 1px solid var(--line); padding: .75rem 1.25rem;
+           display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; align-items: center; }
+  h1 { font-size: 1.15rem; margin: 0; color: var(--gold); }
+  a { color: inherit; }
+  input[type=search] { flex: 1 1 12rem; max-width: 22rem; font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line);
+                       border-radius: 4px; padding: .3rem .6rem; }
+  select { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: .3rem; }
+  main { padding: 0 1.25rem 3rem; }
+  h2 { font-size: 1.05rem; color: var(--gold); margin: 2rem 0 .75rem; }
+  .cards { display: flex; flex-wrap: wrap; gap: .75rem; align-items: start; }
+  article { background: var(--panel); border-radius: 6px; padding: .75rem; max-width: 100%; box-sizing: border-box; scroll-margin-top: 5rem; }
+  article:target { outline: 2px solid var(--gold); }
+  h3 { font-size: .95rem; margin: 0; }
+  h3 a { text-decoration: none; }
+  h3 a:hover { text-decoration: underline; }
+  code { display: block; font-size: .75rem; color: var(--soft); overflow-wrap: anywhere; max-width: 34rem; }
+  .looks { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .5rem; align-items: end; }
+  figure { margin: 0; text-align: center; }
+  figcaption { font-size: .75rem; color: var(--soft); }
+  canvas { display: block; background: var(--ground); image-rendering: pixelated; border-radius: 3px; padding: 6px; max-width: 100%; box-sizing: border-box; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Emberwick sprites</h1>
+  <input type="search" id="find" placeholder="Find, such as “slime” or “fen”" aria-label="Find a sprite">
+  <label>On <select id="ground">
+    <option value="#659c48">grass</option><option value="#bb8040">autumn</option><option value="#5f7045">fen</option>
+    <option value="#e6f0f4">snow</option><option value="#1a1423">night</option>
+  </select></label>
+  <label><input type="checkbox" id="move" checked> Animate</label>
+  <a href="./">Play the game</a>
+</header>
+<main id="list"><p id="message" role="status">Loading…</p></main>
+<script type="module" src="sprites.js"></script>
+</body>
+</html>

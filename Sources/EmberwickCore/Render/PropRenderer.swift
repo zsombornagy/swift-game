@@ -198,7 +198,7 @@ extension Game {
     }
 
     /// Little procedural fire: stacked discs that shrink and wobble upward.
-    private func flame(_ x: Int, _ y: Int, _ size: Int, seed: Int) {
+    func flame(_ x: Int, _ y: Int, _ size: Int, seed: Int) {
         canvas.glow = Pal.glowBit
         defer { canvas.glow = 0 }
         for (k, c) in Pal.ramp("oOyY").enumerated() {

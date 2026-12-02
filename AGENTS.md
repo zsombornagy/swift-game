@@ -32,6 +32,8 @@ to get wrong.
 - Anything solid must not cut a route. Use the `roomy` or `replaceable` checks there.
 - Give a new solid prop a `footprint` in `World.swift` that matches the foot of its drawing. Without one it blocks the
   whole tile, and the player gets caught on thin air.
+- New art goes into `Art/Catalog.swift` under a plain name. The sprite page, `docs/sprites.html`, is built from that list,
+  and it is where the user looks up what things are called. A test fails if something is missing.
 - Choose between looks with `Prop.look`, not with more random numbers.
 
 ## Checking your work

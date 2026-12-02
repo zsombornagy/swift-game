@@ -1,3 +1,4 @@
+import Foundation
 import XCTest
 @testable import EmberwickCore
 
@@ -31,6 +32,36 @@ final class PresentationTests: XCTestCase {
                 for i in 0..<s.width {
                     XCTAssertEqual([s[i, 0], s[i, s.height - 1], s[0, i], s[s.width - 1, i]], [0, 0, 0, 0], "cut off at angle \(a)")
                 }
+            }
+        }
+    }
+
+    /// The sprite page is where people look up names, so nothing may be missing.
+    func testTheCatalogNamesEveryDrawing() throws {
+        let catalog = Catalog()
+        XCTAssertEqual(Set(catalog.entries.map(\.name)).count, catalog.entries.count, "two drawings share a name")
+        for (i, e) in catalog.entries.enumerated() {
+            for look in 0..<e.looks {
+                for step in stride(from: 0, to: e.steps, by: 7) {
+                    let p = catalog.picture(i, look: look, step: step)
+                    XCTAssertLessThanOrEqual(p.pixels.count, 400 * 400)
+                    // Monsters start appearing from nothing.
+                    if step > 0 || e.name != "Monster appearing" { XCTAssertTrue(p.pixels.contains { $0 != 0 }, "\(e.name) \(look) is empty") }
+                }
+            }
+        }
+
+        let art = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../Sources/EmberwickCore/Art").standardized
+        let list = try String(contentsOf: art.appendingPathComponent("Catalog.swift"), encoding: .utf8)
+        // Numbers, color changes and parts that only appear inside other drawings.
+        let others: Set = ["pillarRadius", "grassSpecies", "slimeTints", "emberTints", "pebbles", "recolor", "shining"]
+        for file in try FileManager.default.contentsOfDirectory(at: art, includingPropertiesForKeys: nil) where file.lastPathComponent != "Catalog.swift" {
+            let source = try String(contentsOf: file, encoding: .utf8)
+            for line in source.split(separator: "\n") {
+                let words = line.split(whereSeparator: { !$0.isLetter && !$0.isNumber })
+                guard words.count > 2, words[0] == "static", words[1] == "let" || line.contains("-> Sprite") else { continue }
+                let name = String(words[2])
+                XCTAssertTrue(others.contains(name) || list.contains(name), "\(name) in \(file.lastPathComponent) is not in Catalog.swift")
             }
         }
     }

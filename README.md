@@ -162,7 +162,7 @@ The whole game ran headless in a Linux sandbox, so Claude could play it and look
   so the shrines, the boss and the prices were all made tougher.
 
 ```sh
-swift test
+swift test -c release -Xswiftc -enable-testing
 ```
 
 ## Layout

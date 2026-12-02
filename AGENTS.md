@@ -35,7 +35,8 @@ to get wrong.
 
 ## Checking your work
 
-- Run `swift test`. It includes a bot finishing four whole games.
+- Run `swift test -c release -Xswiftc -enable-testing`. It includes a bot finishing four whole games. Plain `swift test`
+  works too, but drawing without optimization makes it take minutes instead of seconds.
 - Tests cannot tell whether something looks good. Capture frames and look at them, in every land and at different times
   of day:
 

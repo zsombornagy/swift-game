@@ -1,0 +1,204 @@
+import Foundation
+
+extension Game {
+    static let swordReach: Float = 27
+
+    func updatePlayer(_ input: Input) {
+        player.holding = nil
+        var move = input.move
+        if move.length > 1 { move = move.normalized }
+        if player.invulnerable > 0 { player.invulnerable -= 1 }
+        if player.hurtFlash > 0 { player.hurtFlash -= 1 }
+        if player.rollCooldown > 0 { player.rollCooldown -= 1 }
+        if player.attackBuffer > 0 { player.attackBuffer -= 1 }
+        if pressed.contains(.attack) { player.attackBuffer = 10 }
+
+        if !pressed.isDisjoint(with: [.interact, .confirm]), interact() { return }
+
+        if player.roll > 0 {
+            player.roll -= 1
+            let t = Float(player.roll) / Float(Player.rollFrames)
+            world.move(&player.pos, by: player.rollDir * (1.1 + 2.3 * t), half: Player.half)
+            if tick % 4 == 0 { dust(player.pos) }
+            if player.embers.contains(.fen) { thornRoll() }
+            cutGrass(at: player.pos)
+        } else {
+            if move.length > 0.15 {
+                player.facing = Facing(move, current: player.facing)
+                if player.swing == 0 { player.aim = move.normalized }
+            }
+            if pressed.contains(.roll) && player.rollCooldown == 0 {
+                player.rollDir = move.length > 0.15 ? move.normalized : player.facing.vector
+                player.roll = Player.rollFrames
+                player.rollCooldown = Player.rollFrames + 14
+                player.invulnerable = max(player.invulnerable, Player.rollFrames - 2)
+                player.swing = 0
+                player.swingID += 1  // lets a thorned roll hit each foe once
+                play(.roll)
+            } else if player.attackBuffer > 0 && player.swing <= 3 {
+                startSwing(move)
+            }
+            let speed: Float = player.swing > 4 ? 0.55 : 1.35
+            player.moving = move.length > 0.15
+            if player.moving {
+                world.move(&player.pos, by: move * speed, half: Player.half)
+                let before = Int(player.walk)
+                player.walk += speed * 0.1
+                if Int(player.walk) != before, Int(player.walk) & 1 == 0 { play(.step) }
+            } else {
+                player.walk = 0
+            }
+        }
+
+        if player.knock.length > 0.1 {
+            world.move(&player.pos, by: player.knock, half: Player.half)
+            player.knock *= 0.82
+        }
+        // Villagers are solid, gently.
+        for n in npcs {
+            let d = player.pos - n.pos
+            if d.length < 10 && d.length > 0.01 { world.move(&player.pos, by: d.normalized * (10 - d.length), half: Player.half) }
+        }
+        if bossActive {
+            let c = world.village.center, d = player.pos - c, limit: Float = 8.5 * 16
+            if d.length > limit { world.move(&player.pos, by: d.normalized * (limit - d.length), half: Player.half) }
+        }
+        if player.swing > 0 { updateSwing() }
+    }
+
+    private func startSwing(_ move: Vec2) {
+        player.attackBuffer = 0
+        player.swing = Player.swingFrames
+        player.swingID += 1
+        player.swingSide = -player.swingSide
+        if move.length > 0.15 { player.aim = move.normalized }
+        player.facing = Facing(player.aim, current: player.facing)
+        play(.swing)
+        if player.embers.contains(.autumn) {
+            projectiles.append(Projectile(kind: .flameWave, pos: player.body + player.aim * 18, vel: player.aim * 3.1,
+                                          life: 24, swing: player.swingID + 1_000_000))
+        }
+    }
+
+    /// 0 at the start of the swing, 1 at the end.
+    var swingProgress: Float { 1 - Float(player.swing) / Float(Player.swingFrames) }
+    var swingAngle: Float {
+        let eased = smoothstep(0, 0.65, swingProgress)
+        return player.aim.angle + player.swingSide * (eased * 2.5 - 1.25)
+    }
+
+    private func updateSwing() {
+        player.swing -= 1
+        let p = swingProgress
+        guard p > 0.1 && p < 0.75 else { return }
+        for i in enemies.indices where enemies[i].lastSwing != player.swingID && enemies[i].state != .spawning {
+            let d = enemies[i].body - player.body
+            let reach = Self.swordReach + enemies[i].kind.radius
+            guard d.length < reach, d.length < 12 || abs(angleDelta(d.angle, player.aim.angle)) < 1.35 else { continue }
+            hurt(enemy: i, damage: player.damage, from: player.body, swing: player.swingID)
+        }
+        for k in [Float(10), 20, 28] { cutGrass(at: player.pos + Vec2(angle: swingAngle, length: k)) }
+        // Swatting a projectile out of the air always feels good.
+        for i in projectiles.indices where !projectiles[i].friendly {
+            let d = projectiles[i].pos - player.body
+            if d.length < Self.swordReach, abs(angleDelta(d.angle, player.aim.angle)) < 1.35 {
+                projectiles[i].life = 0
+                burst(projectiles[i].pos, "WYO", count: 6, speed: 1.4)
+                play(.clink)
+            }
+        }
+    }
+
+    private func thornRoll() {
+        for i in enemies.indices where enemies[i].lastSwing != player.swingID && enemies[i].state != .spawning {
+            if enemies[i].body.distance(to: player.body) < enemies[i].kind.radius + 12 {
+                hurt(enemy: i, damage: 1, from: player.body, swing: player.swingID)
+            }
+        }
+        if tick % 2 == 0 { burst(player.body, "lhG", count: 1, speed: 0.8) }
+    }
+
+    func cutGrass(at p: Vec2) {
+        guard let id = world.prop(Tile(p)), world.props[id].active, world.props[id].kind == .tallGrass else { return }
+        world.props[id].active = false
+        stats.grassCut += 1
+        play(.cut)
+        let c = world.props[id].tile.center
+        let ramp: String = switch world.props[id].biome {
+        case .meadow: "lHh"
+        case .autumn: "yAa"
+        case .fen: "QqM"
+        case .snow: "WXx"
+        }
+        burst(c, ramp, count: 7, speed: 1.2)
+        if rng.chance(0.1) { drop(.coin, at: c) } else if rng.chance(player.hp < player.maxHP ? 0.07 : 0.02) { drop(.heart, at: c) }
+    }
+
+    func hurtPlayer(_ damage: Int, from: Vec2) {
+        guard player.invulnerable == 0, phase == .playing, player.hp > 0 else { return }
+        player.hp -= damage
+        stats.damageTaken += damage
+        player.invulnerable = 62
+        player.hurtFlash = 8
+        player.knock = (player.body - from).normalized * 3.6
+        player.swing = 0
+        hitStop = 5
+        shake = 5
+        play(.hurt)
+        burst(player.body, "WPR", count: 8, speed: 1.6)
+    }
+
+    // MARK: - Talking and opening
+
+    enum Target { case npc(Int), prop(Int) }
+
+    /// Whatever pressing "interact" would use right now.
+    var interactTarget: Target? {
+        guard !bossActive, activeShrine == nil else { return nil }
+        let nearest = npcs.indices.min { npcs[$0].pos.distance(to: player.pos) < npcs[$1].pos.distance(to: player.pos) }
+        if let i = nearest, npcs[i].pos.distance(to: player.pos) < 20 { return .npc(i) }
+        let t = Tile(player.pos)
+        var best: (Int, Float)?
+        for dy in -2...2 {
+            for dx in -2...2 {
+                guard let id = world.prop(Tile(t.x + dx, t.y + dy)) else { continue }
+                let p = world.props[id], d = p.tile.center.distance(to: player.pos)
+                let usable: Bool = switch p.kind {
+                case .chest: p.active && d < 23
+                case .sign: d < 22
+                case .greatLantern: d < 26
+                default: false
+                }
+                if usable && d < (best?.1 ?? .infinity) { best = (id, d) }
+            }
+        }
+        return best.map { .prop($0.0) }
+    }
+
+    private func interact() -> Bool {
+        switch interactTarget {
+        case .npc(let i):
+            talk(to: i)
+            return true
+        case .prop(let id):
+            switch world.props[id].kind {
+            case .chest: openChest(id)
+            case .sign: say("Signpost", [world.signText[id] ?? "The paint has worn away."])
+            default: touchLantern()
+            }
+            return true
+        case nil:
+            return false
+        }
+    }
+
+    private func openChest(_ id: Int) {
+        world.props[id].active = false
+        stats.chests += 1
+        play(.chest)
+        let p = world.props[id].tile.center
+        burst(p, "WYy", count: 14, speed: 1.5)
+        for _ in 0..<(5 + rng.int(0..<4)) { drop(.coin, at: p + Vec2(0, 4)) }
+        drop(.heart, at: p + Vec2(0, 4))
+    }
+}

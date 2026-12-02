@@ -1,0 +1,243 @@
+import Foundation
+
+extension Game {
+    @discardableResult
+    func spawn(_ kind: EnemyKind, biome: Biome, at p: Vec2) -> Int {
+        var e = Enemy(id: nextEnemyID, kind: kind, biome: biome, pos: p)
+        nextEnemyID += 1
+        e.cooldown = 40 + rng.int(0..<60)
+        enemies.append(e)
+        return enemies.count - 1
+    }
+
+    /// Wandering monsters exist only near the player, and come back later.
+    func updateSpawns() {
+        guard tick % 12 == 0 else { return }
+        if activeShrine == nil && !bossActive {
+            for i in world.spawns.indices where !world.spawns[i].alive && world.spawns[i].readyAt <= tick {
+                let s = world.spawns[i], d = s.tile.center.distance(to: player.pos)
+                if d > 215 && d < 330 {
+                    let e = spawn(s.kind, biome: s.biome, at: s.tile.center)
+                    enemies[e].spawn = i
+                    world.spawns[i].alive = true
+                }
+            }
+        }
+        enemies.removeAll { e in
+            guard let s = e.spawn, e.pos.distance(to: player.pos) > 420 else { return false }
+            world.spawns[s].alive = false
+            return true
+        }
+    }
+
+    func updateEnemies() {
+        for i in enemies.indices {
+            var e = enemies[i]
+            e.age += 1
+            if e.flash > 0 { e.flash -= 1 }
+            if e.frozen > 0 {
+                e.frozen -= 1
+            } else {
+                think(&e)
+            }
+            if e.knock.length > 0.1 {
+                world.move(&e.pos, by: e.knock, half: e.kind.half, flying: e.kind.flies)
+                e.knock *= 0.8
+            }
+            enemies[i] = e
+            if e.state != .spawning, e.frozen == 0, e.body.distance(to: player.body) < e.kind.radius + 5 {
+                hurtPlayer(e.kind.contactDamage, from: e.body)
+            }
+        }
+        separate()
+        reapDead()
+    }
+
+    /// Pushes overlapping monsters apart so packs do not merge into one blob.
+    private func separate() {
+        guard enemies.count > 1 else { return }
+        for i in 0..<(enemies.count - 1) {
+            for j in (i + 1)..<enemies.count {
+                let d = enemies[j].pos - enemies[i].pos
+                let want = (enemies[i].kind.radius + enemies[j].kind.radius) * 0.85
+                guard d.length < want, d.length > 0.01 else { continue }
+                let push = d.normalized * ((want - d.length) * 0.15)
+                world.move(&enemies[j].pos, by: push, half: enemies[j].kind.half, flying: enemies[j].kind.flies)
+                world.move(&enemies[i].pos, by: push * -1, half: enemies[i].kind.half, flying: enemies[i].kind.flies)
+            }
+        }
+    }
+
+    private func walk(_ e: inout Enemy, _ v: Vec2) -> Bool {
+        if abs(v.x) > 0.05 { e.faceLeft = v.x < 0 }
+        return world.move(&e.pos, by: v, half: e.kind.half, flying: e.kind.flies)
+    }
+
+    private func think(_ e: inout Enemy) {
+        let to = player.body - e.body
+        let dist = to.length
+        let sees = dist < (e.shrine != nil ? 400 : 135)
+        if e.timer > 0 { e.timer -= 1 }
+        if e.cooldown > 0 { e.cooldown -= 1 }
+        if e.state == .spawning {
+            if e.timer == 0 { e.state = .idle }
+            return
+        }
+        switch e.kind {
+        case .slime: slime(&e, to, sees)
+        case .bat: bat(&e, to, dist, sees)
+        case .husk: husk(&e, to, dist, sees)
+        case .golem: golem(&e, to, dist, sees)
+        case .king: king(&e, to, dist)
+        }
+    }
+
+    private func wander(_ e: inout Enemy, speed: Float) {
+        if e.timer == 0 {
+            e.timer = 50 + rng.int(0..<70)
+            let homeward = e.home - e.pos
+            e.vel = homeward.length > 50 ? homeward.normalized * speed
+                : rng.chance(0.4) ? .zero : Vec2(angle: rng.range(0, 2 * .pi), length: speed)
+        }
+        _ = walk(&e, e.vel)
+    }
+
+    private func slime(_ e: inout Enemy, _ to: Vec2, _ sees: Bool) {
+        switch e.state {
+        case .acting:
+            let t = 1 - Float(e.timer) / 26
+            e.z = sin(t * .pi) * 9
+            _ = walk(&e, e.vel)
+            if e.timer == 0 {
+                e.z = 0
+                e.state = .idle
+                e.timer = sees ? 22 + rng.int(0..<22) : 60 + rng.int(0..<90)
+                dust(e.pos)
+            }
+        default:
+            if e.timer == 0 {
+                let dir = sees ? Vec2(angle: to.angle + rng.range(-0.35, 0.35))
+                    : e.home.distance(to: e.pos) > 40 ? (e.home - e.pos).normalized : Vec2(angle: rng.range(0, 2 * .pi))
+                e.vel = dir * (sees ? 1.45 : 0.7)
+                e.state = .acting
+                e.timer = 26
+            }
+        }
+    }
+
+    private func bat(_ e: inout Enemy, _ to: Vec2, _ dist: Float, _ sees: Bool) {
+        e.z = 4 + sin(Float(e.age) * 0.12) * 2.5
+        guard sees else { return wander(&e, speed: 0.5) }
+        switch e.state {
+        case .acting:
+            _ = walk(&e, e.vel)
+            if e.timer == 0 { e.state = .idle; e.cooldown = 70 + rng.int(0..<50) }
+        case .windup:
+            _ = walk(&e, to.normalized * -0.5)
+            if e.timer == 0 {
+                e.vel = to.normalized * 2.4
+                e.state = .acting
+                e.timer = 34
+                play(.squeak)
+            }
+        default:
+            // Circle at a distance, waiting for an opening.
+            let spin: Float = e.id.isMultiple(of: 2) ? 1 : -1
+            let radial = to.normalized * ((dist - 58) * 0.03)
+            _ = walk(&e, to.normalized.perpendicular * (0.95 * spin) + radial)
+            if e.cooldown == 0 { e.state = .windup; e.timer = 18 }
+        }
+    }
+
+    private func husk(_ e: inout Enemy, _ to: Vec2, _ dist: Float, _ sees: Bool) {
+        guard sees else { return wander(&e, speed: 0.35) }
+        switch e.state {
+        case .windup:
+            e.faceLeft = to.x < 0
+            if e.timer == 0 {
+                projectiles.append(Projectile(kind: .ember, pos: e.body, vel: to.normalized * 1.75, life: 130))
+                play(.shoot)
+                e.state = .idle
+                e.cooldown = 85 + rng.int(0..<40)
+            }
+        default:
+            let dir = dist < 62 ? to.normalized * -0.75 : dist > 105 ? to.normalized * 0.6
+                : to.normalized.perpendicular * (e.id.isMultiple(of: 2) ? 0.4 : -0.4)
+            _ = walk(&e, dir)
+            if e.cooldown == 0 && dist < 150 { e.state = .windup; e.timer = 30 }
+        }
+    }
+
+    private func golem(_ e: inout Enemy, _ to: Vec2, _ dist: Float, _ sees: Bool) {
+        guard sees else { return wander(&e, speed: 0.25) }
+        switch e.state {
+        case .windup:
+            if e.timer == 0 {
+                e.state = .acting
+                e.timer = 42
+                e.vel = to.normalized * 2.7
+                play(.charge)
+            }
+        case .acting:
+            if tick % 3 == 0 { dust(e.pos) }
+            if walk(&e, e.vel) {
+                e.state = .recovering
+                e.timer = 75
+                shake = max(shake, 4)
+                play(.thud)
+                burst(e.body, "SsN", count: 10, speed: 1.5)
+            } else if e.timer == 0 {
+                e.state = .recovering
+                e.timer = 35
+            }
+        case .recovering:
+            if e.timer == 0 { e.state = .idle; e.cooldown = 50 }
+        default:
+            _ = walk(&e, to.normalized * 0.5)
+            if dist < 95 && e.cooldown == 0 { e.state = .windup; e.timer = 36 }
+        }
+    }
+
+    // MARK: - Damage
+
+    func hurt(enemy i: Int, damage: Int, from: Vec2, swing: Int) {
+        enemies[i].lastSwing = swing
+        // The king cannot be hurt while he is still arriving.
+        if enemies[i].kind == .king && bossIntro > 0 { return }
+        enemies[i].hp -= damage
+        enemies[i].flash = 7
+        let dir = (enemies[i].body - from).normalized
+        enemies[i].knock = dir * (3.8 * enemies[i].kind.lightness)
+        if player.embers.contains(.snow) && enemies[i].kind != .king && rng.chance(0.5) { enemies[i].frozen = 70 }
+        hitStop = max(hitStop, enemies[i].hp <= 0 ? 5 : 3)
+        shake = max(shake, 2)
+        play(.hit)
+        burst(enemies[i].body, "WYO", count: 6, speed: 1.8)
+    }
+
+    private func reapDead() {
+        for e in enemies where e.hp <= 0 {
+            stats.kills += 1
+            play(.kill)
+            let ramp: String = switch e.kind {
+            case .slime: e.biome == .autumn ? "YyOo" : e.biome == .fen ? "WVvp" : e.biome == .snow ? "WZXx" : "lHwh"
+            case .bat: "Vvpk"
+            case .husk: "YOBb"
+            case .golem: "SsNn"
+            case .king: "WVvp"
+            }
+            burst(e.body, ramp, count: e.kind == .golem ? 26 : 16, speed: 2)
+            if let s = e.spawn {
+                world.spawns[s].alive = false
+                world.spawns[s].readyAt = tick + 60 * 90
+            }
+            if e.kind == .king { continue }
+            for _ in 0..<rng.int(e.kind.coins.lowerBound..<(e.kind.coins.upperBound + 1)) { drop(.coin, at: e.pos) }
+            let missing = 1 - Float(player.hp) / Float(player.maxHP)
+            if rng.chance(0.04 + missing * 0.28) { drop(.heart, at: e.pos) }
+        }
+        let kingDied = enemies.contains { $0.kind == .king && $0.hp <= 0 }
+        enemies.removeAll { $0.hp <= 0 }
+        if kingDied { win() }
+    }
+}

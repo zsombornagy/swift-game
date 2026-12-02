@@ -1,0 +1,201 @@
+import Foundation
+
+/// Screen-space interface, drawn to the unlit `ui` layer.
+extension Game {
+    private static let gold = Pal.ramp("YyyOO")
+
+    private func panel(_ x: Int, _ y: Int, _ w: Int, _ h: Int) {
+        ui.rect(x + 1, y, w - 2, h, Pal.ink)
+        ui.rect(x, y + 1, w, h - 2, Pal.ink)
+        ui.rect(x + 2, y + 1, w - 4, h - 2, Pal.index("B"))
+        ui.rect(x + 1, y + 2, w - 2, h - 4, Pal.index("B"))
+        ui.rect(x + 2, y + 2, w - 4, h - 4, Pal.ink)
+        ui.rect(x + 3, y + 3, w - 6, h - 6, Pal.index("k"))
+        for (px, py) in [(x + 2, y + 2), (x + w - 4, y + 2), (x + 2, y + h - 4), (x + w - 4, y + h - 4)] {
+            ui.rect(px, py, 2, 2, Pal.index("y"))
+        }
+    }
+
+    /// Darkens the world layer but not the interface on top of it.
+    private func dim(_ amount: Float) { worldDim = amount }
+
+    func drawHUD() {
+        for k in 0..<(player.maxHP / 2) {
+            let v = player.hp - k * 2
+            let pulse = player.hp <= 2 && k == 0 && (tick / 12) & 1 == 0 ? 1 : 0
+            ui.blit(v >= 2 ? ItemArt.heartFull : v == 1 ? ItemArt.heartHalf : ItemArt.heartEmpty, 6 + (k % 10) * 10, 6 + k / 10 * 10 - pulse)
+        }
+        ui.blit(ItemArt.coin, 7, 18)
+        ui.text("\(player.coins)", 17, 18)
+        for (k, b) in [Biome.autumn, .fen, .snow].enumerated() {
+            let has = player.embers.contains(b)
+            ui.blit(has ? ItemArt.ember : ItemArt.emberEmpty, Game.width - 48 + k * 14, 5, remap: has ? ItemArt.emberTints[b] : nil)
+        }
+        if let king = enemies.first(where: { $0.kind == .king }) {
+            let w = 220, x = (Game.width - w) / 2, y = Game.height - 16
+            ui.text("The Hollow King", Game.width / 2, y - 11, Pal.ramp("WSV"), align: .center)
+            ui.rect(x - 2, y - 2, w + 4, 9, Pal.ink)
+            ui.rect(x - 1, y - 1, w + 2, 7, Pal.index("n"))
+            ui.rect(x, y, w, 5, Pal.ink)
+            let fill = w * max(0, king.hp) / king.kind.maxHP
+            ui.rect(x, y, fill, 5, Pal.index("v"))
+            ui.rect(x, y, fill, 2, Pal.index("V"))
+        }
+        if banner.age < 170 && phase == .playing {
+            let slide = Int((1 - smoothstep(0, 18, Float(banner.age))) * 12)
+            if banner.age < 155 || banner.age & 1 == 0 {
+                ui.text(banner.text, Game.width / 2, 36 - slide, Self.gold, align: .center, scale: 2)
+                if !banner.sub.isEmpty { ui.text(banner.sub, Game.width / 2, 56 - slide, Pal.ramp("S"), align: .center) }
+            }
+        }
+    }
+
+    func drawPrompt(_ cx: Int, _ cy: Int) {
+        guard phase == .playing, let target = interactTarget else { return }
+        let p: Vec2, label: String, above: Float
+        switch target {
+        case .npc(let i): p = npcs[i].pos; label = "Talk"; above = 30
+        case .prop(let id):
+            p = world.props[id].tile.center + Vec2(0, 8)
+            switch world.props[id].kind {
+            case .chest: label = "Open"; above = 24
+            case .sign: label = "Read"; above = 24
+            default: label = "Examine"; above = 24
+            }
+        }
+        let text = "E  \(label)", w = Font.width(text) + 8
+        let x = Int(p.x) - cx - w / 2, y = Int(p.y - above) - cy - 8
+        ui.rect(x, y - 2, w, 12, Pal.ink)
+        ui.rect(x + 1, y - 1, 10, 10, Pal.index("O"))
+        ui.text("E", x + 4, y + 1, [Pal.ink], outline: nil)
+        ui.text(label, x + 14, y + 1, [Pal.white], outline: nil)
+    }
+
+    func drawDialogue() {
+        guard let d = dialogue else { return }
+        let w = 320, h = 60, x = (Game.width - w) / 2, y = Game.height - h - 8
+        panel(x, y, w, h)
+        let nw = Font.width(d.speaker) + 14
+        panel(x + 8, y - 9, nw, 16)
+        ui.text(d.speaker, x + 15, y - 5, Self.gold, outline: nil)
+        var budget = d.shown
+        for (k, line) in Font.wrap(d.pages[d.page], width: w - 26).enumerated() {
+            ui.text(String(line.prefix(max(0, budget))), x + 13, y + 11 + k * 11, [Pal.white], outline: nil)
+            budget -= line.count + 1
+        }
+        guard d.shown >= d.pages[d.page].count else { return }
+        if d.offer != nil && d.page == d.pages.count - 1 {
+            ui.text("E  Yes     K  No", x + w - 12, y + h - 14, Pal.ramp("y"), outline: nil, align: .right)
+        } else if (tick / 20) & 1 == 0 {
+            for k in 0..<4 { ui.rect(x + w - 17 + k, y + h - 12 + k, 8 - 2 * k, 1, Pal.index("y")) }
+        }
+    }
+
+    func drawTitle() {
+        for y in 0..<Game.height {
+            let edge = abs(Float(y) / Float(Game.height) - 0.5) * 1.5 - 0.22
+            for x in 0..<Game.width where bayer(x, y) < edge { ui.set(x, y, Pal.ink) }
+        }
+        let bob = Int((sin(Float(tick) * 0.03) * 2).rounded())
+        ui.text("EMBERWICK", Game.width / 2 + 2, 35 + bob, [Pal.index("r")], align: .center, scale: 5)
+        ui.text("EMBERWICK", Game.width / 2, 32 + bob, Pal.ramp("WYyyOOoR"), align: .center, scale: 5)
+        ui.text("The nights are getting longer", Game.width / 2, 76 + bob, Pal.ramp("S"), align: .center)
+        if (tick / 32) & 1 == 0 { ui.text("Press Enter", Game.width / 2, 162, Pal.ramp("YyO"), align: .center) }
+        ui.text("WASD move   J sword   K roll   E talk   M map", Game.width / 2, 186, Pal.ramp("s"), align: .center)
+        ui.text("World \(seed)", Game.width / 2, 200, Pal.ramp("N"), align: .center)
+    }
+
+    func drawPause() {
+        dim(0.6)
+        ui.text("Paused", Game.width / 2, 40, Self.gold, align: .center, scale: 3)
+        let rows = [("WASD / Arrows", "Move"), ("J / Space", "Swing sword"), ("K / Shift", "Roll, brief invulnerability"),
+                    ("E", "Talk, read, open"), ("M / Tab", "Map"), ("F / N", "Fullscreen / Mute"), ("Esc", "Resume"), ("Cmd+Q", "Quit")]
+        for (k, r) in rows.enumerated() {
+            ui.text(r.0, 176, 80 + k * 13, Pal.ramp("y"), align: .right)
+            ui.text(r.1, 190, 80 + k * 13)
+        }
+    }
+
+    func drawDeath() {
+        dim(min(0.85, Float(phaseTicks) / 70))
+        guard phaseTicks > 30 else { return }
+        ui.text("Your light went out", Game.width / 2, 80, Pal.ramp("WPR"), align: .center, scale: 2)
+        if phaseTicks > 70 && (tick / 30) & 1 == 0 { ui.text("Press Enter to rekindle it", Game.width / 2, 116, Pal.ramp("S"), align: .center) }
+    }
+
+    func drawVictory() {
+        guard phaseTicks > 120 else { return }
+        ui.text("Dawn returns", Game.width / 2, 24, Pal.ramp("WYyO"), align: .center, scale: 3)
+        guard phaseTicks > 200 else { return }
+        let s = stats.ticks / 60
+        let rows = [("Time", "\(s / 60)m \(s % 60)s"), ("Foes felled", "\(stats.kills)"), ("Lights out", "\(stats.deaths)"),
+                    ("Chests", "\(stats.chests) of \(world.props.count { $0.kind == .chest })"), ("Grass cut", "\(stats.grassCut)")]
+        panel(118, 132, 148, 76)
+        for (k, r) in rows.enumerated() {
+            ui.text(r.0, 130, 142 + k * 12, Pal.ramp("y"), outline: nil)
+            ui.text(r.1, 254, 142 + k * 12, [Pal.white], outline: nil, align: .right)
+        }
+        if phaseTicks > 260 && (tick / 32) & 1 == 0 {
+            ui.text("Press Enter to keep exploring", Game.width / 2, 120, Pal.ramp("YyO"), align: .center)
+        }
+    }
+
+    // MARK: - Map
+
+    func drawMap() {
+        dim(0.8)
+        let size = 184, x0 = (Game.width - size) / 2 - 50, y0 = (Game.height - size) / 2
+        let image: Sprite
+        if let mapImage { image = mapImage } else { image = makeMap(size); mapImage = image }
+        ui.rect(x0 - 5, y0 - 5, size + 10, size + 10, Pal.ink)
+        ui.rect(x0 - 4, y0 - 4, size + 8, size + 8, Pal.index("B"))
+        ui.rect(x0 - 2, y0 - 2, size + 4, size + 4, Pal.ink)
+        ui.blit(image, x0, y0)
+        func spot(_ t: Tile) -> (Int, Int) { (x0 + t.x * size / World.size, y0 + t.y * size / World.size) }
+        for s in world.shrines {
+            let (x, y) = spot(s.center)
+            ui.blit(s.cleared ? ItemArt.emberEmpty : ItemArt.ember, x - 6, y - 8, remap: s.cleared ? nil : ItemArt.emberTints[s.biome])
+        }
+        let (vx, vy) = spot(world.village)
+        ui.blit(ItemArt.lantern, vx - 2, vy - 4)
+        if (tick / 12) & 1 == 0 {
+            let (px, py) = spot(Tile(player.pos))
+            ui.disc(px, py, 2, Pal.ink)
+            ui.disc(px, py, 1, Pal.white)
+        }
+        let tx = x0 + size + 16
+        ui.text("Emberwick", tx, y0 + 2, Self.gold, scale: 2)
+        var y = y0 + 30
+        for s in world.shrines {
+            ui.text(s.biome.name, tx, y)
+            ui.text(s.cleared ? "Cleansed" : "Ember waits", tx, y + 10, Pal.ramp(s.cleared ? "H" : "O"))
+            y += 28
+        }
+        ui.text("M  Close", tx, y0 + size - 10, Pal.ramp("s"))
+    }
+
+    private func makeMap(_ size: Int) -> Sprite {
+        var s = Sprite(width: size, height: size)
+        let colors = Pal.ramp("0tHAqXTNb"), trees = Pal.ramp("GoMh")
+        let extent = World.size * tileSize
+        for y in 0..<size {
+            for x in 0..<size {
+                let wx = x * extent / size, wy = y * extent / size
+                let g = painter.kind(world, wx, wy)
+                var c = colors[Int(g.rawValue)]
+                let t = Tile(wx / tileSize, wy / tileSize)
+                if let id = world.prop(t) {
+                    switch world.props[id].kind {
+                    case .tree: c = trees[world.props[id].biome.rawValue]
+                    case .wall: c = Pal.index("n")
+                    case .house: c = Pal.index("R")
+                    default: break
+                    }
+                }
+                if g == .water && painter.kind(world, wx, wy - extent / size) != .water { c = Pal.index("1") }
+                s[x, y] = c
+            }
+        }
+        return s
+    }
+}

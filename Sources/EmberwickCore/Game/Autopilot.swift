@@ -1,0 +1,159 @@
+import Foundation
+
+/// Plays the game through the same `Input` a person uses. It powers demo mode,
+/// and lets the tests prove that generated worlds can be finished.
+public struct Autopilot {
+    private var field: [Int32] = []
+    private var fieldGoal: Tile?
+    private var fieldAge = 0
+    private var retreat = 0
+    private var anchor = Vec2.zero
+    private var stuck = 0
+    private var shove = 0
+    private var shoveDir = Vec2.zero
+    private var rng = RNG(seed: 99)
+
+    public init() {}
+
+    public mutating func input(for g: Game) -> Input {
+        // Alternate frames, so every press is a fresh press.
+        let tap = g.tick % 2 == 0
+        switch g.phase {
+        case .title: return Input(held: g.phaseTicks > 90 && tap ? .confirm : [])
+        case .dialogue:
+            return Input(held: g.phaseTicks % 24 == 0 ? .interact : [])
+        case .dead: return Input(held: tap ? .confirm : [])
+        case .map, .paused: return Input(held: tap ? .pause : [])
+        case .victory: return Input()
+        case .playing: break
+        }
+        return fight(g) ?? travel(g)
+    }
+
+    // MARK: - Combat
+
+    private mutating func fight(_ g: Game) -> Input? {
+        let p = g.player
+        let ready = p.rollCooldown == 0 && p.invulnerable == 0
+        // Roll across the path of anything about to connect.
+        if ready {
+            for s in g.projectiles where !s.friendly {
+                let to = p.body - s.pos
+                let closing = (to.x * s.vel.x + to.y * s.vel.y) / max(0.1, s.vel.length)
+                let miss = abs(to.x * s.vel.y - to.y * s.vel.x) / max(0.1, s.vel.length)
+                if closing > 0 && closing < 24 && miss < 9 { return dodge(g, s.vel) }
+            }
+            for e in g.enemies where e.state == .acting && (e.kind == .golem || e.kind == .bat || (e.kind == .king && e.move == 1)) {
+                let to = p.body - e.body
+                if to.length < (e.kind == .bat ? 26 : 48), to.x * e.vel.x + to.y * e.vel.y > 0 { return dodge(g, e.vel) }
+            }
+        }
+        let range: Float = g.activeShrine != nil || g.bossActive ? 500 : 80
+        let live = g.enemies.filter { $0.state != .spawning && $0.body.distance(to: p.body) < range }
+        guard let e = live.min(by: { $0.body.distance(to: p.body) < $1.body.distance(to: p.body) }) else { return nil }
+        // Out of reach across water or walls: leave it alone while travelling.
+        let to = e.body - p.body
+        if retreat > 0 {
+            retreat -= 1
+            let away = to.normalized * -1 + to.normalized.perpendicular * 0.5
+            return Input(move: to.length < 60 ? away : .zero)
+        }
+        if to.length < Game.swordReach + e.kind.radius - 4 {
+            if p.swing <= 3 {
+                if rng.chance(0.4) { retreat = 14 }
+                return Input(move: to.normalized, held: g.tick % 2 == 0 ? .attack : [])
+            }
+            return Input(move: to.normalized * -0.6)
+        }
+        if range < 100 {
+            guard clear(g, p.pos, e.pos) else { return nil }
+            return Input(move: to.normalized)
+        }
+        if clear(g, p.pos, e.pos) { return Input(move: to.normalized) }
+        return follow(g, Tile(e.pos), refresh: 12)
+    }
+
+    private func dodge(_ g: Game, _ v: Vec2) -> Input {
+        var side = v.normalized.perpendicular
+        let here = g.player.pos
+        if g.world.blocked(here + side * 24, half: Player.half, flying: false) { side *= -1 }
+        return Input(move: side, held: g.tick % 2 == 0 ? .roll : [])
+    }
+
+    private func clear(_ g: Game, _ a: Vec2, _ b: Vec2) -> Bool {
+        let n = max(1, Int(a.distance(to: b) / 6))
+        for k in 0...n where g.world.blocked(a + (b - a) * (Float(k) / Float(n)), half: Player.half, flying: false) { return false }
+        return true
+    }
+
+    // MARK: - Errands
+
+    private mutating func travel(_ g: Game) -> Input {
+        retreat = 0
+        let p = g.player
+        for item in g.pickups {
+            if case .ember = item.kind { return follow(g, Tile(item.pos), refresh: 60, finish: item.pos) }
+        }
+        if g.activeShrine == nil, let near = g.pickups.filter({ $0.pos.distance(to: p.pos) < 70 && clear(g, p.pos, $0.pos) })
+            .min(by: { $0.pos.distance(to: p.pos) < $1.pos.distance(to: p.pos) }) {
+            return Input(move: (near.pos - p.pos).normalized)
+        }
+        if g.activeShrine != nil || g.bossActive { return Input() }
+
+        // Spend money, but only when already home.
+        let home = Tile(p.pos).distance(to: g.world.village) < 12
+        if home || p.embers.count == 3 {
+            for n in g.npcs {
+                let wants = switch n.role {
+                case .elder: n.talks == 0
+                case .smith: p.damage == 1 && p.coins >= Game.whetstonePrice
+                case .baker: p.damage > 1 && p.cakes < Game.cakeLimit && p.coins >= g.cakePrice
+                case .child: false
+                }
+                if wants { return visit(g, n.pos) }
+            }
+        }
+        let open = g.world.shrines.filter { !$0.cleared }
+        if let next = open.min(by: { $0.center.distance(to: Tile(p.pos)) < $1.center.distance(to: Tile(p.pos)) }) {
+            return follow(g, next.center, refresh: 120)
+        }
+        return visit(g, g.world.village.center)
+    }
+
+    private mutating func visit(_ g: Game, _ target: Vec2) -> Input {
+        var i = follow(g, Tile(target), refresh: 60, finish: target)
+        if g.interactTarget != nil && g.player.pos.distance(to: target) < 22 && g.tick % 2 == 0 { i.held = .interact }
+        return i
+    }
+
+    /// Walks downhill on a breadth-first distance field centred on the goal.
+    private mutating func follow(_ g: Game, _ goal: Tile, refresh: Int, finish: Vec2? = nil) -> Input {
+        fieldAge += 1
+        if fieldGoal != goal || fieldAge > refresh || field.isEmpty {
+            field = g.world.distances(from: goal)
+            fieldGoal = goal
+            fieldAge = 0
+        }
+        let p = g.player.pos
+        if shove > 0 { shove -= 1; return Input(move: shoveDir) }
+        // Jittering against a villager still moves a little, so measure
+        // progress from an anchor instead of from the previous frame.
+        if p.distance(to: anchor) > 10 { anchor = p; stuck = 0 } else { stuck += 1 }
+        if stuck > 60 {
+            stuck = 0
+            shove = 24
+            shoveDir = Vec2(angle: rng.range(0, 2 * .pi))
+        }
+        let here = Tile(p)
+        if here == goal, let finish { return Input(move: (finish - p).normalized) }
+        var best = here, bestD = Int32.max
+        for (dx, dy) in [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)] {
+            let t = Tile(here.x + dx, here.y + dy)
+            guard World.contains(t.x, t.y) else { continue }
+            let d = field[World.index(t.x, t.y)]
+            if d >= 0 && d < bestD { bestD = d; best = t }
+        }
+        let d = best.center - p
+        return Input(move: d.length < 1 ? .zero : d.normalized)
+    }
+}

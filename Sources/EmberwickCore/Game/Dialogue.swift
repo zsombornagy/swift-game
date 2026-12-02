@@ -1,0 +1,98 @@
+extension Game {
+    static let whetstonePrice = 40
+    static let cakeLimit = 2
+    /// The second cake costs twice the first.
+    var cakePrice: Int { 25 * (player.cakes + 1) }
+
+    func say(_ speaker: String, _ pages: [String], offer: Dialogue.Offer? = nil) {
+        dialogue = Dialogue(speaker: speaker, pages: pages, offer: offer)
+        enter(.dialogue)
+    }
+
+    func updateDialogue() {
+        guard var d = dialogue else { return enter(.playing) }
+        let length = d.pages[d.page].count
+        if d.shown < length {
+            d.shown += 1
+            if d.shown % 3 == 0 { play(.talk) }
+        }
+        let yes = !pressed.isDisjoint(with: [.interact, .confirm, .attack])
+        let no = !pressed.isDisjoint(with: [.roll, .pause])
+        if yes || no {
+            if d.shown < length {
+                d.shown = length
+            } else if d.page + 1 < d.pages.count {
+                d.page += 1
+                d.shown = 0
+            } else {
+                dialogue = nil
+                enter(.playing)
+                // The press that closed the box must not also swing the sword.
+                player.attackBuffer = 0
+                if let offer = d.offer, yes { accept(offer) }
+                return
+            }
+        }
+        dialogue = d
+    }
+
+    private func accept(_ offer: Dialogue.Offer) {
+        switch offer {
+        case .whetstone:
+            guard player.coins >= Self.whetstonePrice else { return say("Toll the Smith", ["Come back with a heavier purse."]) }
+            player.coins -= Self.whetstonePrice
+            player.damage = 2
+            play(.fanfare)
+            say("Toll the Smith", ["There. It'll cut moonlight now."])
+        case .heartCake:
+            guard player.coins >= cakePrice else { return say("Bryn", ["Oh, love. You can't afford the flour."]) }
+            player.coins -= cakePrice
+            player.cakes += 1
+            player.maxHP += 2
+            player.hp = player.maxHP
+            play(.fanfare)
+            say("Bryn", ["Eat up. You'll feel twice as brave."])
+        case .lightLantern:
+            beginBoss()
+        }
+    }
+
+    func talk(to i: Int) {
+        let n = npcs[i]
+        npcs[i].talks += 1
+        let found = player.embers.count
+        switch n.role {
+        case .elder:
+            if lanternLit {
+                say(n.name, ["Look at that sky. I had forgotten mornings were this colour. Thank you, lantern-bearer."])
+            } else if found == 3 {
+                say(n.name, ["You have all three. I had stopped letting myself hope.",
+                             "Set them in the Great Lantern. But know this: the one who put it out will come to stop you."])
+            } else if n.talks == 0 {
+                say(n.name, ["So the lantern-bearer wakes at last. Look up. The Great Lantern is cold, and each night runs longer than the last.",
+                             "Its three embers were carried off to the old shrines: in the Cinderwood, in Mirefen, and up on Rimefell.",
+                             "Bring them home. Follow the paths, and read the signposts if you lose your way."])
+            } else {
+                say(n.name, [found == 0 ? "Three shrines, three embers. The paths all start here at the lantern."
+                    : "\(found) of 3 already! I can feel the dark loosening its grip."])
+            }
+        case .smith:
+            if player.damage > 1 {
+                say(n.name, ["That edge will outlive us both. Swat their bolts out of the air with it, if you're quick."])
+            } else {
+                say(n.name, ["A blunt sword is just a rude stick. I can put a proper edge on it.",
+                             "Hone your blade for \(Self.whetstonePrice) glimmers? You have \(player.coins)."], offer: .whetstone)
+            }
+        case .baker:
+            if player.cakes >= Self.cakeLimit { return say(n.name, ["You've cleaned me out, love! Go and save the world on a full stomach."]) }
+            say(n.name, ["Ember cake! Puts heart in you. I mean that literally.",
+                         "One ember cake for \(cakePrice) glimmers? You have \(player.coins)."], offer: .heartCake)
+        case .child:
+            let lines = ["Stone golems can't turn when they charge. I saw one run into a wall! It just sat there!",
+                         "If you roll at just the right time nothing can touch you. I practise on the chickens.",
+                         "I bet there's treasure off the path. There's always treasure off the path.",
+                         "Long grass is full of glimmers. Mum says don't cut it. You could cut it."]
+            say(n.name, [lines[n.talks % lines.count]])
+        }
+    }
+}

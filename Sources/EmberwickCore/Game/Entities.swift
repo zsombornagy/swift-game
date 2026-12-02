@@ -1,0 +1,146 @@
+import Foundation
+
+enum EnemyKind: Int, Sendable, CaseIterable {
+    case slime, bat, husk, golem, king
+
+    var maxHP: Int { [3, 2, 4, 9, 160][rawValue] }
+    /// Damage in half hearts.
+    var contactDamage: Int { [1, 1, 1, 2, 2][rawValue] }
+    /// Feet box used against terrain.
+    var half: Vec2 { [Vec2(5, 3), Vec2(4, 3), Vec2(4, 3), Vec2(7, 4), Vec2(10, 5)][rawValue] }
+    /// Body circle used against swords and the player.
+    var radius: Float { [7, 6, 7, 10, 14][rawValue] }
+    /// How far above the feet the body circle sits.
+    var bodyHeight: Float { [5, 10, 8, 9, 18][rawValue] }
+    var flies: Bool { self == .bat || self == .king }
+    /// Knockback multiplier.
+    var lightness: Float { [1, 1.2, 0.9, 0.25, 0][rawValue] }
+    var coins: ClosedRange<Int> { [1...2, 1...2, 2...3, 3...5, 0...0][rawValue] }
+}
+
+enum EnemyState: Sendable {
+    case spawning, idle, windup, acting, recovering
+}
+
+struct Enemy: Sendable {
+    let id: Int
+    let kind: EnemyKind
+    let biome: Biome
+    var pos: Vec2
+    var home: Vec2
+    var vel = Vec2.zero
+    var knock = Vec2.zero
+    var hp: Int
+    var state = EnemyState.idle
+    var timer = 0
+    var cooldown = 60
+    var age = 0
+    var flash = 0
+    var frozen = 0
+    var z: Float = 0
+    var faceLeft = false
+    /// Index into `World.spawns`, or the shrine being fought over.
+    var spawn: Int?
+    var shrine: Int?
+    var lastSwing = -1
+    /// Boss only: which attack is running.
+    var move = 0
+
+    init(id: Int, kind: EnemyKind, biome: Biome, pos: Vec2) {
+        self.id = id
+        self.kind = kind
+        self.biome = biome
+        self.pos = pos
+        home = pos
+        hp = kind.maxHP
+    }
+    var body: Vec2 { Vec2(pos.x, pos.y - kind.bodyHeight - z) }
+}
+
+struct Projectile: Sendable {
+    enum Kind: Sendable { case ember, dark, flameWave }
+    var kind: Kind
+    var pos: Vec2
+    var vel: Vec2
+    var life: Int
+    var friendly: Bool { kind == .flameWave }
+    var damage: Int { 1 }
+    var radius: Float { kind == .flameWave ? 9 : 4 }
+    var swing = -1
+}
+
+struct Pickup: Sendable {
+    enum Kind: Sendable, Equatable { case heart, coin, ember(Biome) }
+    var kind: Kind
+    var pos: Vec2
+    var vel: Vec2
+    var z: Float = 4
+    var vz: Float = 1.6
+    var age = 0
+}
+
+struct Particle: Sendable {
+    var pos: Vec2
+    var vel: Vec2
+    var z: Float = 0
+    var vz: Float = 0
+    var gravity: Float = 0
+    var life: Int
+    var maxLife: Int
+    var ramp: [UInt8]
+    var size: Int = 1
+}
+
+struct Player: Sendable {
+    static let half = Vec2(4, 3)
+    static let swingFrames = 17
+    static let rollFrames = 20
+
+    var pos: Vec2
+    var facing = Facing.down
+    var aim = Vec2(0, 1)
+    var knock = Vec2.zero
+    var hp = 8
+    var maxHP = 8
+    var coins = 0
+    var damage = 1
+    var cakes = 0
+    var embers: Set<Biome> = []
+    var walk: Float = 0
+    var moving = false
+
+    /// Counts down while a swing is out. `swingID` makes each swing hit once.
+    var swing = 0
+    var swingID = 0
+    var swingSide: Float = 1
+    var attackBuffer = 0
+
+    var roll = 0
+    var rollCooldown = 0
+    var rollDir = Vec2.zero
+    var invulnerable = 0
+    var hurtFlash = 0
+    /// The ember being held aloft while its description is read.
+    var holding: Biome?
+
+    var body: Vec2 { Vec2(pos.x, pos.y - 8) }
+    var lightRadius: Float { 62 + Float(embers.count) * 12 }
+}
+
+struct NPC: Sendable {
+    enum Role: Int, Sendable { case elder, smith, baker, child }
+    let role: Role
+    let pos: Vec2
+    var talks = 0
+    var name: String { ["Elder Maren", "Toll the Smith", "Bryn", "Pip"][role.rawValue] }
+}
+
+struct Dialogue: Sendable {
+    enum Offer: Sendable { case whetstone, heartCake, lightLantern }
+    var speaker: String
+    var pages: [String]
+    var page = 0
+    var shown = 0
+    /// If set, the last page asks a yes/no question.
+    var offer: Offer?
+}

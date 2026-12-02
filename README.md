@@ -5,7 +5,8 @@
 I had the idea and set the direction. [Claude Code](https://claude.com/claude-code), running Claude Opus 5.5, wrote
 everything in this repository: the engine, the game, every pixel, every note of music, the tests and this README.
 
-There are no asset files. No PNGs, no WAVs, no fonts and no game engine. The images in `docs/` are screenshots.
+There are no asset files. No PNGs, no WAVs, no fonts and no game engine. The images in `docs/` are
+screenshots. It runs as a native Mac app and [in the browser](#play-it-in-a-browser).
 
 ![Gameplay: meadow, shrine, snowfield and boss fight](docs/gameplay.gif)
 
@@ -16,6 +17,39 @@ three embers from three shrines, and relight it before the Hollow King stops you
 |---|---|
 | ![Title screen](docs/title.png) | ![The Cinderwood](docs/cinderwood.png) |
 | ![Rimefell at night](docs/rimefell.png) | ![The Hollow King](docs/boss.png) |
+
+## Play it in a browser
+
+The same Swift code also compiles to WebAssembly. Everything, art and music included, is a download of about 175 KB
+compressed.
+
+The playable page is in `docs/`. To publish it on GitHub Pages, open the repository's **Settings → Pages**, choose
+**Deploy from a branch**, and pick `main` and `/docs`. To try it locally:
+
+```sh
+python3 -m http.server 8000 --directory docs
+# then open http://localhost:8000
+```
+
+Add `?demo` to the address to watch the autopilot, or `?seed=1234` for a different island. You need a keyboard or a
+gamepad; on a phone the page shows the autopilot playing.
+
+<details>
+<summary>Rebuilding the web version</summary>
+
+Run this after changing the game. Xcode's Swift cannot target WebAssembly, so you need the toolchain from swift.org and
+the Swift SDK for WebAssembly of exactly the same version. The committed build used 6.4.3.
+
+```sh
+brew install swiftly binaryen
+swiftly init
+swiftly install 6.4.3
+swift sdk install https://download.swift.org/swift-6.4.3-release/wasm-sdk/swift-6.4.3-RELEASE/swift-6.4.3-RELEASE_wasm.artifactbundle.tar.gz \
+  --checksum 5f24408dc9737ce4cb23b7e3ed4306cabfa02cc02f22ab260b14579b955d4b12
+scripts/build-web.sh
+```
+
+</details>
 
 ## Build it on a Mac
 
@@ -114,7 +148,7 @@ swift test
 ```
 Sources/
   CSDL2/            Module map for the system SDL2 library
-  EmberwickCore/    The whole game. Does not know SDL exists
+  EmberwickCore/    The whole game. Does not know SDL or browsers exist
     Support/        Vectors, random numbers, noise
     Render/         Palette, canvas, font, lighting, scene and HUD drawing
     Art/            Sprites as text, and procedural scenery
@@ -122,9 +156,12 @@ Sources/
     Game/           Player, enemies, boss, dialogue, autopilot
     Audio/          Synthesizer and music
   Emberwick/        SDL2 shell: window, input, audio queue, main loop
+  EmberwickWeb/     WebAssembly shell: the functions the web page calls
+docs/               The web page, the compiled game, and screenshots
+scripts/            Web build
 Tests/
 ```
 
-SDL2 is only the window layer. It opens the window, reads the keyboard and gamepad, and accepts finished pixels and
+On the desktop, SDL2 is only the window layer. It opens the window, reads the keyboard and gamepad, and accepts finished pixels and
 audio samples. The simulation runs at a fixed 60 steps a second and is deterministic: the same seed and the same input
 always give the same game.

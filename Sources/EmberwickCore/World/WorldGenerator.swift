@@ -1,5 +1,3 @@
-import Foundation
-
 /// Builds the island: one village, three biomes, three shrines, and a carved
 /// path to each shrine so every seed is completable by construction.
 enum WorldGenerator {

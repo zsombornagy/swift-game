@@ -14,7 +14,7 @@ if let dir = options.headlessDir {
         if i % options.every == 0 {
             game.render()
             let name = String(format: "%@/frame%06d.bmp", dir, i)
-            try encodeBMP(game.snapshot(), width: Game.width, height: Game.height).write(to: URL(fileURLWithPath: name))
+            try Data(encodeBMP(game.snapshot(), width: Game.width, height: Game.height)).write(to: URL(fileURLWithPath: name))
         }
     }
     exit(0)

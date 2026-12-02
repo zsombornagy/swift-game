@@ -1,5 +1,3 @@
-import Foundation
-
 /// Draws the current state of a `Game`. Nothing here feeds back into the
 /// simulation, so tests can skip rendering entirely.
 extension Game {

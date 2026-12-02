@@ -1,5 +1,3 @@
-import Foundation
-
 public enum Sound: CaseIterable, Sendable {
     case swing, hit, kill, hurt, roll, step, cut, coin, heal, chest, talk, blip, confirm
     case shoot, clink, squeak, charge, thud, gate, summon, fanfare, roar, death, victory

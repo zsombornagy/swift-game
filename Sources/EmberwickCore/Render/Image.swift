@@ -1,9 +1,8 @@
-import Foundation
-
 /// Minimal 24-bit BMP writer, for headless screenshots.
-public func encodeBMP(_ pixels: [UInt32], width: Int, height: Int) -> Data {
+public func encodeBMP(_ pixels: [UInt32], width: Int, height: Int) -> [UInt8] {
     let stride = (width * 3 + 3) & ~3, size = stride * height
-    var d = Data(capacity: 54 + size)
+    var d: [UInt8] = []
+    d.reserveCapacity(54 + size)
     func u16(_ v: Int) { d.append(UInt8(v & 255)); d.append(UInt8(v >> 8 & 255)) }
     func u32(_ v: Int) { u16(v & 0xFFFF); u16(v >> 16 & 0xFFFF) }
     d.append(contentsOf: [0x42, 0x4D])

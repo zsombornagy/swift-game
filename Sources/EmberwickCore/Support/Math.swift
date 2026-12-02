@@ -1,4 +1,19 @@
-import Foundation
+#if canImport(Darwin)
+import Darwin
+#elseif canImport(Glibc)
+import Glibc
+#elseif canImport(Musl)
+import Musl
+#elseif canImport(WASILibc)
+import WASILibc
+#endif
+
+// The only things the game needs from outside the standard library. Going
+// straight to libm keeps Foundation out of the WebAssembly download.
+func sin(_ x: Float) -> Float { sinf(x) }
+func cos(_ x: Float) -> Float { cosf(x) }
+func atan2(_ y: Float, _ x: Float) -> Float { atan2f(y, x) }
+func pow(_ x: Float, _ y: Float) -> Float { powf(x, y) }
 
 public struct Vec2: Equatable, Sendable {
     public var x: Float

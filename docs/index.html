@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Emberwick</title>
+<meta name="description" content="A pixel-art fantasy adventure in pure Swift, built entirely with AI.">
+<meta property="og:title" content="Emberwick">
+<meta property="og:description" content="A pixel-art fantasy adventure in pure Swift, built entirely with AI.">
+<meta property="og:image" content="title.png">
+<link rel="icon" href="data:,">
+<style>
+  html, body { margin: 0; height: 100%; background: #1a1423; overflow: hidden; }
+  body { display: grid; place-items: center; font: 16px/1.5 system-ui, sans-serif; color: #e4ddd6; }
+  canvas { display: block; image-rendering: pixelated; }
+  #message { position: fixed; inset: auto 0 1rem; text-align: center; padding: 0 1rem; }
+</style>
+</head>
+<body>
+<canvas id="game" aria-label="Emberwick, a keyboard-controlled adventure game"></canvas>
+<p id="message" role="status">Loading…</p>
+<script type="module" src="emberwick.js"></script>
+</body>
+</html>

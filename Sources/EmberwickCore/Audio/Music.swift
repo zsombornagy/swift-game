@@ -1,5 +1,3 @@
-import Foundation
-
 public enum Mood: Sendable { case title, village, wild, battle, boss }
 
 /// A tiny tracker. Each song is a chord progression plus a hand-written lead;

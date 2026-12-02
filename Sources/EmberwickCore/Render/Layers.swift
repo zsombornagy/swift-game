@@ -1,5 +1,3 @@
-import Foundation
-
 /// Finished ARGB images, back to front. The first three are
 /// `layerWidth` x `layerHeight`; the interface is `width` x `height`.
 public struct Layers: Sendable {

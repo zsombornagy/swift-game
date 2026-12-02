@@ -1,5 +1,3 @@
-import Foundation
-
 struct Sprite: Sendable {
     let width: Int
     let height: Int

@@ -1,5 +1,3 @@
-import Foundation
-
 /// Screen-space interface, drawn to the unlit `ui` layer.
 extension Game {
     private static let gold = Pal.ramp("YyyOO")
@@ -108,8 +106,9 @@ extension Game {
     func drawPause() {
         dim(0.6)
         ui.text("Paused", Game.width / 2, 40, Self.gold, align: .center, scale: 3)
-        let rows = [("WASD / Arrows", "Move"), ("J / Space", "Swing sword"), ("K / Shift", "Roll, brief invulnerability"),
-                    ("E", "Talk, read, open"), ("M / Tab", "Map"), ("F / N", "Fullscreen / Mute"), ("Esc", "Resume"), ("Cmd+Q", "Quit")]
+        var rows = [("WASD / Arrows", "Move"), ("J / Space", "Swing sword"), ("K / Shift", "Roll, brief invulnerability"),
+                    ("E", "Talk, read, open"), ("M / Tab", "Map"), ("F / N", "Fullscreen / Mute"), ("Esc", "Resume")]
+        if showsQuitKey { rows.append(("Cmd+Q", "Quit")) }
         for (k, r) in rows.enumerated() {
             ui.text(r.0, 176, 80 + k * 13, Pal.ramp("y"), align: .right)
             ui.text(r.1, 190, 80 + k * 13)

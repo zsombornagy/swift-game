@@ -1,5 +1,3 @@
-import Foundation
-
 extension Game {
     @discardableResult
     func spawn(_ kind: EnemyKind, biome: Biome, at p: Vec2) -> Int {

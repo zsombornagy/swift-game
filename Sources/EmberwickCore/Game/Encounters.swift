@@ -1,5 +1,3 @@
-import Foundation
-
 /// Shrine arenas and the final boss.
 extension Game {
     private func waves(for b: Biome) -> [[EnemyKind]] {

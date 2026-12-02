@@ -1,5 +1,3 @@
-import Foundation
-
 /// Projectiles, pickups and particles.
 extension Game {
     func updateProjectiles() {

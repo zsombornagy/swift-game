@@ -1,5 +1,3 @@
-import Foundation
-
 /// Plays the game through the same `Input` a person uses. It powers demo mode,
 /// and lets the tests prove that generated worlds can be finished.
 public struct Autopilot {

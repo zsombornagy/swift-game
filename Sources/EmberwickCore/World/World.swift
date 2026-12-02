@@ -1,5 +1,3 @@
-import Foundation
-
 public let tileSize = 16
 
 struct Tile: Hashable, Sendable {

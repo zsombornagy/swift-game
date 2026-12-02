@@ -1,5 +1,3 @@
-import Foundation
-
 struct RGB: Sendable {
     var r: Float, g: Float, b: Float
     init(_ r: Float, _ g: Float, _ b: Float) { self.r = r; self.g = g; self.b = b }

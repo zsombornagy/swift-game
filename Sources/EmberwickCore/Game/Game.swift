@@ -1,5 +1,3 @@
-import Foundation
-
 public enum Phase: Sendable { case title, playing, dialogue, map, paused, dead, victory }
 
 public struct Stats: Sendable {
@@ -26,6 +24,8 @@ public final class Game {
     /// Sounds requested since the platform layer last asked.
     public internal(set) var soundQueue: [Sound] = []
     public let seed: UInt64
+    /// Browsers have no quit key, so the pause screen leaves it out there.
+    public var showsQuitKey = true
 
     var world: World
     var rng: RNG

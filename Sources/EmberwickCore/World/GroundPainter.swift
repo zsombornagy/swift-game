@@ -1,5 +1,3 @@
-import Foundation
-
 /// Paints terrain per pixel instead of stamping tiles. Tile boundaries are
 /// blended and warped by noise, so coastlines and paths look hand-drawn.
 /// Work is done lazily in chunks and cached.

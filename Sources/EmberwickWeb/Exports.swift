@@ -1,0 +1,95 @@
+import EmberwickCore
+
+// The browser's counterpart to the SDL layer. JavaScript calls these functions
+// and reads the results straight out of WebAssembly memory. The page has one
+// thread, which is what makes the `nonisolated(unsafe)` state below safe.
+
+/// One running game, plus buffers whose addresses never change.
+private final class Session {
+    nonisolated(unsafe) static var current = Session(seed: 7, demo: false)
+
+    let game: Game
+    let demo: Bool
+    var autopilot = Autopilot()
+    var synth = Synth()
+
+    static let maxSamples = 4096
+    nonisolated(unsafe) static let samples = UnsafeMutablePointer<Float>.allocate(capacity: maxSamples)
+    nonisolated(unsafe) static let offsets = UnsafeMutablePointer<Float>.allocate(capacity: 4)
+    static let layerPixels = Game.layerWidth * Game.layerHeight
+    /// Back, player and front layers, then the interface, as RGBA bytes.
+    nonisolated(unsafe) static let pixels = UnsafeMutablePointer<UInt32>.allocate(capacity: layerPixels * 3 + Game.width * Game.height)
+
+    init(seed: UInt64, demo: Bool) {
+        game = Game(seed: seed)
+        game.showsQuitKey = false
+        self.demo = demo
+    }
+
+    func export() {
+        var out = Self.pixels
+        for layer in [game.layers.back, game.layers.player, game.layers.front, game.layers.ui] {
+            layer.withUnsafeBufferPointer { src in
+                // Canvas wants red and blue the other way round from SDL.
+                for i in 0..<src.count {
+                    let c = src[i]
+                    out[i] = (c & 0xFF00_FF00) | (c >> 16 & 0xFF) | (c & 0xFF) << 16
+                }
+            }
+            out += layer.count
+        }
+    }
+}
+
+@_expose(wasm, "start") @_cdecl("start")
+func start(seed: UInt32, demo: Int32) {
+    Session.current = Session(seed: UInt64(seed), demo: demo != 0)
+}
+
+/// Advances one sixtieth of a second. `held` uses the raw values of `Buttons`.
+@_expose(wasm, "step") @_cdecl("step")
+func step(moveX: Float, moveY: Float, held: Int32) {
+    let s = Session.current
+    let input = s.demo ? s.autopilot.input(for: s.game)
+        : Input(move: Vec2(moveX, moveY), held: Buttons(rawValue: UInt16(truncatingIfNeeded: held)))
+    s.game.update(input)
+}
+
+@_expose(wasm, "render") @_cdecl("render")
+func render() -> UnsafeMutablePointer<UInt32> {
+    Session.current.game.render()
+    Session.current.export()
+    return Session.pixels
+}
+
+/// World x, world y, player x, player y, in game pixels.
+@_expose(wasm, "offsets") @_cdecl("offsets")
+func offsets(blend: Float) -> UnsafeMutablePointer<Float> {
+    let o = Session.current.game.layerOffsets(blend: blend)
+    Session.offsets[0] = o.world.x
+    Session.offsets[1] = o.world.y
+    Session.offsets[2] = o.player.x
+    Session.offsets[3] = o.player.y
+    return Session.offsets
+}
+
+/// Passes new sound effects to the synth. Called even while there is no audio,
+/// so that effects do not pile up and play all at once later.
+@_expose(wasm, "collectSounds") @_cdecl("collectSounds")
+func collectSounds(audible: Int32) {
+    let s = Session.current
+    s.synth.setMood(s.game.mood)
+    for sound in s.game.drainSounds() where audible != 0 { s.synth.trigger(sound) }
+}
+
+@_expose(wasm, "audio") @_cdecl("audio")
+func audio(count: Int32) -> UnsafeMutablePointer<Float> {
+    let out = Session.current.synth.render(min(Int(count), Session.maxSamples))
+    Session.samples.update(from: out, count: out.count)
+    return Session.samples
+}
+
+@_expose(wasm, "viewWidth") @_cdecl("viewWidth") func viewWidth() -> Int32 { Int32(Game.width) }
+@_expose(wasm, "viewHeight") @_cdecl("viewHeight") func viewHeight() -> Int32 { Int32(Game.height) }
+@_expose(wasm, "layerWidth") @_cdecl("layerWidth") func layerWidth() -> Int32 { Int32(Game.layerWidth) }
+@_expose(wasm, "layerHeight") @_cdecl("layerHeight") func layerHeight() -> Int32 { Int32(Game.layerHeight) }

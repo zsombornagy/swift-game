@@ -35,7 +35,7 @@ enum Pal {
     ]
 
     static let count = table.count
-    static let baseRGB: [UInt32] = table.map(\.1)
+    static let baseRGB: [UInt32] = table.map { $0.1 }
     private static let byKey: [Character: Index] = {
         var d: [Character: Index] = [:]
         for (i, e) in table.enumerated() {

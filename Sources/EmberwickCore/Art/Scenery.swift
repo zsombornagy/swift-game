@@ -1,5 +1,3 @@
-import Foundation
-
 /// Procedurally drawn props. Shapes are lit from the top left and shaded with
 /// ordered dithering over a hand-picked color ramp, dark to light.
 enum Scenery {

@@ -1,5 +1,3 @@
-import Foundation
-
 enum EnemyKind: Int, Sendable, CaseIterable {
     case slime, bat, husk, golem, king
 

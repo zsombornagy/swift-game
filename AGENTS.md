@@ -34,7 +34,7 @@ to get wrong.
   of day:
 
   ```sh
-  swift run -c release Emberwick --capture /tmp/frames --seed 7 --frames 14400 --every 120
+  swift run -c release Emberwick --capture /tmp/frames --seed 7 --frames 18000 --every 120
   ```
 
   It writes BMP files. Seed 7 covers all three shrines, the boss and the ending.

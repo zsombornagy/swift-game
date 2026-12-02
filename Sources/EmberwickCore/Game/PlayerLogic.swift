@@ -74,7 +74,7 @@ extension Game {
         play(.swing)
         if player.embers.contains(.autumn) {
             projectiles.append(Projectile(kind: .flameWave, pos: player.body + player.aim * 18, vel: player.aim * 3.1,
-                                          life: 24, swing: player.swingID + 1_000_000))
+                                          life: 24, swing: player.swingID))
         }
     }
 

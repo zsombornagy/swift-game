@@ -45,6 +45,18 @@ final class GameTests: XCTestCase {
         XCTAssertEqual(g.enemies[i].hp, EnemyKind.golem.maxHP - 1)
     }
 
+    func testFlameWaveAndItsSwingHitOnce() {
+        for distance in [Float(16), 20, 26, 32] {
+            let g = started()
+            g.player.aim = Vec2(1, 0)
+            g.player.embers = [.autumn]
+            let i = g.spawn(.golem, biome: .snow, at: g.player.pos + Vec2(distance, 0))
+            g.update(Input(held: .attack))
+            for _ in 0..<40 { g.update(Input()) }
+            XCTAssertEqual(g.enemies[i].hp, EnemyKind.golem.maxHP - 1, "at \(distance)")
+        }
+    }
+
     func testRollAvoidsDamage() {
         let g = started()
         g.update(Input(move: Vec2(0, 1), held: .roll))

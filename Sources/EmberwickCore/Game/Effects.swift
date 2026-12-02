@@ -6,9 +6,8 @@ extension Game {
             projectiles[i].pos += projectiles[i].vel
             let p = projectiles[i]
             if p.friendly {
+                // A wave shares its swing's number, so only one of the two can connect.
                 for j in enemies.indices where enemies[j].lastSwing != p.swing && enemies[j].state != .spawning {
-                    // A wave and the swing that threw it may not both connect.
-                    if enemies[j].lastSwing == p.swing - 1_000_000 { continue }
                     if enemies[j].body.distance(to: p.pos) < enemies[j].kind.radius + p.radius {
                         hurt(enemy: j, damage: p.damage, from: p.pos - p.vel * 4, swing: p.swing)
                     }

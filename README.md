@@ -31,7 +31,7 @@ python3 -m http.server 8000 --directory docs
 # then open http://localhost:8000
 ```
 
-Add `?demo` to the address to watch the autopilot, or `?seed=1234` for a different island. You need a keyboard or a
+Add `?demo` to the address to watch the autopilot, or `?seed=1234` for a particular island. You need a keyboard or a
 gamepad; on a phone the page shows the autopilot playing.
 
 <details>
@@ -91,9 +91,10 @@ On Debian 13 the equivalent is `sudo apt install swiftlang libsdl2-dev pkg-confi
 
 ```sh
 swift run -c release Emberwick --demo       # watch the autopilot play
-swift run -c release Emberwick --seed 1234  # a different island
-swift run -c release Emberwick --random     # any island
+swift run -c release Emberwick --seed 1234  # a particular island
 ```
+
+Every game starts on a new random island. Its number is on the title screen, so you can come back to it or share it.
 
 ## What the AI built
 

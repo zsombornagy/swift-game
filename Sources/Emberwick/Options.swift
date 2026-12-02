@@ -1,7 +1,7 @@
 import Foundation
 
 struct Options {
-    var seed: UInt64 = 7
+    var seed = UInt64.random(in: 1...999_999)
     var demo = false
     var mute = false
     var headlessDir: String?
@@ -11,8 +11,7 @@ struct Options {
     static let usage = """
     Emberwick
 
-      --seed N         Generate world N (default 7)
-      --random         Generate a random world
+      --seed N         Play island N (default: a random one)
       --demo           Let the autopilot play
       --mute           Start without sound (N toggles in game)
 
@@ -35,7 +34,6 @@ struct Options {
         while let a = it.next() {
             switch a {
             case "--seed": seed = UInt64(number(a))
-            case "--random": seed = UInt64.random(in: 1...999_999)
             case "--demo": demo = true
             case "--mute": mute = true
             case "--frames": frames = number(a)

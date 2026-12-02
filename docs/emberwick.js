@@ -1,7 +1,7 @@
 // The browser's counterpart to the SDL layer: canvas, keyboard, gamepad, audio.
 // The game itself is Swift, compiled to emberwick.wasm by scripts/build-web.sh.
 //
-//   ?seed=1234   play a different island
+//   ?seed=1234   play that island instead of a random one
 //   ?demo        let the autopilot play
 
 const STEP = 1 / 60;
@@ -197,7 +197,7 @@ try {
   const options = new URLSearchParams(location.search);
   const noKeyboard = matchMedia("(hover: none) and (pointer: coarse)").matches;
   const seed = Number.parseInt(options.get("seed") ?? "", 10);
-  game.start(Number.isFinite(seed) ? seed : 7, options.has("demo") || noKeyboard ? 1 : 0);
+  game.start(Number.isFinite(seed) ? seed : 1 + Math.floor(Math.random() * 999_999), options.has("demo") || noKeyboard ? 1 : 0);
   message.textContent = "Emberwick needs a keyboard or gamepad. Here is the autopilot playing it.";
   message.hidden = !noKeyboard;
 

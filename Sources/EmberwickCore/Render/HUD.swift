@@ -100,7 +100,7 @@ extension Game {
         ui.text("The nights are getting longer", Game.width / 2, 76 + bob, Pal.ramp("S"), align: .center)
         if (tick / 32) & 1 == 0 { ui.text("Press Enter", Game.width / 2, 162, Pal.ramp("YyO"), align: .center) }
         ui.text("WASD move   J sword   K roll   E talk   M map", Game.width / 2, 186, Pal.ramp("s"), align: .center)
-        ui.text("World \(seed)", Game.width / 2, 200, Pal.ramp("N"), align: .center)
+        ui.text("Island \(seed)", Game.width / 2, 200, Pal.ramp("N"), align: .center)
     }
 
     func drawPause() {

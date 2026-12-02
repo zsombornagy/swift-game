@@ -26,6 +26,8 @@ to get wrong.
 - Put new decoration in `WorldGenerator.decorate`. It runs last with its own random numbers, so existing islands keep
   their layout. An extra random call in an earlier step changes every island.
 - Anything solid must not cut a route. Use the `roomy` or `replaceable` checks there.
+- Give a new solid prop a `footprint` in `World.swift` that matches the foot of its drawing. Without one it blocks the
+  whole tile, and the player gets caught on thin air.
 - Choose between looks with `Prop.look`, not with more random numbers.
 
 ## Checking your work
@@ -35,7 +37,7 @@ to get wrong.
   of day:
 
   ```sh
-  swift run -c release Emberwick --capture /tmp/frames --seed 7 --frames 18000 --every 120
+  swift run -c release Emberwick --capture /tmp/frames --seed 7 --frames 20400 --every 120
   ```
 
   It writes BMP files. Seed 7 covers all three shrines, the boss and the ending.

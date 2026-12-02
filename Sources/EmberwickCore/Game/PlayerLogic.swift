@@ -16,7 +16,7 @@ extension Game {
         if player.roll > 0 {
             player.roll -= 1
             let t = Float(player.roll) / Float(Player.rollFrames)
-            world.move(&player.pos, by: player.rollDir * (1.1 + 2.3 * t), half: Player.half)
+            world.slip(&player.pos, by: player.rollDir * (1.1 + 2.3 * t), half: Player.half)
             if tick % 4 == 0 { dust(player.pos) }
             if player.embers.contains(.fen) { thornRoll() }
             cutGrass(at: player.pos)
@@ -39,7 +39,7 @@ extension Game {
             let speed: Float = player.swing > 4 ? 0.55 : 1.35
             player.moving = move.length > 0.15
             if player.moving {
-                world.move(&player.pos, by: move * speed, half: Player.half)
+                world.slip(&player.pos, by: move * speed, half: Player.half)
                 let before = Int(player.walk)
                 player.walk += speed * 0.1
                 if Int(player.walk) != before, Int(player.walk) & 1 == 0 { play(.step) }

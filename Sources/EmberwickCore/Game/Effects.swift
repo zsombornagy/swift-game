@@ -24,7 +24,7 @@ extension Game {
                 }
             }
             // Projectiles fly at chest height; test the ground beneath them.
-            if world.blocksSight(Tile(p.pos + Vec2(0, 8))) {
+            if world.blocked(p.pos + Vec2(0, 8), half: Vec2(1, 1), flying: true) {
                 projectiles[i].life = 0
                 burst(p.pos, p.kind == .dark ? "Vvp" : "YOo", count: 5, speed: 1)
             }

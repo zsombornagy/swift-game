@@ -40,6 +40,21 @@ enum PropKind: Sendable {
     // Decoration. The first three can be walked through or lie on water.
     case litter, reeds, floating
     case lamp, clutter, ruin, ember
+
+    /// What feet bump into: half the width, and the rows it covers, in pixels
+    /// within the tile. It follows the foot of the drawing, so nobody gets caught
+    /// on thin air beside a trunk. Nil fills the whole tile.
+    var footprint: (half: Float, top: Float, bottom: Float)? {
+        switch self {
+        case .tree: (3.5, 8, 15)
+        case .lamp, .torch: (2.5, 10, 15)
+        case .sign: (4, 9, 15)
+        case .rock: (6.5, 6, 15)
+        case .bush, .stump, .ember, .ruin: (5, 7, 15)
+        case .clutter, .chest: (6, 6, 15)
+        default: nil
+        }
+    }
 }
 
 struct Prop: Sendable {
@@ -134,7 +149,12 @@ struct World: Sendable {
         for y in a.y...b.y {
             for x in a.x...b.x {
                 let t = Tile(x, y)
-                if flying ? blocksSight(t) : blocksWalk(t) { return true }
+                guard flying ? blocksSight(t) : blocksWalk(t) else { continue }
+                // Water and the edge of the map have no prop, and block all of the tile.
+                guard let id = prop(t), solid[Self.index(x, y)], let foot = props[id].kind.footprint else { return true }
+                let left = Float(x * tileSize), top = Float(y * tileSize), middle = left + Float(tileSize / 2)
+                if p.x + half.x > middle - foot.half, p.x - half.x < middle + foot.half,
+                   p.y + half.y > top + foot.top, p.y - half.y < top + foot.bottom { return true }
             }
         }
         return false
@@ -158,6 +178,33 @@ struct World: Sendable {
         }
         return hit
     }
+
+    /// Like `move`, but whoever runs into the edge of something slips around it.
+    func slip(_ p: inout Vec2, by d: Vec2, half: Vec2) {
+        let start = p
+        move(&p, by: d, half: half)
+        guard d.length > 0.1, p.distance(to: start) < d.length * 0.5 else { return }
+        let sideways = abs(d.x) > abs(d.y)
+        let ahead = sideways ? Vec2(d.x, 0) : Vec2(0, d.y), across = sideways ? Vec2(0, 1) : Vec2(1, 0)
+        // Look for the nearest way past, starting on the side they lean toward.
+        let lean: Float = (sideways ? d.y : d.x) < 0 ? -1 : 1
+        var open = (true, true)
+        for k in 1...Self.slipReach {
+            for first in [true, false] where first ? open.0 : open.1 {
+                let side = across * (first ? lean : -lean)
+                let q = start + side * Float(k)
+                if blocked(q, half: half, flying: false) {
+                    if first { open.0 = false } else { open.1 = false }
+                } else if !blocked(q + ahead, half: half, flying: false) {
+                    p = start
+                    move(&p, by: side * min(d.length, Float(k)), half: half)
+                    return
+                }
+            }
+        }
+    }
+    /// Enough to get around a trunk or a post even when meeting it head on.
+    private static let slipReach = 9
 
     mutating func setGates(shrine: Int, closed: Bool) {
         for g in shrines[shrine].gates {

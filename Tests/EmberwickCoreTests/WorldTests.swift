@@ -28,6 +28,50 @@ final class WorldTests: XCTestCase {
         }
     }
 
+    /// Pushing straight at a trunk or a post must carry you past it.
+    func testTreesAndTorchesAreEasyToGetAround() {
+        var tried = 0
+        for seed in UInt64(1)...5 {
+            let w = World(seed: seed)
+            for p in w.props where [.tree, .lamp, .torch].contains(p.kind) {
+                // Only ones that stand alone, so that there is a way around.
+                let t = p.tile
+                let alone = (-2...2).allSatisfy { dy in (-2...2).allSatisfy { dx in
+                    dx == 0 && dy == 0 || !w.blocksWalk(Tile(t.x + dx, t.y + dy)) } }
+                guard alone else { continue }
+                tried += 1
+                for dir in [Vec2(1, 0), Vec2(-1, 0), Vec2(0, 1), Vec2(0, -1)] {
+                    for off in stride(from: Float(-8), through: 8, by: 2) {
+                        var q = t.center + Vec2(0, 3) - dir * 20 + dir.perpendicular * off
+                        let start = q
+                        for _ in 0..<50 { w.slip(&q, by: dir * 1.35, half: Player.half) }
+                        let gone = (q - start).x * dir.x + (q - start).y * dir.y
+                        XCTAssertGreaterThan(gone, 36, "seed \(seed): caught on a \(p.kind) at \(t) going \(dir), \(off) off")
+                    }
+                }
+            }
+        }
+        XCTAssertGreaterThan(tried, 20)
+    }
+
+    /// Nor may anyone squeeze out of a closed arena, however they push.
+    func testNobodySlipsOutOfTheArena() {
+        for seed in UInt64(1)...5 {
+            var w = World(seed: seed)
+            for i in w.shrines.indices {
+                w.setGates(shrine: i, closed: true)
+                let c = w.shrines[i].center.center
+                for k in 0..<90 {
+                    var p = c + Vec2(0, 30)
+                    for s in 0..<240 {
+                        w.slip(&p, by: Vec2(angle: Float(k) / 90 * 2 * .pi + Float(s % 60) * 0.02 - 0.6, length: 3.4), half: Player.half)
+                    }
+                    XCTAssertLessThan(p.distance(to: c), Shrine.radius * 16 + 8, "seed \(seed): escaped arena \(i)")
+                }
+            }
+        }
+    }
+
     func testClosedGatesSealTheArena() {
         for seed in UInt64(1)...20 {
             var w = World(seed: seed)

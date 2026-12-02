@@ -41,7 +41,7 @@ to get wrong.
 
 ## Checking your work
 
-- Run `swift test -Xswiftc -O`. It includes a bot finishing four whole games. Plain `swift test` works too, but drawing
+- Run `swift test -Xswiftc -O`. It includes a bot finishing five whole games. Plain `swift test` works too, but drawing
   without optimization makes it take minutes. With `-c release`, every change compiles the whole game again.
 - Do not delete scratch files with `rm`: it stops the session to ask for permission. Write each batch to a new folder, or
   over the old files.
@@ -49,10 +49,11 @@ to get wrong.
   of day:
 
   ```sh
-  swift run -c release Emberwick --capture /tmp/frames --seed 7 --frames 20400 --every 120
+  swift run -c release Emberwick --capture /tmp/frames --size 112 --seed 3 --frames 26000 --every 120
   ```
 
-  It writes BMP files. Seed 7 covers all three shrines, the boss and the ending.
+  It writes BMP files. This small island covers all three shrines, the boss and the ending. A full-size one takes the
+  bot about 25 minutes of play.
 - Still frames do not show motion. Say so instead of claiming that movement looks right.
 - Measure `Game.render()` in a release build after changing it. It took about 4 ms natively and 6 to 7 ms in
   WebAssembly when this was written. Standard library SIMD helpers such as `clamped` are very slow per pixel; use

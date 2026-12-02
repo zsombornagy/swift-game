@@ -148,7 +148,9 @@ action.
 **A world generator.** Every seed gives an island with a village, three biomes, three walled shrines and bridged paths
 between them. They are 512 tiles wide, or as small as 112 if you ask, and the largest draws as fast as the smallest.
 
-![The in-game map of one generated island](docs/map.png)
+The map shows only what you have seen.
+
+![The in-game map of one generated island, half explored](docs/map.png)
 
 **A bot that finishes the game.** The autopilot sends the same `Input` a player does. It explores, shops, dodges,
 clears the shrines and beats the boss.

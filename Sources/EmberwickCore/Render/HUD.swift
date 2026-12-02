@@ -210,15 +210,16 @@ extension Game {
 
     func drawMap() {
         dim(0.8)
-        let size = 184, x0 = (viewWidth - size) / 2 - 50, y0 = (viewHeight - size) / 2
+        let size = Self.mapSize, x0 = (viewWidth - size) / 2 - 50, y0 = (viewHeight - size) / 2
         let image: Sprite
         if let mapImage { image = mapImage } else { image = makeMap(size); mapImage = image }
         ui.rect(x0 - 5, y0 - 5, size + 10, size + 10, Pal.ink)
         ui.rect(x0 - 4, y0 - 4, size + 8, size + 8, Pal.index("B"))
         ui.rect(x0 - 2, y0 - 2, size + 4, size + 4, Pal.ink)
         ui.blit(image, x0, y0)
+        drawFog(size, x0, y0)
         func spot(_ t: Tile) -> (Int, Int) { (x0 + t.x * size / world.size, y0 + t.y * size / world.size) }
-        for s in world.shrines {
+        for s in world.shrines where found(s) {
             let (x, y) = spot(s.center)
             ui.blit(s.cleared ? ItemArt.emberEmpty : ItemArt.ember, x - 6, y - 8, remap: s.cleared ? nil : ItemArt.emberTints[s.biome])
         }
@@ -232,11 +233,36 @@ extension Game {
         var y = y0 + 30
         for s in world.shrines {
             ui.text(s.biome.name, tx, y)
-            ui.text(s.cleared ? "Cleansed" : "Ember waits", tx, y + 10, Pal.ramp(s.cleared ? "H" : "O"))
+            ui.text(s.cleared ? "Cleansed" : found(s) ? "Ember waits" : "Not found yet", tx, y + 10, Pal.ramp(s.cleared ? "H" : found(s) ? "O" : "N"))
             y += 28
         }
         ui.text("M  Close", tx, y0 + size - 10, Pal.ramp("s"))
     }
+
+    /// Covers whatever the player has not seen yet.
+    private func drawFog(_ size: Int, _ x0: Int, _ y0: Int) {
+        let edge = Pal.index("N"), fog = Self.fog
+        func seen(_ x: Int, _ y: Int) -> Bool {
+            let t = Tile(x * world.size / size, y * world.size / size)
+            return x >= 0 && y >= 0 && explored.contains(t) && explored[t]
+        }
+        for y in 0..<size {
+            for x in 0..<size where !seen(x, y) {
+                let rim = seen(x - 1, y) || seen(x + 1, y) || seen(x, y - 1) || seen(x, y + 1)
+                ui.set(x0 + x, y0 + y, rim ? edge : fog[x, y])
+            }
+        }
+    }
+    private static let mapSize = 184
+    /// Dark, with a few long wisps.
+    private static let fog: Sprite = {
+        var s = Sprite(width: mapSize, height: mapSize)
+        let noise = Noise(seed: 88), dark = Pal.index("k"), wisp = Pal.index("n")
+        for y in 0..<mapSize {
+            for x in 0..<mapSize { s[x, y] = noise.fbm(Float(x) * 0.03, Float(y) * 0.11) > 0.635 ? wisp : dark }
+        }
+        return s
+    }()
 
     private func makeMap(_ size: Int) -> Sprite {
         var s = Sprite(width: size, height: size)

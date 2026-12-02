@@ -127,6 +127,26 @@ final class GameTests: XCTestCase {
         }
     }
 
+    func testTheMapShowsOnlyWhatWasSeen() {
+        let g = started()
+        func seen() -> Int { g.explored.cells.count { $0 } }
+        let start = seen()
+        XCTAssertTrue(g.explored[g.world.village])
+        XCTAssertLessThan(start, g.explored.cells.count / 5)
+        for s in g.world.shrines { XCTAssertFalse(g.found(s)) }
+        g.render()
+        g.enter(.map)
+        g.render()
+        XCTAssertEqual(seen(), start, "looking at the map must not uncover it")
+        g.enter(.playing)
+        let shrine = g.world.shrines[0]
+        g.player.pos = shrine.center.center + shrine.gate * 140
+        g.update(Input())
+        XCTAssertTrue(g.found(shrine))
+        XCTAssertTrue(g.explored[g.world.village], "what was seen stays on the map")
+        XCTAssertEqual(g.world.shrines.count { g.found($0) }, 1)
+    }
+
     /// Every cheat must work from every state, in any order.
     func testCheatsLeaveAPlayableGame() {
         let g = Game(seed: 3, size: smallIsland)

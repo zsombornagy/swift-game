@@ -60,6 +60,9 @@ public final class Game {
     /// How much of the sky is shut out here, 0 to 1. Only affects how things look.
     var gloom: Float = 0
     var lastBiome = Biome.meadow
+    /// What the map shows, and where the player last looked around.
+    var explored: Grid<Bool>
+    var exploredFrom: Tile?
     var banner = (text: "", sub: "", age: 10_000)
     /// Steps since the last new heart, which flies to its place before it counts as landed.
     var heartAge = 10_000
@@ -108,6 +111,7 @@ public final class Game {
     public init(seed: UInt64, size: Int? = nil) {
         self.seed = seed
         world = World(seed: seed, size: size ?? World.standardSize)
+        explored = Grid(size: world.size, repeating: false)
         painter = GroundPainter(seed: seed)
         rng = RNG(seed: seed ^ 0x5EED)
         player = Player(pos: .zero)
@@ -118,6 +122,7 @@ public final class Game {
         previousPlayerPos = player.pos
         npcs = world.npcTiles.enumerated().map { NPC(role: NPC.Role(rawValue: $0.offset)!, pos: $0.element.center + Vec2(0, 5)) }
         makeCanvases()
+        exploreHome()
     }
 
     var villageRespawn: Vec2 { world.village.center + Vec2(0, 30) }
@@ -174,6 +179,7 @@ public final class Game {
         if bossActive { timeOfDay = 0 }
 
         updatePlayer(input)
+        explore()
         updateSpawns()
         updateEnemies()
         updateProjectiles()

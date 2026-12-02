@@ -192,11 +192,10 @@ enum Scenery {
         .hhHhGGhHhh.
         hHh..GG..hHh
         """)
-        let shrooms = mushrooms
-        let pale = Remap("RWSs", "tTSs"), dry = Remap("hHG", "AeB"), dull = Remap("hHG", "qQm"), frosted = Remap("BtTbd", "BtWbd")
-        return [.meadow: [fern, log, pebbles(.meadow, 0), fern, recolor(shrooms, pale), pebbles(.meadow, 1)],
-                .autumn: [recolor(fern, dry), log, shrooms, pebbles(.autumn, 0), recolor(shrooms, pale), pebbles(.autumn, 1)],
-                .fen: [recolor(fern, dull), recolor(log, Remap("BtTbd", "MqQmm")), shrooms, pebbles(.fen, 0), pebbles(.fen, 1)],
+        let dry = Remap("hHG", "AeB"), dull = Remap("hHG", "qQm"), frosted = Remap("BtTbd", "BtWbd")
+        return [.meadow: [fern, log, pebbles(.meadow, 0), fern, mushrooms[.meadow]![0], pebbles(.meadow, 1), mushrooms[.meadow]![1]],
+                .autumn: [recolor(fern, dry), log, mushrooms[.autumn]![0], pebbles(.autumn, 0), mushrooms[.autumn]![1], pebbles(.autumn, 1)],
+                .fen: [recolor(fern, dull), recolor(log, Remap("BtTbd", "MqQmm")), mushrooms[.fen]![0], pebbles(.fen, 0), pebbles(.fen, 1)],
                 .snow: [recolor(log, frosted), pebbles(.snow, 0), pebbles(.snow, 1)]]
     }()
 

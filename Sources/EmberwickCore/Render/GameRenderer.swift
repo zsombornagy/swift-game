@@ -87,7 +87,16 @@ extension Game {
                 guard x >= x0, x <= x1, y >= y0, y <= y1 else { continue }
                 switch p.kind {
                 case .flower:
-                    let s = p.biome == .autumn || p.biome == .fen ? Scenery.mushrooms : Scenery.flowers[p.look % 12]
+                    if p.biome == .autumn || p.biome == .fen {
+                        // Every other one, or they would be everywhere.
+                        let set = Scenery.mushrooms[p.biome]!, s = set[p.look / 2 % set.count]
+                        guard p.look & 1 == 0 else { continue }
+                        let left = x * 16 + 8 - s.width / 2 - cx, bottom = y * 16 + 15 - cy
+                        lighting.contact(left + s.width / 2, bottom - 1, 6, 2)
+                        canvas.blit(s, left, bottom - s.height, flip: p.look & 64 != 0)
+                        continue
+                    }
+                    let s = Scenery.flowers[p.look % 12]
                     if p.biome != .snow || p.variant == 0 { canvas.blit(s, x * 16 - cx, y * 16 + 3 - cy, flip: p.look & 64 != 0) }
                 case .litter:
                     let set = Scenery.litter[p.biome]!, s = set[p.look % set.count]

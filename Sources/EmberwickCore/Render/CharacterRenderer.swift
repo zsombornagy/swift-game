@@ -1,0 +1,155 @@
+/// The player, villagers and monsters.
+extension Game {
+    func drawPlayer(_ cx: Int, _ cy: Int) {
+        let x = Int(player.pos.x.rounded()) - cx, y = Int(player.pos.y.rounded()) - cy
+        canvas.stand(at: y)
+        lighting.contact(x, y, 7, 2, byPlayer: true)
+        if player.roll > 0 { return drawRoll(x, y) }
+        if let b = player.holding {
+            let bob = Int((sin(Float(tick) * 0.07) * 1.5).rounded())
+            canvas.blit(CharacterArt.legsStand, x - 8, y - 2)
+            canvas.blit(CharacterArt.heroCast, x - 8, y - 18)
+            canvas.glowing { $0.blit(ItemArt.ember, x - 6, y - 34 + bob, remap: ItemArt.emberTints[b]) }
+            lights.append(Light(pos: player.pos + Vec2(0, 2), radius: 100, color: Self.emberLight(b), strength: 1.6))
+            return
+        }
+        if player.invulnerable > 0 && player.hurtFlash == 0 && (player.invulnerable / 4) & 1 == 1 { return }
+
+        let remap = player.hurtFlash > 0 ? Remap.flash : nil
+        let f = player.facing
+        let step = player.moving ? Int(player.walk) & 3 : 0
+        let side = f == .left || f == .right
+        let bob = step & 1 == 1 ? 1 : 0
+        let left = f == .left
+
+        if player.swing > 0 && f == .up { drawSword(x, y - 8) }
+        let legs: Sprite = side ? (step & 1 == 1 ? CharacterArt.legsSideStep : CharacterArt.legsSideStand)
+            : (step & 1 == 1 ? CharacterArt.legsStep : CharacterArt.legsStand)
+        canvas.blit(legs, x - 8, y - 2, flip: side ? left : step == 3, remap: remap)
+        let torso = CharacterArt.hero.torso(f)
+        canvas.blit(torso, x - 8, y - 18 + bob, flip: left, remap: remap)
+        lighting.cast(torso, left: Float(x - 8), base: Float(y), flip: left, sky: sky, byPlayer: true)
+        mirror(torso, x - 8, y + 1, flip: left, remap: remap, cx, cy)
+        // The lantern swings from the belt.
+        if player.swing == 0 {
+            let swing = player.moving ? Int((sin(player.walk * .pi / 2) * 1.5).rounded()) : 0
+            let lx = switch f { case .down: x - 10; case .up: x + 5; case .right: x - 1 + swing; case .left: x - 4 + swing }
+            canvas.glowing { $0.blit(ItemArt.lantern, lx, y - 7 + bob, remap: remap) }
+        }
+        if player.swing > 0 && f != .up { drawSword(x, y - 8) }
+    }
+
+    private func drawRoll(_ x: Int, _ y: Int) {
+        // A tucked cloak, spun in quarter turns.
+        let phase = (player.roll / 4) & 3
+        canvas.disc(x, y - 7, 7, Pal.ink)
+        canvas.disc(x, y - 7, 6, Pal.index("U"))
+        canvas.disc(x - 1, y - 8, 4, Pal.index("c"))
+        let a = Float(phase) * .pi / 2 * (player.rollDir.x < 0 ? -1 : 1)
+        let o = Vec2(angle: a, length: 4)
+        canvas.disc(x + Int(o.x), y - 7 + Int(o.y), 1, Pal.index("O"))
+        canvas.disc(x - Int(o.x), y - 7 - Int(o.y), 1, Pal.index("C"))
+    }
+
+    private func drawSword(_ x: Int, _ y: Int) {
+        let a = swingAngle, origin = Vec2(Float(x), Float(y))
+        // Crescent trail behind the blade, thinning with age.
+        let p = swingProgress
+        if p > 0.08 && p < 0.85 {
+            let fade = 1 - smoothstep(0.5, 0.85, p)
+            canvas.glow = Pal.glowBit
+            for k in 0..<48 {
+                let t = Float(k) / 48
+                let ta = a - player.swingSide * t * min(2.1, p * 4)
+                let thick = (1 - t) * 8 * fade
+                var r: Float = Game.swordReach
+                while r > Game.swordReach - thick {
+                    let q = origin + Vec2(angle: ta, length: r)
+                    canvas.set(Int(q.x), Int(q.y), Pal.index(t < 0.25 ? "W" : t < 0.6 ? "Y" : "C"))
+                    r -= 0.8
+                }
+            }
+            canvas.glow = 0
+        }
+        let dir = Vec2(angle: a), n = dir.perpendicular
+        let blade = player.damage > 1 ? Pal.ramp("CiW") : Pal.ramp("NsW")
+        for side in [-2, -1, 1, 2] as [Float] {
+            canvas.line(origin + dir * 8 + n * (side * 0.9), origin + dir * 23 + n * (side * 0.5), Pal.ink)
+        }
+        canvas.line(origin + dir * 8 + n, origin + dir * 22 + n * 0.6, blade[0])
+        canvas.line(origin + dir * 8 - n * 0.4, origin + dir * 24, blade[2])
+        canvas.line(origin + dir * 9, origin + dir * 22, blade[1])
+        canvas.line(origin + dir * 8 - n * 3, origin + dir * 8 + n * 3, Pal.index("O"))
+        canvas.line(origin + dir * 4, origin + dir * 7, Pal.index("b"))
+    }
+
+    func drawNPC(_ n: NPC, _ cx: Int, _ cy: Int, prompted: Bool) {
+        let x = Int(n.pos.x) - cx, y = Int(n.pos.y) - cy
+        let s = [CharacterArt.elder, CharacterArt.smith, CharacterArt.baker, CharacterArt.child][n.role.rawValue]
+        let bob = (tick / 32 + n.role.rawValue) & 1
+        canvas.stand(at: y)
+        defer { canvas.foot = Canvas.flat }
+        lighting.contact(x, y, 7, 2)
+        lighting.cast(s, left: Float(x - 8), base: Float(y), sky: sky)
+        occluders.append(Occluder(pos: n.pos, radius: 4))
+        mirror(s, x - 8, y + 1, cx, cy)
+        // Breathe by dropping everything but the feet by a pixel.
+        canvas.blit(s, x - 8, y - s.height + 1)
+        if bob == 1 {
+            var top = Sprite(width: s.width, height: s.height - 5)
+            for yy in 0..<top.height { for xx in 0..<s.width { top[xx, yy] = s[xx, yy] } }
+            canvas.blit(top, x - 8, y - s.height + 2)
+        }
+        if n.talks == 0 && phase != .title && !prompted {
+            let b = (tick / 16) & 1
+            canvas.glowing { $0.text("!", x, y - 29 - b, Pal.ramp("YyO"), align: .center) }
+        }
+    }
+
+    func drawEnemy(_ e: Enemy, _ cx: Int, _ cy: Int) {
+        let x = Int(e.pos.x.rounded()) - cx, y = Int(e.pos.y.rounded()) - cy, lift = Int(e.z.rounded())
+        guard x > -40, x < Game.layerWidth + 40, y > -40, y < Game.layerHeight + 60 else { return }
+        let spot = [6, 5, 6, 10, 14][e.kind.rawValue]
+        canvas.stand(at: y)
+        defer { canvas.foot = Canvas.flat }
+        lighting.contact(x, y, spot, max(2, spot / 4))
+        var sprite: Sprite, remap: Remap?
+        var jitter = 0
+        switch e.kind {
+        case .slime:
+            sprite = MonsterArt.slime[e.state == .acting ? 2 : e.timer < 8 || (e.age / 20) & 1 == 1 ? 1 : 0]
+            remap = MonsterArt.slimeTints[e.biome]
+        case .bat: sprite = MonsterArt.bat[e.state == .acting ? 0 : (e.age / 6) & 1]
+        case .husk: sprite = MonsterArt.husk[e.state == .windup ? 1 : 0]
+        case .golem:
+            sprite = MonsterArt.golem
+            if e.state == .windup { jitter = (e.age / 2) & 1 == 0 ? 1 : -1 }
+        case .king:
+            sprite = MonsterArt.king
+            if e.state == .windup { jitter = (e.age / 2) & 1 == 0 ? 1 : -1 }
+            lights.append(Light(pos: e.pos, radius: 92, color: Light.violet, strength: 1.3))
+        }
+        if e.frozen > 0 { remap = .frozen }
+        if e.flash > 3 { remap = .flash }
+        var rise: Float = 1
+        if e.state == .spawning { rise = 1 - Float(e.timer) / 45; remap = Remap(solid: "v") }
+        if e.kind == .king && bossIntro > 0 { rise = 1 - Float(bossIntro) / 150 }
+        // Walkers bob as they move; flyers already do through z.
+        let bob = e.kind == .husk || e.kind == .golem ? (e.age / 12) & 1 : 0
+        canvas.blit(sprite, x - sprite.width / 2 + jitter, y - sprite.height + 1 - lift - bob, flip: e.faceLeft, remap: remap, rise: rise)
+        if rise >= 1 {
+            // Whatever flies throws its shadow from that much higher up.
+            let left = Float(x - sprite.width / 2) + sky.shadow.x * Float(lift)
+            lighting.cast(sprite, left: left, base: Float(y) + sky.shadow.y * Float(lift), flip: e.faceLeft, sky: sky)
+            mirror(sprite, x - sprite.width / 2, y + 1 + lift, flip: e.faceLeft, remap: remap, cx, cy)
+        }
+        if e.kind != .king && lift < 8 { occluders.append(Occluder(pos: e.pos, radius: e.kind == .golem ? 8 : 4.5)) }
+        if e.kind == .husk { lights.append(Light(pos: e.pos + Vec2(0, 2), radius: e.state == .windup ? 56 : 30, color: Light.violet, strength: 1, casts: false)) }
+        if e.kind == .golem && e.state == .recovering {
+            for k in 0..<3 {
+                let a = Float(tick) * 0.1 + Float(k) * 2.1
+                canvas.glowing { $0.disc(x + Int(cos(a) * 9), y - 22 + Int(sin(a) * 3), 1, Pal.index("y")) }
+            }
+        }
+    }
+}

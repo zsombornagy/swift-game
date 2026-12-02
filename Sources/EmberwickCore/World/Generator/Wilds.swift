@@ -59,7 +59,7 @@ extension WorldGenerator {
             let t = open[rng.int(0..<open.count)]
             guard spacing.allows(t) else { continue }
             // Paths are the safer way, though not a safe one.
-            if rng.chance(0.5), disc(t, 7).contains(where: { world.ground[$0.tile] == .path }) { continue }
+            if rng.chance(0.9), disc(t, 10).contains(where: { world.ground[$0.tile] == .path }) { continue }
             let b = world.biome(t), r = rng.unit()
             let kind: EnemyKind = switch b {
             case .meadow: .slime

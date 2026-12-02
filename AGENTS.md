@@ -53,7 +53,7 @@ to get wrong.
   ```
 
   It writes BMP files. This small island covers all three shrines, the boss and the ending. A full-size one takes the
-  bot about 17 minutes of play.
+  bot about 16 minutes of play.
 - Still frames do not show motion. Say so instead of claiming that movement looks right.
 - Measure `Game.render()` in a release build after changing it. It took about 4 ms natively and 6 to 7 ms in
   WebAssembly when this was written. Standard library SIMD helpers such as `clamped` are very slow per pixel; use

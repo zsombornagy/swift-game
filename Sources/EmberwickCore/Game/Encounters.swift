@@ -4,19 +4,22 @@ extension Game {
         // Each shrine cleansed makes every wave of the next one worse.
         let extra = player.embers.count
         var w: [[EnemyKind]] = switch b {
-        case .autumn: [[.slime, .slime, .slime, .bat], [.bat, .bat, .bat, .slime, .slime], [.husk, .husk, .husk, .slime], [.husk, .husk, .husk, .bat, .bat, .slime]]
-        case .fen: [[.slime, .slime, .husk, .husk], [.husk, .husk, .husk, .bat, .bat], [.slime, .slime, .slime, .slime, .slime, .husk], [.husk, .husk, .husk, .husk, .bat, .slime]]
-        default: [[.bat, .bat, .bat, .bat], [.golem, .slime, .slime, .slime], [.bat, .bat, .bat, .husk, .husk], [.golem, .golem, .bat, .bat]]
+        case .autumn: [[.slime, .slime, .slime, .bat, .bat], [.bat, .bat, .bat, .slime, .slime, .husk], [.husk, .husk, .husk, .slime, .slime], [.husk, .husk, .husk, .husk, .bat, .bat, .golem]]
+        case .fen: [[.slime, .slime, .slime, .husk, .husk], [.husk, .husk, .husk, .bat, .bat, .bat], [.slime, .slime, .slime, .slime, .slime, .husk, .husk], [.husk, .husk, .husk, .husk, .bat, .slime, .golem]]
+        default: [[.bat, .bat, .bat, .bat, .slime], [.golem, .slime, .slime, .slime, .bat], [.bat, .bat, .bat, .husk, .husk, .husk], [.golem, .golem, .golem, .bat, .bat]]
         }
+        // Whoever comes to their first shrine may still have a blunt sword.
+        if extra == 0 { for k in w.indices { w[k].removeLast() } }
         for k in w.indices { for n in 0..<extra { w[k].append(n == 0 ? .bat : .husk) } }
         return w
     }
 
     func updateShrines() {
         if let s = activeShrine {
-            guard enemies.isEmpty else { return }
-            if waveDelay > 0 { waveDelay -= 1; return }
             let plan = waves(for: world.shrines[s].biome)
+            // The next wave does not wait for the last straggler, so there is no pause to recover in.
+            guard enemies.count <= (wave < plan.count ? 1 : 0) else { return }
+            if waveDelay > 0 { waveDelay -= 1; return }
             if wave < plan.count {
                 for (k, kind) in plan[wave].enumerated() {
                     let a = Float(k) / Float(plan[wave].count) * 2 * .pi + rng.range(0, 1)

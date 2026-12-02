@@ -82,23 +82,24 @@ extension Game {
         canvas.line(origin + dir * 4, origin + dir * 7, Pal.index("b"))
     }
 
+    /// Villagers look at the player when near, and now and then to one side otherwise.
+    private func gaze(_ n: NPC) -> Int {
+        let to = player.pos - n.pos
+        if playerVisible && to.length < 70 { return abs(to.x) < 7 ? 0 : to.x < 0 ? -1 : 1 }
+        let mood = Noise(seed: 8080).cell(n.role.rawValue, tick / 100)
+        return mood < 0.22 ? -1 : mood > 0.78 ? 1 : 0
+    }
+
     func drawNPC(_ n: NPC, _ cx: Int, _ cy: Int) {
         let x = Int(n.pos.x) - cx, y = Int(n.pos.y) - cy
-        let s = [CharacterArt.elder, CharacterArt.smith, CharacterArt.baker, CharacterArt.child][n.role.rawValue]
-        let bob = (tick / 32 + n.role.rawValue) & 1
+        let s = CharacterArt.villager(n.role, look: gaze(n), eyesShut: (tick + n.role.rawValue * 71) % 230 < 7)
         canvas.stand(at: y)
         defer { canvas.foot = Canvas.flat }
         lighting.contact(x, y, 7, 2)
         lighting.cast(s, left: Float(x - 8), base: Float(y), sky: sky)
         occluders.append(Occluder(pos: n.pos, radius: 4))
         mirror(s, x - 8, y + 1, cx, cy)
-        // Breathe by dropping everything but the feet by a pixel.
         canvas.blit(s, x - 8, y - s.height + 1)
-        if bob == 1 {
-            var top = Sprite(width: s.width, height: s.height - 5)
-            for yy in 0..<top.height { for xx in 0..<s.width { top[xx, yy] = s[xx, yy] } }
-            canvas.blit(top, x - 8, y - s.height + 2)
-        }
     }
 
     func drawEnemy(_ e: Enemy, _ cx: Int, _ cy: Int) {

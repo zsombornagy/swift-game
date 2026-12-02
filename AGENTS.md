@@ -6,7 +6,8 @@ to get wrong.
 ## How it must look
 
 - No dithering, no screen shake, and no flicker or shimmer while the camera moves.
-- Nothing blinks: not text, not markers, not the player after a hit. Use steady drawing or smooth movement instead.
+- Nothing blinks in and out of existence: not text, not markers, not the player after a hit. Use steady drawing or
+  smooth movement instead. Small living details, such as a villager blinking their eyes, are fine.
 - Compute light, shadow, fog and water at fixed world positions, never screen positions.
   `testScrollingDoesNotFlicker` checks this.
 - Anything that follows something in the world, such as the "E Talk" sign, goes on a world layer. The interface layer

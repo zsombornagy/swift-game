@@ -122,6 +122,18 @@ struct CharacterArt: Sendable {
     """)
 
     // Villagers
+    /// Looking left (-1), ahead or right (1). All villagers have their eyes in the
+    /// same two columns, with room for them to move a pixel either way.
+    static func villager(_ role: NPC.Role, look: Int, eyesShut: Bool) -> Sprite {
+        var s = [elder, smith, baker, child][role.rawValue]
+        let skin = Pal.index("F")
+        for y in role == .child ? 8...9 : 5...5 {
+            for x in [6, 9] { s[x, y] = skin }
+            for x in [6, 9] where !eyesShut || (role == .child && y == 9) { s[x + look, y] = eyesShut ? Pal.index("f") : Pal.ink }
+        }
+        return s
+    }
+
     static let elder = Sprite("""
     .....KKKKKK.....
     ....KSSSSssK....

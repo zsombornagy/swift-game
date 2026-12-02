@@ -62,14 +62,17 @@ export function startColors() {
     const CONFIRM = 32, TIME = 9;
     game.start(3, 112, 0);
     game.fit(768, 432);
-    game.step(0, 0, 0);
+    const wait = (steps) => { for (let i = 0; i < steps; i++) game.step(0, 0, 0); };
+    // The title screen, where it is always nightfall, takes no keys at first.
+    wait(30);
     game.step(0, 0, CONFIRM);
-    for (let i = 0; i < 90; i++) game.step(0, 0, 0);
+    wait(1);
     // A game starts in the village.
     if ($("place").value !== "1") game.cheat(Number($("place").value));
     // A new game starts in the morning, and each press goes on to the next time of day.
     for (let i = 0; i < (Number($("hour").value) || 4); i++) game.cheat(TIME);
-    for (let i = 0; i < 30; i++) game.step(0, 0, 0);
+    // Light and camera take a while to get there.
+    wait(180);
     const pointer = game.render();
     const width = game.layerWidth(), height = game.layerHeight(), across = game.viewWidth(), down = game.viewHeight();
     const margin = (width - across) / 2;

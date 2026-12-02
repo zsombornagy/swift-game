@@ -41,9 +41,7 @@ extension Game {
         for i in pickups.indices {
             pickups[i].age += 1
             var p = pickups[i]
-            let isEmber: Bool
-            if case .ember = p.kind { isEmber = true } else { isEmber = false }
-            if !isEmber {
+            if !p.isEmber {
                 p.vz -= 0.12
                 p.z += p.vz
                 if p.z < 0 { p.z = 0; p.vz = -p.vz * 0.5; p.vel *= 0.6 }
@@ -53,7 +51,7 @@ extension Game {
                 p.z = max(6, p.z - 0.3)
             }
             let to = player.pos - p.pos
-            if p.age > 25 && to.length < 34 && !isEmber { p.pos += to.normalized * 2.2 }
+            if p.age > 25 && to.length < 34 && !p.isEmber { p.pos += to.normalized * 2.2 }
             if p.age > 25 && to.length < 11 {
                 p.age = -1
                 switch p.kind {
@@ -65,11 +63,7 @@ extension Game {
             }
             pickups[i] = p
         }
-        pickups.removeAll { p in
-            if p.age < 0 { return true }
-            if case .ember = p.kind { return false }
-            return p.age > 60 * 25
-        }
+        pickups.removeAll { $0.age < 0 || !$0.isEmber && $0.age > Pickup.lifetime }
         for b in claimed { gainEmber(b) }
     }
 

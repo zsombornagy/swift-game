@@ -28,6 +28,12 @@ extension Game {
         }
     }
 
+    /// Clears the field. Wandering monsters may come back later.
+    func dismissEnemies() {
+        for e in enemies { if let s = e.spawn { world.spawns[s].alive = false } }
+        enemies.removeAll()
+    }
+
     func updateEnemies() {
         for i in enemies.indices {
             var e = enemies[i]

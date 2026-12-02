@@ -75,6 +75,10 @@ struct Pickup: Sendable {
     var z: Float = 4
     var vz: Float = 1.6
     var age = 0
+    var isEmber: Bool { if case .ember = kind { true } else { false } }
+    /// Hearts and coins fade away in the end. Embers never do.
+    static let lifetime = 60 * 25
+    var fading: Bool { !isEmber && age > Pickup.lifetime - 60 * 4 }
 }
 
 struct Particle: Sendable {

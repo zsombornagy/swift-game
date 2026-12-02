@@ -202,8 +202,7 @@ enum WorldGenerator {
             guard !reserved[World.index(t.x, t.y)], w.prop(t) == nil,
                   chests.allSatisfy({ $0.distance(to: t) > 14 }) else { continue }
             // A chest in a one-tile corridor would cut the map in two.
-            let free = (-1...1).allSatisfy { dy in (-1...1).allSatisfy { !w.blocksWalk(Tile(t.x + $0, t.y + dy)) } }
-            guard free else { continue }
+            guard w.openAround(t) else { continue }
             place(&w, .chest, t)
             chests.append(t)
         }
@@ -233,7 +232,7 @@ enum WorldGenerator {
         func roomy(_ t: Tile) -> Bool {
             guard w.prop(t) == nil || w.props[w.prop(t)!].kind == .flower, !busy.contains(t),
                   homes.allSatisfy({ $0.distance(to: t) > 2.2 }), shrines.allSatisfy({ $0.distance(to: t) > 10.5 }) else { return false }
-            return (-1...1).allSatisfy { dy in (-1...1).allSatisfy { !w.blocksWalk(Tile(t.x + $0, t.y + dy)) } }
+            return w.openAround(t)
         }
 
         /// Nor can swapping one obstacle for another.
@@ -255,7 +254,7 @@ enum WorldGenerator {
             for x in 1..<(size - 1) {
                 let t = Tile(x, y)
                 guard w.ground(t) == w.biome(t).ground, t.distance(to: c) > 9,
-                      [(1, 0), (-1, 0), (0, 1), (0, -1)].contains(where: { w.ground(Tile(x + $0.0, y + $0.1)) == .path }),
+                      t.neighbors.contains(where: { w.ground($0) == .path }),
                       lamps.allSatisfy({ $0.distance(to: t) > 7.5 }), roomy(t) || replaceable(t) else { continue }
                 place(&w, .lamp, t)
                 lamps.append(t)
@@ -276,7 +275,7 @@ enum WorldGenerator {
                 let roll = rng.unit(), pick = rng.unit()
                 guard w.propAt[i] < 0 else { continue }
                 if g == .water {
-                    let nearLand = [(1, 0), (-1, 0), (0, 1), (0, -1)].contains { w.ground(Tile(x + $0.0, y + $0.1)) == b.ground }
+                    let nearLand = t.neighbors.contains { w.ground($0) == b.ground }
                     let calm = t.distance(to: c) < 46
                     if nearLand && calm && b != .snow && roll < (b == .fen ? 0.5 : 0.28) { place(&w, .reeds, t) }
                     else if calm && roll < (b == .fen ? 0.34 : b == .snow ? 0.22 : 0.14) { place(&w, .floating, t) }

@@ -21,9 +21,7 @@ final class WorldTests: XCTestCase {
             let home = Tile(w.village.x, w.village.y + 2)
             XCTAssertFalse(w.blocksWalk(home), "seed \(seed)")
             let d = w.distances(from: home)
-            func reachable(_ t: Tile) -> Bool {
-                [(0, 1), (1, 0), (0, -1), (-1, 0)].contains { d[World.index(t.x + $0.0, t.y + $0.1)] >= 0 }
-            }
+            func reachable(_ t: Tile) -> Bool { t.neighbors.contains { d[World.index($0.x, $0.y)] >= 0 } }
             for s in w.shrines { XCTAssertTrue(reachable(s.center), "seed \(seed): \(s.biome) is cut off") }
             for t in w.npcTiles { XCTAssertTrue(reachable(t), "seed \(seed): villager is cut off") }
             for p in w.props where p.kind == .chest { XCTAssertTrue(reachable(p.tile), "seed \(seed): chest is cut off") }

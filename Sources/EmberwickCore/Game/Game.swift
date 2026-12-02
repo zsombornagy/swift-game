@@ -258,9 +258,8 @@ public final class Game {
         player.swing = 0
         player.roll = 0
         player.invulnerable = 120
-        enemies.removeAll()
+        dismissEnemies()
         projectiles.removeAll()
-        for i in world.spawns.indices { world.spawns[i].alive = false }
         if let s = activeShrine { world.setGates(shrine: s, closed: false) }
         activeShrine = nil
         if bossActive { timeOfDay = 0.36 }

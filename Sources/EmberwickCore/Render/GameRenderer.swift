@@ -51,7 +51,7 @@ extension Game {
         if player.hurtFlash > 4 { compositor.filter *= SIMD4(1.15, 0.72, 0.72, 1) }
         compositor.resolve(canvas, lighting: lighting, air: atmosphere.air, depth: painter.depth, mirror: mirrorCanvas, into: &layers.back)
         compositor.resolve(playerCanvas, lighting: lighting, air: atmosphere.air, into: &layers.player)
-        if phase != .title && phase != .dead {
+        if playerVisible {
             compositor.resolvePlayerShadow(lighting: lighting, ground: canvas, into: &layers.player)
         }
         compositor.resolve(frontCanvas, lighting: lighting, air: atmosphere.air, into: &layers.front)
@@ -63,6 +63,7 @@ extension Game {
 
     /// The title screen is always at nightfall.
     private var clock: Float { phase == .title ? 0.87 : timeOfDay }
+    private var playerVisible: Bool { phase != .title && phase != .dead }
 
     // MARK: - World
 
@@ -102,8 +103,7 @@ extension Game {
         }
         if !bossActive { for i in npcs.indices { list.append((npcs[i].pos.y, .npc(i))) } }
         for i in pickups.indices { list.append((pickups[i].pos.y, .pickup(i))) }
-        let present = phase != .title && phase != .dead
-        if present { list.append((player.pos.y, .player)) }
+        if playerVisible { list.append((player.pos.y, .player)) }
         list.sort { $0.y < $1.y }
         // Once the player is drawn, anything nearer goes on the front layer.
         var inFront = false
@@ -124,7 +124,7 @@ extension Game {
             }
         }
         if inFront { swap(&canvas, &frontCanvas) }
-        if present {
+        if playerVisible {
             let breath = sin(Float(tick) * 0.03) * 1.5 + sin(Float(tick) * 0.23) * 0.5
             lights.append(Light(pos: player.pos + Vec2(0, -1), radius: player.lightRadius * 1.25 + breath, color: Light.lantern,
                                 strength: 1.7, casts: ambient.g < 0.93))
@@ -278,7 +278,7 @@ extension Game {
         let p = world.props[id]
         guard let (s, flip) = look(p) else { return }
         let x = p.tile.x * 16 + 8 - cx, y = p.tile.y * 16 + 16 - cy
-        canvas.foot = Int16(clamp(y - 2, -2000, 2000))
+        canvas.stand(at: y - 2)
         defer { canvas.foot = Canvas.flat }
         func stand(dy: Int = 0, translucent: Bool = false) {
             mirror(s, x - s.width / 2, y + dy - 1, flip: flip, cx, cy)
@@ -287,7 +287,7 @@ extension Game {
         switch p.kind {
         case .tree:
             let dx = player.pos.x - (p.tile.center.x), dy = Float(p.tile.y * 16 + 14) - player.pos.y
-            let hiding = phase != .title && phase != .dead && abs(dx) < Float(s.width) / 2 && dy > 2 && dy < Float(s.height) - 4
+            let hiding = playerVisible && abs(dx) < Float(s.width) / 2 && dy > 2 && dy < Float(s.height) - 4
             stand(translucent: hiding)
         case .tallGrass, .reeds:
             // The phase varies across the field, so gusts travel through it.
@@ -313,11 +313,11 @@ extension Game {
                 if nearWater(x + cx, y + cy) { mirrorCanvas.glowing { $0.disc(x, y + 26, 3, Pal.index("O")); $0.disc(x, y + 25, 1, Pal.index("Y")) } }
             }
         case .house:
-            canvas.foot = Int16(clamp(y + 14, -2000, 2000))
+            canvas.stand(at: y + 14)
             mirror(s, x + 24 - s.width / 2, y + 15, cx, cy)
             canvas.blit(s, x + 24 - s.width / 2, y + 16 - s.height)
         case .greatLantern:
-            canvas.foot = Int16(clamp(y, -2000, 2000))
+            canvas.stand(at: y)
             canvas.blit(s, x - 17, y - s.height + 2)
             if lanternLit { flame(x, y - 42, 3, seed: 1) }
             else if phase == .title || !player.embers.isEmpty { flame(x, y - 42, 1, seed: 1) }
@@ -349,7 +349,7 @@ extension Game {
 
     private func drawPlayer(_ cx: Int, _ cy: Int) {
         let x = Int(player.pos.x.rounded()) - cx, y = Int(player.pos.y.rounded()) - cy
-        canvas.foot = Int16(y)
+        canvas.stand(at: y)
         lighting.contact(x, y, 7, 2, byPlayer: true)
         if player.roll > 0 { return drawRoll(x, y) }
         if let b = player.holding {
@@ -434,7 +434,7 @@ extension Game {
         let x = Int(n.pos.x) - cx, y = Int(n.pos.y) - cy
         let s = [CharacterArt.elder, CharacterArt.smith, CharacterArt.baker, CharacterArt.child][n.role.rawValue]
         let bob = (tick / 32 + n.role.rawValue) & 1
-        canvas.foot = Int16(clamp(y, -2000, 2000))
+        canvas.stand(at: y)
         defer { canvas.foot = Canvas.flat }
         lighting.contact(x, y, 7, 2)
         lighting.cast(s, left: Float(x - 8), base: Float(y), sky: sky)
@@ -457,7 +457,7 @@ extension Game {
         let x = Int(e.pos.x.rounded()) - cx, y = Int(e.pos.y.rounded()) - cy, lift = Int(e.z.rounded())
         guard x > -40, x < Game.layerWidth + 40, y > -40, y < Game.layerHeight + 60 else { return }
         let spot = [6, 5, 6, 10, 14][e.kind.rawValue]
-        canvas.foot = Int16(clamp(y, -2000, 2000))
+        canvas.stand(at: y)
         defer { canvas.foot = Canvas.flat }
         lighting.contact(x, y, spot, max(2, spot / 4))
         var sprite: Sprite, remap: Remap?
@@ -502,8 +502,8 @@ extension Game {
 
     private func drawPickup(_ p: Pickup, _ cx: Int, _ cy: Int) {
         let x = Int(p.pos.x) - cx, y = Int(p.pos.y) - cy
-        if p.age > 60 * 21 && (p.age / 5) & 1 == 0, case .ember = p.kind {} else if p.age > 60 * 21 && (p.age / 5) & 1 == 0 { return }
-        canvas.foot = Int16(clamp(y, -2000, 2000))
+        if p.fading && (p.age / 5) & 1 == 0 { return }
+        canvas.stand(at: y)
         defer { canvas.foot = Canvas.flat }
         lighting.contact(x, y, 3, 1)
         switch p.kind {

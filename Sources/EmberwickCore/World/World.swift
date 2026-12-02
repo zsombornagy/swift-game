@@ -7,6 +7,7 @@ struct Tile: Hashable, Sendable {
         self.init(Int((p.x / Float(tileSize)).rounded(.down)), Int((p.y / Float(tileSize)).rounded(.down)))
     }
     var center: Vec2 { Vec2((Float(x) + 0.5) * Float(tileSize), (Float(y) + 0.5) * Float(tileSize)) }
+    var neighbors: [Tile] { [Tile(x + 1, y), Tile(x - 1, y), Tile(x, y + 1), Tile(x, y - 1)] }
     func distance(to o: Tile) -> Float { center.distance(to: o.center) / Float(tileSize) }
 }
 
@@ -123,6 +124,11 @@ struct World: Sendable {
         blocksSight(t) || ground[Self.index(t.x, t.y)] == .water
     }
 
+    /// Whether this tile and the eight around it can all be walked on.
+    func openAround(_ t: Tile) -> Bool {
+        (-1...1).allSatisfy { dy in (-1...1).allSatisfy { !blocksWalk(Tile(t.x + $0, t.y + dy)) } }
+    }
+
     func blocked(_ p: Vec2, half: Vec2, flying: Bool) -> Bool {
         let a = Tile(p - half), b = Tile(p + half)
         for y in a.y...b.y {
@@ -171,8 +177,7 @@ struct World: Sendable {
             let t = queue[head]
             head += 1
             let d = dist[Self.index(t.x, t.y)]
-            for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
-                let q = Tile(t.x + dx, t.y + dy)
+            for q in t.neighbors {
                 guard Self.contains(q.x, q.y), dist[Self.index(q.x, q.y)] < 0, !blocksWalk(q) else { continue }
                 dist[Self.index(q.x, q.y)] = d + 1
                 queue.append(q)

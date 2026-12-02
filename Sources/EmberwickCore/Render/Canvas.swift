@@ -74,6 +74,9 @@ struct Canvas {
         glow = 0
     }
 
+    /// Whatever is drawn next stands up from this row of the ground.
+    mutating func stand(at row: Int) { foot = Int16(clamp(row, -2000, 2000)) }
+
     /// Everything drawn inside `body` gives off its own light.
     mutating func glowing(_ body: (inout Canvas) -> Void) {
         glow = Pal.glowBit

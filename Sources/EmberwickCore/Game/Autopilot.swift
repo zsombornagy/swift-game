@@ -89,9 +89,7 @@ public struct Autopilot {
     private mutating func travel(_ g: Game) -> Input {
         retreat = 0
         let p = g.player
-        for item in g.pickups {
-            if case .ember = item.kind { return follow(g, Tile(item.pos), refresh: 60, finish: item.pos) }
-        }
+        if let ember = g.pickups.first(where: { $0.isEmber }) { return follow(g, Tile(ember.pos), refresh: 60, finish: ember.pos) }
         if g.activeShrine == nil, let near = g.pickups.filter({ $0.pos.distance(to: p.pos) < 70 && clear(g, p.pos, $0.pos) })
             .min(by: { $0.pos.distance(to: p.pos) < $1.pos.distance(to: p.pos) }) {
             return Input(move: (near.pos - p.pos).normalized)
@@ -145,8 +143,7 @@ public struct Autopilot {
         let here = Tile(p)
         if here == goal, let finish { return Input(move: (finish - p).normalized) }
         var best = here, bestD = Int32.max
-        for (dx, dy) in [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)] {
-            let t = Tile(here.x + dx, here.y + dy)
+        for t in [here] + here.neighbors {
             guard World.contains(t.x, t.y) else { continue }
             let d = field[World.index(t.x, t.y)]
             if d >= 0 && d < bestD { bestD = d; best = t }

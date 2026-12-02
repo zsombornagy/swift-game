@@ -42,8 +42,7 @@ extension Game {
             activeShrine = s
             wave = 0
             waveDelay = 50
-            for e in enemies { if let k = e.spawn { world.spawns[k].alive = false } }
-            enemies.removeAll()
+            dismissEnemies()
             world.setGates(shrine: s, closed: true)
             showBanner("The shrine stirs", "Survive")
             play(.gate)
@@ -93,8 +92,7 @@ extension Game {
     func beginBoss() {
         bossActive = true
         bossIntro = 150
-        for e in enemies { if let k = e.spawn { world.spawns[k].alive = false } }
-        enemies.removeAll()
+        dismissEnemies()
         player.hp = player.maxHP
         let e = spawn(.king, biome: .meadow, at: world.village.center + Vec2(0, -70))
         enemies[e].cooldown = 60

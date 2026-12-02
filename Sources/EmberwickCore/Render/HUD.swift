@@ -133,10 +133,9 @@ extension Game {
     }
 
     func drawTitle() {
-        let bob = Int((sin(Float(tick) * 0.03) * 2).rounded())
-        ui.text("EMBERWICK", Game.width / 2 + 2, 35 + bob, [Pal.index("r")], align: .center, scale: 5)
-        ui.text("EMBERWICK", Game.width / 2, 32 + bob, Pal.ramp("WYyyOOoR"), align: .center, scale: 5)
-        ui.text("The nights are getting longer", Game.width / 2, 76 + bob, Pal.ramp("S"), align: .center)
+        ui.text("EMBERWICK", Game.width / 2 + 2, 35, [Pal.index("r")], align: .center, scale: 5)
+        ui.text("EMBERWICK", Game.width / 2, 32, Pal.ramp("WYyyOOoR"), align: .center, scale: 5)
+        ui.text("The nights are getting longer", Game.width / 2, 76, Pal.ramp("S"), align: .center)
         ui.text("Press Enter", Game.width / 2, 162, Pal.ramp("YyO"), align: .center)
         ui.text("WASD move   J sword   K roll   E talk   M map", Game.width / 2, 186, Pal.ramp("s"), align: .center)
         ui.text("Island \(seed)", Game.width / 2, 200, Pal.ramp("N"), align: .center)

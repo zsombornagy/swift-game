@@ -1,0 +1,88 @@
+import XCTest
+@testable import EmberwickCore
+
+final class GameTests: XCTestCase {
+    private func started(seed: UInt64 = 7) -> Game {
+        let g = Game(seed: seed)
+        g.enter(.playing)
+        return g
+    }
+
+    /// The headline test: a bot using ordinary input finishes the whole game.
+    func testAutopilotWinsTheGame() {
+        for seed in UInt64(1)...4 {
+            let g = Game(seed: seed)
+            var bot = Autopilot()
+            let limit = 60 * 60 * 45
+            while g.phase != .victory && g.tick < limit { g.update(bot.input(for: g)); _ = g.drainSounds() }
+            XCTAssertEqual(g.phase, .victory, "seed \(seed): embers \(g.player.embers), deaths \(g.stats.deaths), at \(Tile(g.player.pos))")
+        }
+    }
+
+    func testReplayIsDeterministic() {
+        func run(rendering: Bool) -> (Vec2, Int, Int, UInt64) {
+            let g = Game(seed: 11)
+            var bot = Autopilot()
+            for _ in 0..<4000 {
+                g.update(bot.input(for: g))
+                if rendering && g.tick % 50 == 0 { g.render() }
+            }
+            return (g.player.pos, g.stats.kills, g.player.coins, g.rng.next())
+        }
+        let a = run(rendering: false), b = run(rendering: true)
+        XCTAssertEqual(a.0, b.0)
+        XCTAssertEqual(a.1, b.1)
+        XCTAssertEqual(a.2, b.2)
+        XCTAssertEqual(a.3, b.3, "rendering must not consume game randomness")
+    }
+
+    func testOneSwingHitsOnce() {
+        let g = started()
+        g.player.aim = Vec2(1, 0)
+        let i = g.spawn(.golem, biome: .snow, at: g.player.pos + Vec2(20, 0))
+        g.update(Input(held: .attack))
+        for _ in 0..<30 { g.update(Input()) }
+        XCTAssertEqual(g.enemies[i].hp, EnemyKind.golem.maxHP - 1)
+    }
+
+    func testRollAvoidsDamage() {
+        let g = started()
+        g.update(Input(move: Vec2(0, 1), held: .roll))
+        let hp = g.player.hp
+        g.hurtPlayer(2, from: g.player.pos)
+        XCTAssertEqual(g.player.hp, hp)
+        for _ in 0..<40 { g.update(Input()) }
+        g.hurtPlayer(2, from: g.player.pos + Vec2(5, 0))
+        XCTAssertEqual(g.player.hp, hp - 2)
+    }
+
+    func testDeathReturnsPlayerHomeAndReopensShrine() {
+        let g = started()
+        g.player.pos = g.world.shrines[0].center.center + Vec2(0, 30)
+        g.update(Input())
+        XCTAssertEqual(g.activeShrine, 0)
+        XCTAssertTrue(g.world.props[g.world.shrines[0].gates[0]].active)
+        g.player.hp = 0
+        g.update(Input())
+        XCTAssertEqual(g.phase, .dead)
+        for _ in 0..<80 { g.update(Input()) }
+        g.update(Input(held: .confirm))
+        XCTAssertEqual(g.phase, .playing)
+        XCTAssertEqual(g.player.hp, g.player.maxHP)
+        XCTAssertNil(g.activeShrine)
+        XCTAssertFalse(g.world.props[g.world.shrines[0].gates[0]].active)
+        XCTAssertLessThan(g.player.pos.distance(to: g.world.village.center), 48)
+    }
+
+    func testShopRefusesThePoorAndChargesTheRich() {
+        for (coins, damage, left) in [(0, 1, 0), (45, 2, 5)] {
+            let g = started()
+            g.player.coins = coins
+            g.say("Toll", ["Buy?"], offer: .whetstone)
+            for _ in 0..<10 { g.update(Input()) }
+            g.update(Input(held: .interact))
+            XCTAssertEqual(g.player.damage, damage)
+            XCTAssertEqual(g.player.coins, left)
+        }
+    }
+}

@@ -145,7 +145,7 @@ The whole game ran headless in a Linux sandbox, so Claude could play it and look
 
 - **It looked at screenshots.** `--capture` writes frames to disk. Reading them turned up map markers that did not line
   up with the shrines, a pause menu that was too hard to read, and a boss who could hide behind a house.
-- **It proved worlds can be finished.** The tests generate 200 islands and check that every shrine, villager and chest
+- **It proved worlds can be finished.** The tests generate 60 islands and check that every shrine, villager and chest
   is reachable, then play four full games from title screen to victory.
 - **It used the bot to tune difficulty.** In the first version the bot won 40 games out of 40 in about two minutes each,
   so the shrines, the boss and the prices were all made tougher.

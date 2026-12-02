@@ -67,7 +67,6 @@ struct Shrine: Sendable {
     let biome: Biome
     let center: Tile
     var gates: [Int] = []
-    var entry: Tile
     var cleared = false
 }
 
@@ -163,7 +162,7 @@ struct World: Sendable {
     }
 
     /// Breadth-first distances (in steps) from `start` over walkable tiles.
-    func distances(from start: Tile, limit: Int = .max) -> [Int32] {
+    func distances(from start: Tile) -> [Int32] {
         var dist = [Int32](repeating: -1, count: Self.size * Self.size)
         guard Self.contains(start.x, start.y) else { return dist }
         dist[Self.index(start.x, start.y)] = 0
@@ -172,7 +171,6 @@ struct World: Sendable {
             let t = queue[head]
             head += 1
             let d = dist[Self.index(t.x, t.y)]
-            if d >= limit { continue }
             for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
                 let q = Tile(t.x + dx, t.y + dy)
                 guard Self.contains(q.x, q.y), dist[Self.index(q.x, q.y)] < 0, !blocksWalk(q) else { continue }

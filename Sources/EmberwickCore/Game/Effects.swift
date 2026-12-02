@@ -93,7 +93,6 @@ extension Game {
             particles[i].pos += particles[i].vel
             particles[i].vel *= 0.93
             particles[i].z += particles[i].vz
-            particles[i].vz -= particles[i].gravity
         }
         particles.removeAll { $0.life <= 0 }
     }

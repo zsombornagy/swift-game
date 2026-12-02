@@ -84,7 +84,7 @@ enum WorldGenerator {
 
         // 5. Shrine walls, with a gated gap facing the village.
         for (k, sc) in centers.enumerated() {
-            var shrine = Shrine(biome: shrineBiomes[k], center: sc, entry: sc)
+            var shrine = Shrine(biome: shrineBiomes[k], center: sc)
             let toVillage = atan2(Float(c.y - sc.y), Float(c.x - sc.x))
             forDisc(sc, Shrine.radius + 1.5) { t, d in
                 guard d >= Shrine.radius else { return }
@@ -98,7 +98,6 @@ enum WorldGenerator {
                     w.solid[World.index(t.x, t.y)] = false
                 }
             }
-            shrine.entry = Tile(sc.x + Int((cos(toVillage) * 10).rounded()), sc.y + Int((sin(toVillage) * 10).rounded()))
             place(&w, .pedestal, sc, variant: k)
             for q in 0..<4 {
                 let a = toVillage + .pi / 4 + Float(q) * .pi / 2

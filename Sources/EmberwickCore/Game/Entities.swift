@@ -82,7 +82,6 @@ struct Particle: Sendable {
     var vel: Vec2
     var z: Float = 0
     var vz: Float = 0
-    var gravity: Float = 0
     var life: Int
     var maxLife: Int
     var ramp: [UInt8]

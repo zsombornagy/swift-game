@@ -65,7 +65,6 @@ public final class Game {
     var bossActive = false
     var bossIntro = 0
     var lanternLit = false
-    var victoryDelay = 0
 
     // Rendering state; never read by the simulation.
     // The world is drawn a little larger than the view, in three layers (behind

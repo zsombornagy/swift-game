@@ -1,6 +1,7 @@
 // The palette, and a scene from the game to judge it by.
 
 import { $, element, studio } from "./studio.js";
+import { drawScene } from "./scene.js";
 
 const WATERS = { clear: "lakes and the sea", murky: "the fen", icy: "Rimefell" };
 const PLACES = ["at the shore", "further out", "deep"];
@@ -56,41 +57,12 @@ export function startColors() {
   }
   $("resetColors").addEventListener("click", () => { rest(); studio.edit((t) => { t.colors = new Map(studio.base.colors); }); });
 
-  function drawScene() {
+  function showScene() {
     if (studio.tab !== "colors") return;
-    const { game } = studio, canvas = $("scene"), pen = canvas.getContext("2d");
-    const CONFIRM = 32, TIME = 9;
-    game.start(3, 112, 0);
-    game.fit(768, 432);
-    const wait = (steps) => { for (let i = 0; i < steps; i++) game.step(0, 0, 0); };
-    // The title screen, where it is always nightfall, takes no keys at first.
-    wait(30);
-    game.step(0, 0, CONFIRM);
-    wait(1);
-    // A game starts in the village.
-    if ($("place").value !== "1") game.cheat(Number($("place").value));
-    // A new game starts in the morning, and each press goes on to the next time of day.
-    for (let i = 0; i < (Number($("hour").value) || 4); i++) game.cheat(TIME);
-    // Light and camera take a while to get there.
-    wait(180);
-    const pointer = game.render();
-    const width = game.layerWidth(), height = game.layerHeight(), across = game.viewWidth(), down = game.viewHeight();
-    const margin = (width - across) / 2;
-    const layers = new Uint8Array(game.memory.buffer, pointer, width * height * 4 * 3);
-    // Put together here and drawn once. Passing the layers through one shared canvas may be what broke the picture in Safari.
-    const image = new ImageData(across, down), out = image.data;
-    for (let y = 0; y < down; y++) {
-      for (let x = 0; x < across; x++) {
-        const to = (y * across + x) * 4;
-        for (let layer = 0; layer < 3; layer++) {
-          const from = ((layer * height + y + margin) * width + x + margin) * 4, alpha = layers[from + 3] / 255;
-          for (let c = 0; c < 3; c++) out[to + c] += (layers[from + c] - out[to + c]) * alpha;
-        }
-        out[to + 3] = 255;
-      }
-    }
-    if (canvas.width !== across || canvas.height !== down) Object.assign(canvas, { width: across, height: down });
-    pen.putImageData(image, 0, 0);
+    const { width, height, data } = drawScene(studio.game, Number($("place").value), Number($("hour").value));
+    const canvas = $("scene");
+    if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height });
+    canvas.getContext("2d").putImageData(new ImageData(data, width, height), 0, 0);
   }
 
   function show() {
@@ -102,9 +74,9 @@ export function startColors() {
     // Anything but the sliders themselves puts them back into the middle.
     if (studio.lastLabel !== "sliders") rest();
   }
-  for (const id of ["place", "hour"]) $(id).addEventListener("change", drawScene);
+  for (const id of ["place", "hour"]) $(id).addEventListener("change", showScene);
   show();
   studio.onEdit.push(show);
-  studio.onGame.push(drawScene);
-  studio.onTab.push(drawScene);
+  studio.onGame.push(showScene);
+  studio.onTab.push(showScene);
 }

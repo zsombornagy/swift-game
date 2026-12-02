@@ -5,6 +5,9 @@ export const DRAFT = "emberwick-draft";
 export const GLOW = 256;
 export const SONGS = ["title", "village", "wild", "battle", "boss"];
 export const EMPTY = ".....", OFF = "==...";
+// As in Tracker.swift. Tests/studio.test.mjs checks that the game agrees.
+export const CHANNELS = 6, MAX_PATTERNS = 99, MAX_ORDER = 256, MAX_INSTRUMENTS = 15;
+export const WAVES = { pulse12: "Pulse, thin", pulse25: "Pulse, medium", pulse50: "Pulse, square", triangle: "Triangle", saw: "Saw", noise: "Noise" };
 
 /** The text of the themes in an address, such as "pocket" or "pocket,draft". */
 export async function readThemes(names) {

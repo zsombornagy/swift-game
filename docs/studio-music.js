@@ -2,12 +2,10 @@
 
 import { $, element, studio, say, typing } from "./studio.js";
 import { textAt, giveText } from "./load.js";
-import { EMPTY, OFF, SONGS, newInstrument, writeSong } from "./theme.js";
+import { CHANNELS, EMPTY, MAX_INSTRUMENTS, MAX_ORDER, MAX_PATTERNS, OFF, SONGS, WAVES, newInstrument, writeSong } from "./theme.js";
 
-const CHANNELS = 6, MAX_PATTERNS = 99, MAX_ORDER = 256, MAX_INSTRUMENTS = 15;
 const SAMPLE_RATE = 44100, CHUNK = 512, LEAD = 0.07;
 const WHEN = { title: "on the title screen", village: "in the village", wild: "out in the wild", battle: "when monsters attack", boss: "against the Hollow King" };
-const WAVES = { pulse12: "Pulse, thin", pulse25: "Pulse, medium", pulse50: "Pulse, square", triangle: "Triangle", saw: "Saw", noise: "Noise" };
 const NOTES = ["C-", "C#", "D-", "D#", "E-", "F-", "F#", "G-", "G#", "A-", "A#", "B-"];
 const HEX = "0123456789ABCDEF";
 // Semitones above the C of the chosen octave. Places on the keyboard, whatever is printed on the keys.

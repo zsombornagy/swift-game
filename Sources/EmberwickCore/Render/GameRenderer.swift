@@ -9,54 +9,48 @@ extension Game {
         ui.clear()
         lighting.begin()
         worldDim = 0
-        let (cx, cy) = cameraOrigin()
+        let cx = Int(camera.x.rounded(.down)) - Game.width / 2 - Game.margin
+        let cy = Int(camera.y.rounded(.down)) - Game.height / 2 - Game.margin
+        layerOrigin = (cx, cy)
+        playerPixel = (Int(player.pos.x.rounded()), Int(player.pos.y.rounded()))
+
         canvas.clear(Pal.index("0"))
+        playerCanvas.clear()
+        frontCanvas.clear()
         painter.draw(world, into: &canvas, camX: cx, camY: cy)
         drawScene(cx, cy)
+        // Everything from here on belongs to the front layer.
+        swap(&canvas, &frontCanvas)
         drawProjectiles(cx, cy)
         drawParticles(cx, cy)
         drawWeather(cx, cy)
+        swap(&canvas, &frontCanvas)
 
         switch phase {
         case .title: drawTitle()
         case .victory: drawVictory()
         default:
             drawHUD()
-            drawPrompt(cx, cy)
+            drawPrompt(cx + Game.margin, cy + Game.margin)
             if phase == .dialogue { drawDialogue() }
             if phase == .map { drawMap() }
             if phase == .paused { drawPause() }
             if phase == .dead { drawDeath() }
         }
+
         var sky = ambient
         if worldDim > 0 {
             lighting.begin()
             sky = RGB.mix(ambient, RGB(0.10, 0.08, 0.16), worldDim)
         }
-        lighting.resolve(canvas, ui: ui, ambient: sky, tick: tick, camX: cx, camY: cy, into: &frame)
-        if player.hurtFlash > 4 { tintFrame() }
-    }
-
-    private func cameraOrigin() -> (Int, Int) {
-        var c = camera
-        if phase == .title {
-            let a = Float(tick) * 0.0025
-            c = world.village.center + Vec2(cos(a) * 46, sin(a) * 26 - 6)
-        }
-        if phase != .paused && phase != .map {
-            // Purely cosmetic, so it hashes the tick instead of using the game RNG.
-            let h = Noise(seed: 9).hash(tick, 3)
-            c += Vec2(Float(h & 255) / 127.5 - 1, Float((h >> 8) & 255) / 127.5 - 1) * shake
-        }
-        return (Int(c.x.rounded()) - Game.width / 2, Int(c.y.rounded()) - Game.height / 2)
-    }
-
-    private func tintFrame() {
-        for i in frame.indices where (i + i / Game.width) & 1 == 0 {
-            let c = frame[i]
-            let red: UInt32 = min(255, ((c >> 16) & 255) + 70)
-            let rest: UInt32 = (c >> 1) & 0x7F7F
-            frame[i] = 0xFF00_0000 | (red << 16) | rest
+        let table = lighting.table(ambient: sky, tick: tick, hurt: player.hurtFlash > 4)
+        lighting.resolve(canvas, table: table, originX: cx, originY: cy, into: &layers.back)
+        lighting.resolve(playerCanvas, table: table, originX: cx, originY: cy, into: &layers.player)
+        lighting.resolve(frontCanvas, table: table, originX: cx, originY: cy, into: &layers.front)
+        let base = Pal.cycled(tick: tick)
+        for i in ui.pixels.indices {
+            let c = Int(ui.pixels[i])
+            layers.ui[i] = c == 0 ? 0 : 0xFF00_0000 | base[c]
         }
     }
 
@@ -64,8 +58,8 @@ extension Game {
 
     private func drawScene(_ cx: Int, _ cy: Int) {
         var list: [(y: Float, what: Drawable)] = []
-        let x0 = cx / tileSize - 5, x1 = (cx + Game.width) / tileSize + 2
-        let y0 = cy / tileSize - 2, y1 = (cy + Game.height) / tileSize + 4
+        let x0 = cx / tileSize - 5, x1 = (cx + Game.layerWidth) / tileSize + 2
+        let y0 = cy / tileSize - 2, y1 = (cy + Game.layerHeight) / tileSize + 4
         for y in y0...y1 {
             for x in x0...x1 {
                 guard let id = world.prop(Tile(x, y)) else { continue }
@@ -88,15 +82,23 @@ extension Game {
         for i in pickups.indices { list.append((pickups[i].pos.y, .pickup(i))) }
         if phase != .title && phase != .dead { list.append((player.pos.y, .player)) }
         list.sort { $0.y < $1.y }
+        // Once the player is drawn, anything nearer goes on the front layer.
+        var inFront = false
         for d in list {
             switch d.what {
             case .prop(let i): drawProp(i, cx, cy)
             case .enemy(let i): drawEnemy(enemies[i], cx, cy)
             case .npc(let i): drawNPC(npcs[i], cx, cy)
             case .pickup(let i): drawPickup(pickups[i], cx, cy)
-            case .player: drawPlayer(cx, cy)
+            case .player:
+                swap(&canvas, &playerCanvas)
+                drawPlayer(cx, cy)
+                swap(&canvas, &playerCanvas)
+                swap(&canvas, &frontCanvas)
+                inFront = true
             }
         }
+        if inFront { swap(&canvas, &frontCanvas) }
         if phase != .title && phase != .dead {
             // A slow breath. Anything faster makes the dithered rim sparkle.
             let breath = sin(Float(tick) * 0.03) * 1.5
@@ -275,7 +277,7 @@ extension Game {
 
     private func drawEnemy(_ e: Enemy, _ cx: Int, _ cy: Int) {
         let x = Int(e.pos.x.rounded()) - cx, y = Int(e.pos.y.rounded()) - cy, lift = Int(e.z.rounded())
-        guard x > -40, x < Game.width + 40, y > -40, y < Game.height + 60 else { return }
+        guard x > -40, x < Game.layerWidth + 40, y > -40, y < Game.layerHeight + 60 else { return }
         let shadow = [6, 5, 6, 10, 14][e.kind.rawValue]
         canvas.shadow(x, y, shadow, max(2, shadow / 4))
         var sprite: Sprite, remap: Remap?
@@ -369,7 +371,7 @@ extension Game {
         }
         for i in 0..<(biome == .snow ? 110 : biome == .autumn ? 26 : night ? 16 : 0) {
             let a = noise.cell(i, 1), b = noise.cell(i, 2), s = noise.cell(i, 3)
-            let w = Game.width + 20, h = Game.height + 20
+            let w = Game.layerWidth + 20, h = Game.layerHeight + 20
             switch biome {
             case .snow:
                 let x = wrap(a * Float(w) + sin(t * 0.02 + s * 9) * 8 - t * (0.25 + s * 0.3) - Float(cx), w) - 10

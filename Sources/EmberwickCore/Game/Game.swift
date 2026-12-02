@@ -16,6 +16,9 @@ public struct Stats: Sendable {
 public final class Game {
     public static let width = 384
     public static let height = 216
+    static let margin = 8
+    public static let layerWidth = width + 2 * margin
+    public static let layerHeight = height + 2 * margin
 
     public internal(set) var phase = Phase.title
     public internal(set) var stats = Stats()
@@ -39,7 +42,10 @@ public final class Game {
     var pressed: Buttons = []
 
     var camera: Vec2
-    var shake: Float = 0
+    var cameraVelocity = Vec2.zero
+    /// Where things were one step ago, so the display can blend between steps.
+    var previousCamera = Vec2.zero
+    var previousPlayerPos = Vec2.zero
     var hitStop = 0
     var phaseTicks = 0
 
@@ -60,13 +66,21 @@ public final class Game {
     var victoryDelay = 0
 
     // Rendering state; never read by the simulation.
-    var canvas = Canvas(width: Game.width, height: Game.height)
+    // The world is drawn a little larger than the view, in three layers (behind
+    // the player, the player, in front), so each can be shifted by a fraction
+    // of a pixel when shown.
+    var canvas = Canvas(width: Game.layerWidth, height: Game.layerHeight)
+    var playerCanvas = Canvas(width: Game.layerWidth, height: Game.layerHeight)
+    var frontCanvas = Canvas(width: Game.layerWidth, height: Game.layerHeight)
     var ui = Canvas(width: Game.width, height: Game.height)
-    var lighting = Lighting(width: Game.width, height: Game.height)
+    var lighting = Lighting(width: Game.layerWidth, height: Game.layerHeight)
+    /// World pixel at the top left of the layers, and the pixel the player was drawn at.
+    var layerOrigin = (x: 0, y: 0)
+    var playerPixel = (x: 0, y: 0)
     var painter: GroundPainter
     var mapImage: Sprite?
     var worldDim: Float = 0
-    public internal(set) var frame = [UInt32](repeating: 0xFF00_0000, count: Game.width * Game.height)
+    public internal(set) var layers = Layers()
 
     public init(seed: UInt64) {
         self.seed = seed
@@ -76,7 +90,9 @@ public final class Game {
         player = Player(pos: .zero)
         camera = .zero
         player.pos = villageRespawn
-        camera = player.pos
+        camera = cameraTarget
+        previousCamera = camera
+        previousPlayerPos = player.pos
         npcs = world.npcTiles.enumerated().map { NPC(role: NPC.Role(rawValue: $0.offset)!, pos: $0.element.center + Vec2(0, 5)) }
     }
 
@@ -88,6 +104,9 @@ public final class Game {
     public func update(_ input: Input) {
         tick += 1
         phaseTicks += 1
+        previousCamera = camera
+        previousPlayerPos = player.pos
+        defer { updateCamera() }
         pressed = input.held.subtracting(previousHeld)
         previousHeld = input.held
         banner.age += 1
@@ -135,7 +154,6 @@ public final class Game {
         updateParticles()
         updateShrines()
         updateBoss()
-        updateCamera()
         updateAmbient()
 
         let b = world.biome(Tile(player.pos))
@@ -163,10 +181,31 @@ public final class Game {
 
     // MARK: - Camera and light
 
+    var cameraTarget: Vec2 {
+        switch phase {
+        case .title:
+            let a = Float(tick) * 0.0025
+            return world.village.center + Vec2(cos(a) * 46, sin(a) * 26 - 6)
+        case .victory: return lanternPos - Vec2(0, 20)
+        default: return player.pos - Vec2(0, 8)
+        }
+    }
+
+    /// A critically damped spring: it eases in and out, and never overshoots.
+    /// Runs every step, even during hit-stop and dialogue, so it never jerks.
     private func updateCamera() {
-        let target = player.pos + player.aim * 12 - Vec2(0, 8)
-        camera += (target - camera) * 0.09
-        shake *= 0.86
+        guard phase != .paused && phase != .map else { return }
+        let stiffness: Float = phase == .victory ? 0.04 : 0.17
+        let pull = (cameraTarget - camera) * (stiffness * stiffness)
+        cameraVelocity = (cameraVelocity + pull) * (1 / (1 + 2 * stiffness + stiffness * stiffness))
+        camera += cameraVelocity
+    }
+
+    private func snapCamera() {
+        camera = cameraTarget
+        cameraVelocity = .zero
+        previousCamera = camera
+        previousPlayerPos = player.pos
     }
 
     private func updateAmbient() {
@@ -214,9 +253,9 @@ public final class Game {
         if bossActive { timeOfDay = 0.36 }
         bossActive = false
         bossIntro = 0
-        camera = player.pos
         lastBiome = .meadow
         enter(.playing)
+        snapCamera()
         showBanner("The lantern calls you back", "")
     }
 
@@ -227,7 +266,6 @@ public final class Game {
         projectiles.removeAll()
         for e in enemies { burst(e.body, "Yyoo", count: 12, speed: 1.5) }
         enemies.removeAll()
-        camera = lanternPos - Vec2(0, 20)
         play(.victory)
         enter(.victory)
     }

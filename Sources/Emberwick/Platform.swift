@@ -6,12 +6,13 @@ struct SDLError: Error, CustomStringConvertible {
     init(_ what: String) { description = "\(what): \(String(cString: SDL_GetError()))" }
 }
 
-/// Everything SDL: one window, one streaming texture, one audio queue.
+/// Everything SDL: one window, a texture per layer, one audio queue.
 @MainActor
 final class Platform {
     private let window: OpaquePointer
     private let renderer: OpaquePointer
-    private let texture: OpaquePointer
+    /// Back, player, front, interface.
+    private let textures: [OpaquePointer]
     private var audio: SDL_AudioDeviceID = 0
     private var pad: OpaquePointer?
     private var synth = Synth()
@@ -31,9 +32,14 @@ final class Platform {
         guard let r = SDL_CreateRenderer(w, -1, SDL_RENDERER_PRESENTVSYNC.rawValue) ?? SDL_CreateRenderer(w, -1, 0) else {
             throw SDLError("SDL_CreateRenderer")
         }
-        guard let t = SDL_CreateTexture(r, UInt32(SDL_PIXELFORMAT_ARGB8888.rawValue), Int32(SDL_TEXTUREACCESS_STREAMING.rawValue),
-                                        Int32(Game.width), Int32(Game.height)) else { throw SDLError("SDL_CreateTexture") }
-        (window, renderer, texture) = (w, r, t)
+        textures = try (0..<4).map { i in
+            let (tw, th) = i < 3 ? (Game.layerWidth, Game.layerHeight) : (Game.width, Game.height)
+            guard let t = SDL_CreateTexture(r, UInt32(SDL_PIXELFORMAT_ARGB8888.rawValue), Int32(SDL_TEXTUREACCESS_STREAMING.rawValue),
+                                            Int32(tw), Int32(th)) else { throw SDLError("SDL_CreateTexture") }
+            SDL_SetTextureBlendMode(t, i == 0 ? SDL_BLENDMODE_NONE : SDL_BLENDMODE_BLEND)
+            return t
+        }
+        (window, renderer) = (w, r)
         SDL_SetWindowMinimumSize(w, Int32(Game.width), Int32(Game.height))
         synth.muted = muted
 
@@ -50,7 +56,7 @@ final class Platform {
     func shutdown() {
         if let pad { SDL_GameControllerClose(pad) }
         if audio != 0 { SDL_CloseAudioDevice(audio) }
-        SDL_DestroyTexture(texture)
+        for t in textures { SDL_DestroyTexture(t) }
         SDL_DestroyRenderer(renderer)
         SDL_DestroyWindow(window)
         SDL_Quit()
@@ -116,17 +122,32 @@ final class Platform {
 
     // MARK: - Output
 
-    func present(_ frame: [UInt32]) {
-        frame.withUnsafeBytes { _ = SDL_UpdateTexture(texture, nil, $0.baseAddress, Int32(Game.width * 4)) }
+    func upload(_ layers: Layers) {
+        for (i, pixels) in [layers.back, layers.player, layers.front, layers.ui].enumerated() {
+            let pitch = Int32((i < 3 ? Game.layerWidth : Game.width) * 4)
+            pixels.withUnsafeBytes { _ = SDL_UpdateTexture(textures[i], nil, $0.baseAddress, pitch) }
+        }
+    }
+
+    /// Offsets are in game pixels but land on screen pixels, so scrolling is
+    /// several times finer than the art itself.
+    func present(_ offsets: (world: Vec2, player: Vec2)) {
         // Largest whole-number scale that fits; fractional scaling smears pixels.
         var w: Int32 = 0, h: Int32 = 0
         SDL_GetRendererOutputSize(renderer, &w, &h)
         let s = max(1, min(w / Int32(Game.width), h / Int32(Game.height)))
-        let dw = Int32(Game.width) * s, dh = Int32(Game.height) * s
-        var dst = SDL_Rect(x: (w - dw) / 2, y: (h - dh) / 2, w: dw, h: dh)
+        var view = SDL_Rect(x: (w - Int32(Game.width) * s) / 2, y: (h - Int32(Game.height) * s) / 2,
+                            w: Int32(Game.width) * s, h: Int32(Game.height) * s)
+        SDL_RenderSetClipRect(renderer, nil)
         SDL_SetRenderDrawColor(renderer, 0x1A, 0x14, 0x23, 255)
         SDL_RenderClear(renderer)
-        SDL_RenderCopy(renderer, texture, nil, &dst)
+        SDL_RenderSetClipRect(renderer, &view)
+        for (i, offset) in [offsets.world, offsets.player, offsets.world, .zero].enumerated() {
+            let (lw, lh) = i < 3 ? (Game.layerWidth, Game.layerHeight) : (Game.width, Game.height)
+            var dst = SDL_Rect(x: view.x + Int32((offset.x * Float(s)).rounded()), y: view.y + Int32((offset.y * Float(s)).rounded()),
+                               w: Int32(lw) * s, h: Int32(lh) * s)
+            SDL_RenderCopy(renderer, textures[i], nil, &dst)
+        }
         SDL_RenderPresent(renderer)
     }
 

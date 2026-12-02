@@ -143,7 +143,6 @@ extension Game {
         player.knock = (player.body - from).normalized * 3.6
         player.swing = 0
         hitStop = 5
-        shake = 5
         play(.hurt)
         burst(player.body, "WPR", count: 8, speed: 1.6)
     }

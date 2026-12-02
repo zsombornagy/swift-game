@@ -47,42 +47,42 @@ struct Lighting {
         }
     }
 
-    /// `ui` is composited on top, unlit. The camera position anchors the dither
-    /// pattern to the world; anchored to the screen it would flicker on scroll.
-    func resolve(_ canvas: Canvas, ui: Canvas, ambient: RGB, tick: Int, camX: Int, camY: Int, into out: inout [UInt32]) {
+    /// Lit RGB for every (band, palette index) pair.
+    func table(ambient: RGB, tick: Int, hurt: Bool) -> [UInt32] {
         let base = Pal.cycled(tick: tick)
-        let colors = Pal.count
-        var lut = [UInt32](repeating: 0, count: colors * (Self.bands + 1))
+        var lut = [UInt32](repeating: 0, count: Pal.count * (Self.bands + 1))
         for b in 0...Self.bands {
-            let t = Float(b) / Float(Self.bands)
-            let lit = RGB.mix(ambient, Self.warm, t)
+            let lit = RGB.mix(ambient, Self.warm, Float(b) / Float(Self.bands))
             // Light may only ever brighten, so lamps disappear in daylight.
-            let k = RGB(max(ambient.r, lit.r), max(ambient.g, lit.g), max(ambient.b, lit.b))
-            for c in 0..<colors {
-                let rgb = base[c]
-                let r = UInt32(min(255, Float((rgb >> 16) & 255) * k.r))
-                let g = UInt32(min(255, Float((rgb >> 8) & 255) * k.g))
-                let bl = UInt32(min(255, Float(rgb & 255) * k.b))
-                lut[b * colors + c] = 0xFF00_0000 | r << 16 | g << 8 | bl
+            var k = RGB(max(ambient.r, lit.r), max(ambient.g, lit.g), max(ambient.b, lit.b))
+            if hurt { k = RGB(k.r * 1.15, k.g * 0.72, k.b * 0.72) }
+            for c in 0..<Pal.count {
+                let r = UInt32(min(255, Float((base[c] >> 16) & 255) * k.r))
+                let g = UInt32(min(255, Float((base[c] >> 8) & 255) * k.g))
+                let bl = UInt32(min(255, Float(base[c] & 255) * k.b))
+                lut[b * Pal.count + c] = 0xFF00_0000 | r << 16 | g << 8 | bl
             }
         }
-        let w = width, h = height
+        return lut
+    }
+
+    /// Lights one layer. Index 0 becomes fully transparent. The origin anchors
+    /// the dither pattern to the world; anchored to the screen it would flicker
+    /// on scroll.
+    func resolve(_ canvas: Canvas, table: [UInt32], originX: Int, originY: Int, into out: inout [UInt32]) {
+        let w = width, h = height, colors = Pal.count
         out.withUnsafeMutableBufferPointer { out in
             canvas.pixels.withUnsafeBufferPointer { px in
-                ui.pixels.withUnsafeBufferPointer { ui in
-                    light.withUnsafeBufferPointer { light in
-                        lut.withUnsafeBufferPointer { lut in
-                            for y in 0..<h {
-                                for x in 0..<w {
-                                    let i = y * w + x
-                                    if ui[i] != 0 {
-                                        out[i] = 0xFF00_0000 | base[Int(ui[i])]
-                                        continue
-                                    }
-                                    let level = min(1, light[i]) * Float(Self.bands)
-                                    let band = min(Self.bands, Int(level + bayer(x + camX, y + camY)))
-                                    out[i] = lut[band * colors + Int(px[i])]
-                                }
+                light.withUnsafeBufferPointer { light in
+                    table.withUnsafeBufferPointer { table in
+                        for y in 0..<h {
+                            for x in 0..<w {
+                                let i = y * w + x
+                                let c = Int(px[i])
+                                if c == 0 { out[i] = 0; continue }
+                                let level = min(1, light[i]) * Float(Self.bands)
+                                let band = min(Self.bands, Int(level + bayer(x + originX, y + originY)))
+                                out[i] = table[band * colors + c]
                             }
                         }
                     }

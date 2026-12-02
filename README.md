@@ -63,9 +63,10 @@ swift run -c release Emberwick --random     # any island
 
 ## What the AI built
 
-**A software renderer.** The game draws into a 384x216 buffer of palette indices. Water moves by cycling palette
+**A software renderer.** The game draws a 384x216 view as palette indices. Water moves by cycling palette
 entries. Lamps, dusk and night are a per-pixel light buffer, quantized into sixteen bands with ordered dithering so the
-lighting stays pixel art. A frame takes about half a millisecond to simulate and draw on one core.
+lighting stays pixel art. The world, the player and the interface are separate layers, so the camera can glide between
+game pixels at any refresh rate. A frame takes about a millisecond to simulate and draw on one core.
 
 **Art written as text.** Characters and monsters are typed out, one character per pixel:
 

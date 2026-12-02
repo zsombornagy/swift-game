@@ -14,7 +14,7 @@ if let dir = options.headlessDir {
         if i % options.every == 0 {
             game.render()
             let name = String(format: "%@/frame%06d.bmp", dir, i)
-            try encodeBMP(game.frame, width: Game.width, height: Game.height).write(to: URL(fileURLWithPath: name))
+            try encodeBMP(game.snapshot(), width: Game.width, height: Game.height).write(to: URL(fileURLWithPath: name))
         }
     }
     exit(0)
@@ -43,10 +43,12 @@ do {
         platform.pumpAudio(game.drainSounds(), mood: game.mood)
         if stepped {
             game.render()
-            platform.present(game.frame)
-        } else {
-            SDL_Delay(1)
+            platform.upload(game.layers)
         }
+        // Present on every refresh, blending between the last two steps.
+        platform.present(game.layerOffsets(blend: Float(accumulator / step)))
+        // Vsync normally paces this loop, but not while the window is hidden.
+        if Double(SDL_GetPerformanceCounter() - now) / ticksPerSecond < 0.002 { SDL_Delay(2) }
     }
     platform.shutdown()
 } catch {

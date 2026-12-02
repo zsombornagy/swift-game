@@ -49,7 +49,6 @@ extension Game {
             world.setGates(shrine: s, closed: true)
             showBanner("The shrine stirs", "Survive")
             play(.gate)
-            shake = 5
         }
     }
 
@@ -62,7 +61,6 @@ extension Game {
         burst(c + Vec2(0, -12), "WYyO", count: 40, speed: 2.4)
         showBanner("Shrine cleansed", "Claim the ember")
         play(.gate)
-        shake = 6
     }
 
     func gainEmber(_ b: Biome) {
@@ -104,7 +102,6 @@ extension Game {
         enemies[e].cooldown = 60
         showBanner("The Hollow King", "He who drank the sun")
         play(.roar)
-        shake = 10
     }
 
     func updateBoss() {

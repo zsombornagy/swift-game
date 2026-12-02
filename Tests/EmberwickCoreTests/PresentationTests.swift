@@ -46,21 +46,46 @@ final class PresentationTests: XCTestCase {
             for (dx, dy) in [(1, 0), (0, 1), (3, 2)] {
                 let start = g.camera
                 g.render()
-                let before = g.frame
+                let before = g.snapshot()
                 g.camera += Vec2(Float(dx), Float(dy))
                 g.render()
+                let after = g.snapshot()
                 var changed = 0, total = 0
                 // Skip the HUD at the top, and the edges where fireflies wrap.
                 for y in 70..<(Game.height - 20) {
                     for x in 20..<(Game.width - 20) {
                         total += 1
-                        if g.frame[y * Game.width + x] != before[(y + dy) * Game.width + x + dx] { changed += 1 }
+                        if after[y * Game.width + x] != before[(y + dy) * Game.width + x + dx] { changed += 1 }
                     }
                 }
                 g.camera = start
                 let share = Double(changed) / Double(total)
                 XCTAssertLessThan(share, 0.002, "night \(night), scroll \(dx),\(dy): \(share * 100)% of pixels flicker")
             }
+        }
+    }
+
+    /// Runs, reverses, stops, swings and gets hit, watching what the display shows.
+    func testCameraMovesSmoothly() {
+        let g = Game(seed: 7)
+        g.enter(.playing)
+        for _ in 0..<120 { g.update(Input()) }
+        g.spawn(.golem, biome: .meadow, at: g.player.pos + Vec2(26, 0))
+        var views: [Vec2] = []
+        for i in 0..<240 {
+            let move = i < 60 ? Vec2(-1, 0) : i < 120 ? Vec2(1, 0) : i < 180 ? Vec2(0, 1) : .zero
+            g.update(Input(move: move, held: i % 20 < 10 ? .attack : []))
+            g.render()
+            // A 120 Hz display samples every step twice.
+            for blend in [Float(0.5), 1] {
+                let o = g.layerOffsets(blend: blend).world
+                views.append(Vec2(Float(g.layerOrigin.x) - o.x, Float(g.layerOrigin.y) - o.y))
+            }
+        }
+        XCTAssertGreaterThan(views[0].distance(to: views[119]), 20, "the camera should follow at all")
+        for i in 2..<views.count {
+            let jerk = ((views[i] - views[i - 1]) - (views[i - 1] - views[i - 2])).length
+            XCTAssertLessThan(jerk, 0.25, "camera lurches at sample \(i)")
         }
     }
 }

@@ -106,10 +106,8 @@ extension Game {
             default: p = foot - Vec2(0, 24); label = "Examine"
             }
         }
-        // It settles into place from a little above.
-        let drop = Int((4 * (1 - smoothstep(0, 10, Float(promptAge)))).rounded())
         let w = Font.width(label) + 25, h = 17
-        let x = Int(p.x) - cx - w / 2, y = Int(p.y) - cy - h - 3 - drop
+        let x = Int(p.x) - cx - w / 2, y = Int(p.y) - cy - h - 3
         let rim = Pal.index("t"), face = Pal.index("k"), middle = x + w / 2
         /// A box without its corner pixels.
         func box(_ c: inout Canvas, _ x: Int, _ y: Int, _ w: Int, _ h: Int, _ color: UInt8) {

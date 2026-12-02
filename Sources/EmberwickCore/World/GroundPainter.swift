@@ -4,8 +4,11 @@
 struct GroundPainter {
     static let chunk = 128
     private static let perSide = World.size * tileSize / chunk
+    private struct Chunk { var pixels: [UInt8], depth: [UInt8] }
     private let noise: Noise
-    private var cache: [[UInt8]?]
+    private var cache: [Chunk?]
+    /// Distance from land for every water pixel in the last view drawn, 0 on land.
+    private(set) var depth: [UInt8] = []
 
     init(seed: UInt64) {
         noise = Noise(seed: seed ^ 0xABCD_1234)
@@ -13,6 +16,10 @@ struct GroundPainter {
     }
 
     mutating func draw(_ world: World, into canvas: inout Canvas, camX: Int, camY: Int) {
+        // Beyond the edge of the map there is only open sea.
+        let sea = UInt8(Water.maxDepth)
+        if depth.isEmpty { depth = [UInt8](repeating: sea, count: canvas.pixels.count) }
+        depth.withUnsafeMutableBufferPointer { $0.update(repeating: sea) }
         let s = Self.chunk
         let cx0 = Int((Float(camX) / Float(s)).rounded(.down)), cx1 = (camX + canvas.width - 1) / s
         let cy0 = Int((Float(camY) / Float(s)).rounded(.down)), cy1 = (camY + canvas.height - 1) / s
@@ -21,12 +28,16 @@ struct GroundPainter {
                 guard cx >= 0, cy >= 0, cx < Self.perSide, cy < Self.perSide else { continue }
                 let k = cy * Self.perSide + cx
                 if cache[k] == nil { cache[k] = paint(world, cx * s, cy * s) }
-                let px = cache[k]!
+                let chunk = cache[k]!
                 let ox = cx * s - camX, oy = cy * s - camY
                 let x0 = max(0, -ox), x1 = min(s, canvas.width - ox)
                 for y in max(0, -oy)..<min(s, canvas.height - oy) {
                     let dst = (y + oy) * canvas.width + ox
-                    for x in x0..<x1 { canvas.pixels[dst + x] = px[y * s + x] }
+                    guard x0 < x1 else { continue }
+                    for x in x0..<x1 {
+                        canvas.pixels[dst + x] = chunk.pixels[y * s + x]
+                        depth[dst + x] = chunk.depth[y * s + x]
+                    }
                 }
             }
         }
@@ -37,6 +48,8 @@ struct GroundPainter {
         let t = Tile(x >> 4, y >> 4)
         let here = w.ground(t)
         if here == .stone || here == .plank { return here }
+        // Deep inside one kind of ground there is no boundary to bend.
+        if (-1...1).allSatisfy({ dy in (-1...1).allSatisfy { w.ground(Tile(t.x + $0, t.y + dy)) == here } }) { return here }
         let fx = Float(x), fy = Float(y)
         let wx = fx + (noise.value(fx * 0.11, fy * 0.11) - 0.5) * 9
         let wy = fy + (noise.value(fx * 0.11 + 80, fy * 0.11 + 31) - 0.5) * 9
@@ -66,20 +79,24 @@ struct GroundPainter {
     }
 
     private struct Style {
-        let base, dark, light, deep: UInt8
-        init(_ s: String) { let r = Pal.ramp(s); dark = r[0]; base = r[1]; light = r[2]; deep = r[3] }
+        let base, dark, light, deep, shade: UInt8
+        init(_ s: String, _ mid: Character) {
+            let r = Pal.ramp(s)
+            dark = r[0]; base = r[1]; light = r[2]; deep = r[3]; shade = Pal.index(mid)
+        }
     }
     private static let styles: [Style] = [
-        Style("1251"), Style("tjJB"), Style("hwHG"), Style("aAeb"), Style("MqQm"), Style("XZWx"),
-        Style("BtTb"), Style("NsSn"), Style("bBtd"),
+        Style("1001", "0"), Style("tjJB", "j"), Style("hwHG", "2"), Style("aAeb", "3"), Style("MqQm", "4"), Style("XZWx", "5"),
+        Style("BtTb", "6"), Style("NsSn", "N"), Style("bBtd", "B"),
     ]
 
-    private func paint(_ w: World, _ ox: Int, _ oy: Int) -> [UInt8] {
-        let s = Self.chunk, pad = 6, n = s + pad * 2
+    private func paint(_ w: World, _ ox: Int, _ oy: Int) -> Chunk {
+        let s = Self.chunk, pad = Water.maxDepth + 1, n = s + pad * 2
         var kinds = [Ground](repeating: .water, count: n * n)
         for y in 0..<n { for x in 0..<n { kinds[y * n + x] = kind(w, ox + x - pad, oy + y - pad) } }
 
-        var out = [UInt8](repeating: 0, count: s * s)
+        let shore = Self.distanceToLand(kinds, n)
+        var out = [UInt8](repeating: 0, count: s * s), depth = out
         for y in 0..<s {
             for x in 0..<s {
                 let i = (y + pad) * n + x + pad
@@ -91,19 +108,25 @@ struct GroundPainter {
 
                 switch g {
                 case .water:
-                    c = water(wx, wy)
-                    // Land above casts a bank, then a thin line of foam.
+                    c = Pal.water
+                    // Land above casts a bank; the renderer adds foam below it.
                     var bank = 0
                     for k in 1...5 where kinds[i - k * n] != .water { bank = k; break }
                     if bank > 0 {
                         let land = kinds[i - bank * n]
                         let ls = Self.styles[Int(land.rawValue)]
-                        c = bank <= 2 ? ls.deep : bank == 3 ? Pal.index("1") : (bank == 4 ? Pal.index("C") : c)
-                    } else if kinds[i + n] != .water || kinds[i - 1] != .water || kinds[i + 1] != .water {
-                        c = Pal.index("C")
+                        c = bank <= 2 ? ls.deep : bank == 3 ? Pal.index("1") : c
+                        // Bridges stand on posts instead of earth.
+                        if land == .plank && bank <= 3 && wx & 15 > 2 { c = Pal.index("1") }
                     }
+                    if c == Pal.water { depth[y * s + x] = UInt8(clamp(shore[i] - (bank > 0 ? 3 : 0), 1, Water.maxDepth)) }
                 case .stone:
                     c = flagstone(wx, wy, st)
+                    // Moss creeps through the old floors in patches.
+                    if noise.fbm(Float(wx) * 0.045 + 70, Float(wy) * 0.045, octaves: 2) > 0.60 {
+                        let seam = wy & 15 < 2 || (wx + (wy >> 4 & 1) * 8) & 15 < 2
+                        if seam ? h % 4 != 0 : h % 23 == 0 { c = Pal.index(h % 3 == 0 ? "h" : "G") }
+                    }
                 case .plank:
                     let seam = wx & 7
                     c = seam == 0 ? st.deep : seam == 1 ? st.light : st.base
@@ -111,28 +134,101 @@ struct GroundPainter {
                     if kinds[i - n] == .water || kinds[i + n] == .water { c = st.deep }
                 case .path:
                     c = surface(wx, wy, st, scale: 0.09, speckle: h)
+                    c = pebble(wx, wy) ?? c
                     // A worn lip where the surrounding turf overhangs the dirt.
                     if kinds[i - n] != .path && kinds[i - n] != .stone || kinds[i - 2 * n] != .path && kinds[i - 2 * n] != .stone {
                         c = st.dark
                     }
                 default:
                     c = surface(wx, wy, st, scale: 0.05, speckle: h)
-                    c = tuft(wx, wy, g, st) ?? c
+                    c = detail(wx, wy, g) ?? tuft(wx, wy, g, st) ?? c
                     if kinds[i + n] == .path || kinds[i + n] == .water { c = st.dark }
                 }
                 out[y * s + x] = c
             }
         }
-        return out
+        return Chunk(pixels: out, depth: depth)
+    }
+
+    /// Steps to the nearest dry pixel, in two sweeps over a square of side `n`.
+    private static func distanceToLand(_ kinds: [Ground], _ n: Int) -> [Int] {
+        var d = kinds.map { $0 == .water ? 10 * Water.maxDepth : 0 }
+        // Tenths of a pixel, so that diagonals come out about right.
+        for y in 0..<n {
+            for x in 0..<n where d[y * n + x] > 0 {
+                let i = y * n + x
+                if x > 0 { d[i] = min(d[i], d[i - 1] + 10) }
+                if y > 0 { d[i] = min(d[i], d[i - n] + 10) }
+                if x > 0 && y > 0 { d[i] = min(d[i], d[i - n - 1] + 14) }
+                if x < n - 1 && y > 0 { d[i] = min(d[i], d[i - n + 1] + 14) }
+            }
+        }
+        for y in (0..<n).reversed() {
+            for x in (0..<n).reversed() where d[y * n + x] > 0 {
+                let i = y * n + x
+                if x < n - 1 { d[i] = min(d[i], d[i + 1] + 10) }
+                if y < n - 1 { d[i] = min(d[i], d[i + n] + 10) }
+                if x < n - 1 && y < n - 1 { d[i] = min(d[i], d[i + n + 1] + 14) }
+                if x > 0 && y < n - 1 { d[i] = min(d[i], d[i + n - 1] + 14) }
+            }
+        }
+        return d.map { $0 / 10 }
     }
 
     private func surface(_ x: Int, _ y: Int, _ st: Style, scale: Float, speckle: UInt32) -> UInt8 {
-        // Broad patches of two tones.
+        // Broad patches of three tones.
         let v = noise.fbm(Float(x) * scale, Float(y) * scale * 1.3, octaves: 2)
         if speckle & 511 == 0 { return st.dark }
         if speckle & 511 == 1 { return st.light }
-        return v > 0.6 ? st.light : st.base
+        return v > 0.63 ? st.light : v < 0.39 ? st.shade : st.base
     }
+
+    /// Scattered stones on the paths.
+    private func pebble(_ x: Int, _ y: Int) -> UInt8? {
+        let h = noise.hash(x / 11 + 3000, y / 9)
+        guard h % 7 == 0 else { return nil }
+        let px = x % 11 - Int((h >> 8) % 6), py = y % 9 - Int((h >> 12) % 5)
+        guard (0..<4).contains(px), (0..<3).contains(py) else { return nil }
+        let c = Self.pebbleShape[py * 4 + px]
+        return c == 0 ? nil : c
+    }
+    private static let pebbleShape = Pal.ramp(".sS.sSNN.BB.")
+
+    /// Small things that grow or lie about, different on every kind of ground.
+    private func detail(_ x: Int, _ y: Int, _ g: Ground) -> UInt8? {
+        let cell = 17
+        let h = noise.hash(x / cell + 9000, y / cell)
+        // They come in drifts, not evenly spread.
+        guard noise.value(Float(x / cell) * 0.35 + 60, Float(y / cell) * 0.35) > 0.46, h % 3 != 0 else { return nil }
+        let px = x % cell - Int((h >> 6) % 10), py = y % cell - Int((h >> 11) % 11)
+        guard (0..<7).contains(px), (0..<6).contains(py) else { return nil }
+        let shapes = Self.details[Int(g.rawValue)]
+        guard !shapes.isEmpty else { return nil }
+        let c = shapes[Int((h >> 16) % UInt32(shapes.count))][px, py]
+        return c == 0 ? nil : c
+    }
+
+    private static let details: [[Sprite]] = {
+        func art(_ rows: String...) -> Sprite {
+            var s = Sprite(width: 7, height: 6)
+            for (y, row) in rows.enumerated() { for (x, c) in row.enumerated() { s[x, y] = Pal.index(c) } }
+            return s
+        }
+        let clover = art(".h.h", "hHhHh", ".h.h.", "..h.hH", "...hHh", "....h")
+        let daisies = art(".W...", "WyW..W", ".W..WyW", ".h...W", ".....h")
+        let stones = art(".ss...", "sSNn.ss", "NNn.sNn", ".....")
+        let leaves = art("O....R.", "oO..RR.", "......", "..y...o", ".yy..oO")
+        let acorns = art(".b..", ".t..b", ".B..t", "....B")
+        let twig = art("b....b", ".bb.b", "..bBb", "....bbb")
+        let puddle = art("..uUU..", ".UUUUUU", "UUccUUU", ".UUUUU.")
+        let moss = art(".GhG..", "GhHhG.", ".GhhhG", "..GG..")
+        let shell = art(".PW..", "PWPWP", ".PWP.", "..P..")
+        let star = art("..O...", ".OOO..", "OOOOO.", ".O.O..")
+        let ridges = art("..XXX..", "XX...XX", "......", ".XXXX..", "X....XX")
+        let frost = art("..C..", ".iWi.", "CWWWC", ".iWi.", "..C..")
+        return [[], [shell, star, stones, twig], [clover, clover, daisies, stones, twig], [leaves, leaves, acorns, twig, stones],
+                [puddle, moss, moss, twig, stones], [ridges, ridges, ridges, frost, stones], [], [], []]
+    }()
 
     /// Small grass marks on a jittered 12px grid.
     private func tuft(_ x: Int, _ y: Int, _ g: Ground, _ st: Style) -> UInt8? {
@@ -142,23 +238,21 @@ struct GroundPainter {
         guard h % 5 < 2 else { return nil }
         let px = x - cx * cell - Int((h >> 8) % 7), py = y - cy * cell - Int((h >> 12) % 8)
         guard px >= 0, py >= 0, px < 5, py < 3 else { return nil }
-        let shape: [UInt8] = g == .snow || g == .sand
-            ? [0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 1, 0, 0, 0, 0]
-            : [1, 0, 0, 0, 2, 0, 1, 0, 2, 0, 0, 1, 1, 0, 0]
-        switch shape[py * 5 + px] {
+        let shapes = g == .snow || g == .sand ? Self.drifts : Self.tufts
+        switch shapes[Int((h >> 16) % UInt32(shapes.count))][py * 5 + px] {
         case 1: return st.dark
         case 2: return st.light
         default: return nil
         }
     }
 
-    private func water(_ x: Int, _ y: Int) -> UInt8 {
-        let v = noise.fbm(Float(x) * 0.035, Float(y) * 0.07, octaves: 2)
-        let contour = v * 26
-        let f = contour - contour.rounded(.down)
-        // Only thin ripple lines use the cycled colors; the body stays still.
-        return f < 0.16 ? Pal.waterCycle[Int(contour) & 3] : Pal.index("0")
-    }
+    private static let drifts: [[UInt8]] = [
+        [0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 1, 0, 0, 0, 0], [0, 1, 1, 0, 0, 1, 0, 0, 1, 1, 0, 0, 0, 0, 0],
+    ]
+    private static let tufts: [[UInt8]] = [
+        [1, 0, 0, 0, 2, 0, 1, 0, 2, 0, 0, 1, 1, 0, 0], [0, 2, 0, 0, 0, 1, 0, 2, 0, 1, 0, 1, 1, 1, 0],
+        [0, 0, 2, 0, 0, 0, 1, 2, 1, 0, 0, 0, 1, 0, 0], [2, 0, 0, 2, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0],
+    ]
 
     private func flagstone(_ x: Int, _ y: Int, _ st: Style) -> UInt8 {
         // Brick-offset slabs with bevels, cracks and the odd missing corner.

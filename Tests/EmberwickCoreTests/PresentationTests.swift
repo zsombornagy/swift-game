@@ -7,13 +7,15 @@ final class PresentationTests: XCTestCase {
         var sprites: [Sprite] = [CharacterArt.heroCast, CharacterArt.elder, CharacterArt.smith, CharacterArt.baker, CharacterArt.child,
                        MonsterArt.golem, MonsterArt.king, ItemArt.heartHalf, ItemArt.coin, ItemArt.ember, ItemArt.bolt,
                        ItemArt.darkBolt, ItemArt.lantern, Scenery.gate, Scenery.greatLantern, Scenery.pedestal, Scenery.chest,
-                       Scenery.chestOpen, Scenery.sign, Scenery.torch, Scenery.stump, Scenery.mushrooms]
-        for set in [MonsterArt.slime, MonsterArt.bat, MonsterArt.husk, Scenery.houses, Scenery.walls, Scenery.flowers] {
+                       Scenery.chestOpen, Scenery.sign, Scenery.torch, Scenery.stump, Scenery.mushrooms, Scenery.lamp]
+        for set in [MonsterArt.slime, MonsterArt.bat, MonsterArt.husk, Scenery.houses, Scenery.walls, Scenery.flowers, Scenery.clutter,
+                    Scenery.ruins, Scenery.reeds, Scenery.lilies, Scenery.floes] {
             sprites += set
         }
         for s in sprites { XCTAssertTrue(s.pixels.contains { $0 != 0 }) }
         for b in Biome.allCases {
-            for set in [Scenery.trees[b], Scenery.rocks[b], Scenery.bushes[b], Scenery.tallGrass[b]] { XCTAssertNotNil(set) }
+            for set in [Scenery.trees[b], Scenery.rocks[b], Scenery.bushes[b], Scenery.tallGrass[b], Scenery.litter[b]] { XCTAssertNotNil(set) }
+            XCTAssertNotNil(Scenery.embers[b])
         }
     }
 
@@ -98,7 +100,7 @@ final class PresentationTests: XCTestCase {
         }
         let still = draw(0), bent = draw(2)
         XCTAssertEqual(Array(still.suffix(5)), Array(bent.suffix(5)))
-        XCTAssertNotEqual(still[2], bent[2])
+        XCTAssertNotEqual(Array(still.prefix(8)), Array(bent.prefix(8)))
     }
 
     /// The interface moves in whole pixels and the world does not, so anything
@@ -114,5 +116,36 @@ final class PresentationTests: XCTestCase {
         g.camera += Vec2(3, 2)
         g.render()
         XCTAssertEqual(before, g.layers.ui)
+    }
+
+    /// The sun rises in the east, so shadows start out pointing west (left).
+    func testShadowsFollowTheSun() {
+        func sky(_ clock: Float) -> Sky { Sky(clock: clock, ambient: RGB(1, 1, 1), gloom: 0) }
+        let day = stride(from: Float(0.30), through: 0.70, by: 0.02).map { sky($0).shadow.x }
+        XCTAssertLessThan(day.first!, -1)
+        XCTAssertGreaterThan(day.last!, 1)
+        for (a, b) in zip(day, day.dropFirst()) { XCTAssertLessThan(a, b) }
+        // Sun and moon swap places unseen: no shadow ever jumps.
+        var last = sky(0)
+        for k in 1...5000 {
+            let now = sky(Float(k) / 5000)
+            XCTAssertLessThan(abs(now.shadowStrength - last.shadowStrength), 0.02, "at \(k)")
+            if abs(now.shadow.x - last.shadow.x) > 0.05 { XCTAssertLessThan(now.shadowStrength, 0.05, "at \(k)") }
+            last = now
+        }
+    }
+
+    func testThingsBlockLamplight() {
+        func lit(_ occluders: [Occluder], x: Int) -> Float {
+            var l = Lighting(width: 200, height: 100)
+            l.begin(originX: 1000, originY: 1000)
+            l.add(Light(pos: Vec2(1060, 1050), radius: 90, color: Light.fire), occluders: occluders)
+            l.finish()
+            return l.light[50 * 200 + x].x
+        }
+        let post = [Occluder(pos: Vec2(1090, 1050), radius: 5)]
+        XCTAssertLessThan(lit(post, x: 110), lit([], x: 110) * 0.3, "behind the post")
+        XCTAssertEqual(lit(post, x: 75), lit([], x: 75), "in front of it")
+        XCTAssertEqual(lit(post, x: 20), lit([], x: 20), "on the other side")
     }
 }

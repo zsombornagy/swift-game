@@ -1,18 +1,45 @@
 /// Procedurally drawn props. Shapes are lit from the top left and shaded
 /// with a hand-picked color ramp, dark to light.
 enum Scenery {
-    static let variants = 4
-
+    /// Several species in each land, some rarer than others.
     static let trees: [Biome: [Sprite]] = {
         var out: [Biome: [Sprite]] = [:]
         for b in Biome.allCases {
-            out[b] = (0..<variants).map { v in
+            out[b] = (0..<12).map { v in
                 var rng = RNG(seed: UInt64(b.rawValue * 100 + v + 5))
                 switch b {
-                case .meadow: return broadleaf(&rng, ramp: v == 3 ? "gGhwH" : "gGhwl")
-                case .autumn: return broadleaf(&rng, ramp: ["rroOy", "rRoPO", "daAey", "rroOe"][v])
-                case .fen: return willow(&rng, ramp: v.isMultiple(of: 2) ? "gmMqQ" : "gmGMq")
-                case .snow: return pine(&rng)
+                case .meadow:
+                    switch v {
+                    case 0...3: return broadleaf(&rng, ramp: ["gGhwl", "gGhwH", "gGh2H", "gGhwl"][v])
+                    case 4, 5: return broadleaf(&rng, ramp: "gGhwl", fruit: v == 4 ? "R" : "W")
+                    case 6, 7: return oak(&rng, ramp: v == 6 ? "gGhwl" : "gGh2H")
+                    case 8, 9: return birch(&rng, ramp: "GhwHl")
+                    case 10: return poplar(&rng, ramp: "gGhwH")
+                    default: return sapling(&rng, ramp: "gGhwl")
+                    }
+                case .autumn:
+                    switch v {
+                    case 0...5: return broadleaf(&rng, ramp: ["rroOy", "rRoPO", "daAey", "rroOe", "rRRPO", "doOyY"][v])
+                    case 6, 7: return oak(&rng, ramp: v == 6 ? "rroOy" : "daAey")
+                    case 8, 9: return birch(&rng, ramp: v == 8 ? "oOyyY" : "aAeyY")
+                    case 10: return sapling(&rng, ramp: "rroOy")
+                    default: return bare(&rng, ramp: "kdb", tuft: "oO")
+                    }
+                case .fen:
+                    switch v {
+                    case 0...5: return willow(&rng, ramp: ["gmMqQ", "gmGMq", "gmMqQ", "gGMqQ", "gmGMq", "mMqQe"][v])
+                    case 6, 7: return oak(&rng, ramp: "gmMqQ")
+                    case 8: return sapling(&rng, ramp: "gmMqQ")
+                    default: return bare(&rng, ramp: "knN", tuft: "Mq")
+                    }
+                case .snow:
+                    switch v {
+                    case 0...5: return pine(&rng, snow: 0.5, scale: 1)
+                    case 6, 7: return pine(&rng, snow: 0.15, scale: 1)
+                    case 8, 9: return pine(&rng, snow: 0.45, scale: 0.68)
+                    case 10: return birch(&rng, ramp: "xXXZW")
+                    default: return bare(&rng, ramp: "kdb", tuft: "XW")
+                    }
                 }
             }
         }
@@ -22,9 +49,9 @@ enum Scenery {
     static let rocks: [Biome: [Sprite]] = {
         var out: [Biome: [Sprite]] = [:]
         for b in Biome.allCases {
-            out[b] = (0..<3).map { v in
+            out[b] = (0..<7).map { v in
                 var rng = RNG(seed: UInt64(v + 40))
-                return rock(&rng, capped: b == .snow, mossy: b == .fen)
+                return rock(&rng, capped: b == .snow, mossy: b == .fen || v == 3 && b != .snow, shape: v)
             }
         }
         return out
@@ -34,12 +61,16 @@ enum Scenery {
         let ramps: [Biome: String] = [.meadow: "gGhwl", .autumn: "rraoO", .fen: "gmMqQ", .snow: "gGxXW"]
         var out: [Biome: [Sprite]] = [:]
         for (b, ramp) in ramps {
-            out[b] = (0..<3).map { v in
+            out[b] = (0..<6).map { v in
                 var rng = RNG(seed: UInt64(v + 60))
-                var s = Sprite(width: 18, height: 16)
-                blobs(&s, [(6, 9, 5), (12, 9, 5), (9, 6, 5)], ramp: ramp, rng: &rng)
-                if v == 0 {
-                    for p in [(6, 8), (11, 6), (12, 11), (8, 11)] { s[p.0, p.1] = Pal.index(b == .snow ? "R" : "P") }
+                var s = Sprite(width: 20, height: 18)
+                let shape = [[(6, 11, 5), (12, 11, 5), (9, 8, 5)], [(10, 10, 6), (6, 12, 4)], [(5, 12, 4), (10, 10, 5), (15, 12, 4)]][v % 3]
+                blobs(&s, shape, ramp: ramp, rng: &rng)
+                if v == 0 || v == 4 {
+                    let dots = Pal.ramp(b == .snow ? "Rr" : v == 0 ? "PR" : b == .fen ? "Vv" : "WY")
+                    for p in [(6, 10), (11, 8), (12, 13), (8, 13), (5, 13), (14, 11)] where s[p.0, p.1] != 0 {
+                        s[p.0, p.1] = dots[0]; s[p.0, p.1 + 1] = dots[1]
+                    }
                 }
                 return s.outlined()
             }
@@ -52,14 +83,21 @@ enum Scenery {
         var out: [Biome: [Sprite]] = [:]
         for (b, ramp) in ramps {
             let r = Pal.ramp(ramp)
-            out[b] = (0..<3).map { v in
+            out[b] = (0..<7).map { v in
                 var rng = RNG(seed: UInt64(v + 80))
-                var s = Sprite(width: 16, height: 14)
+                var s = Sprite(width: 16, height: 17)
+                let tall = v < 4 ? 6..<13 : v < 6 ? 9..<16 : 4..<9
+                let bloom = v == 5 ? Pal.ramp([.meadow: "VW", .autumn: "Ro", .fen: "QT", .snow: "iC"][b]!) : []
                 for i in 0..<9 {
-                    let x = 1 + i * 13 / 8 + rng.int(0..<2), h = rng.int(6..<13), lean = rng.int(0..<3) - 1
+                    let x = 1 + i * 13 / 8 + rng.int(0..<2), h = rng.int(tall), lean = rng.int(0..<3) - 1
                     for k in 0..<h {
                         let c = k < 2 ? r[0] : k < h / 2 ? r[1] : k < h - 1 ? r[2] : r[3]
-                        s[x + (k > h * 2 / 3 ? lean : 0), 13 - k] = c
+                        s[x + (k > h * 2 / 3 ? lean : 0), 16 - k] = c
+                    }
+                    // Seed heads, or a few wildflowers among the blades.
+                    if v == 4 && i % 3 == 1 { for k in 0..<3 { s[x + lean, 16 - h - k] = r[k & 1 == 0 ? 3 : 2] } }
+                    if !bloom.isEmpty && i % 3 == 0 {
+                        s[x + lean, 16 - h] = bloom[0]; s[x + lean - 1, 17 - h] = bloom[0]; s[x + lean + 1, 17 - h] = bloom[1]
                     }
                 }
                 return s
@@ -68,10 +106,10 @@ enum Scenery {
         return out
     }()
 
-    static let flowers: [Sprite] = ["PRy", "WSy", "VvY", "yOr"].map { key in
-        let c = Pal.ramp(key)
+    static let flowers: [Sprite] = (0..<12).map { v in
+        let c = Pal.ramp(["PRy", "WSy", "VvY", "yOr", "CcW", "WPR"][v % 6])
         var s = Sprite(width: 16, height: 10)
-        for (x, y) in [(3, 3), (10, 1), (7, 6)] {
+        for (x, y) in v < 6 ? [(3, 3), (10, 1), (7, 6)] : [(2, 1), (6, 3), (12, 2), (9, 6), (4, 6)] {
             s[x, y + 2] = Pal.index("G"); s[x, y + 3] = Pal.index("G")
             for (dx, dy) in [(-1, 0), (1, 0), (0, -1)] { s[x + dx, y + dy] = c[0] }
             s[x, y + 1] = c[1]
@@ -220,6 +258,204 @@ enum Scenery {
 
     static let houses: [Sprite] = (0..<5).map { house(roof: ["rRP", "uUc", "bao", "pvV", "gGh"][$0], seed: $0) }
 
+    // MARK: - Decoration
+
+    static let lamp: Sprite = {
+        var s = Sprite(width: 10, height: 27)
+        let wood = Pal.ramp("dbB"), iron = Pal.ramp("knNs")
+        s.fill(4, 8, 2, 18, wood[1])
+        s.fill(4, 8, 1, 18, wood[2])
+        s.fill(3, 24, 4, 2, wood[0])
+        // An iron basket holds the fire.
+        s.fill(2, 4, 6, 1, iron[2])
+        s.fill(3, 5, 4, 3, iron[1])
+        s.fill(3, 5, 1, 3, iron[3])
+        s.fill(2, 2, 1, 2, iron[2]); s.fill(7, 2, 1, 2, iron[1])
+        s.fill(4, 13, 2, 1, iron[2])
+        return s.outlined()
+    }()
+
+    static let clutter: [Sprite] = [
+        barrel(lid: "BtT"), barrel(lid: "uUc"), crates(high: false), crates(high: true), hay(), jars(),
+    ]
+
+    static let ruins: [Sprite] = (0..<6).map { v in
+        var rng = RNG(seed: UInt64(v + 300))
+        let r = Pal.ramp("knNsS")
+        var s = Sprite(width: 18, height: 32)
+        if v < 3 {
+            // A broken column.
+            let top = [4, 12, 18][v]
+            for x in 4..<14 {
+                let jag = top + (x * 7 + v * 5) % 4
+                for y in jag..<28 { s[x, y] = x < 6 ? r[4] : x < 9 ? r[3] : x < 12 ? r[2] : r[1] }
+                s[x, jag] = r[4]
+                if x % 3 == 0 { for y in (jag + 2)..<27 { s[x, y] = r[x < 9 ? 2 : 1] } }
+            }
+            s.fill(2, 27, 14, 4, r[2]); s.fill(2, 27, 14, 1, r[4]); s.fill(12, 28, 4, 3, r[1])
+        } else {
+            // A leaning marker stone, round, square or pointed.
+            for y in 12..<31 {
+                let up = 30 - y, lean = v == 4 ? up / 7 : 0
+                let half = v == 3 ? (up > 14 ? 18 - up + 1 : 5) : v == 4 ? (up > 16 ? 4 : 5) : max(1, 7 - up / 3)
+                for x in (9 - half + lean)..<(9 + half + lean) {
+                    let t = x - (9 - half + lean)
+                    s[x, y] = t < 1 ? r[4] : t < half ? r[3] : t < half * 2 - 2 ? r[2] : r[1]
+                }
+            }
+            for (x, y) in [(8, 18), (9, 18), (8, 20), (9, 20), (10, 20), (8, 22), (9, 22)] where s[x, y] != 0 { s[x, y] = r[1] }
+        }
+        let moss = Pal.ramp("Gh")
+        for _ in 0..<16 {
+            let x = rng.int(3..<15), y = rng.int(17..<31)
+            if s[x, y] != 0 { s[x, y] = moss[rng.int(0..<2)]; if s[x + 1, y] != 0 { s[x + 1, y] = moss[0] } }
+        }
+        return s.outlined()
+    }
+
+    /// Things that glow in the dark: lantern flowers, smouldering stumps, fungi and crystals.
+    static let embers: [Biome: Sprite] = {
+        var out: [Biome: Sprite] = [:]
+        out[.meadow] = shining(Sprite("""
+        ....KK......
+        ...KyyK..KK.
+        ..KyYYyKKyyK
+        ..KOyyOKyYyK
+        ...KOOKKOyOK
+        ....KhK.KOK.
+        .KK..hK.KhK.
+        KyyK.KhKhK..
+        KOyOK.KhK...
+        .KOK.KKhKK..
+        ..KhKhhhhhK.
+        ...KGhGGhGK.
+        ....KKKKKK..
+        """), "yYO")
+        out[.autumn] = shining(Sprite("""
+        ..K......K....
+        .KdK.K..KdK...
+        .KdkKdKKkdK...
+        .KdkdddkddKK..
+        .KkdoddkdokdK.
+        .KddOokdoOddK.
+        .KkdyOodOyokK.
+        .KdoYyOdyYOdK.
+        .KdoyYOoYyOdK.
+        KddkoOokoOkddK
+        KkddkdddkddkdK
+        .KKKKKKKKKKKK.
+        """), "oOyY")
+        out[.fen] = shining(Sprite("""
+        ......KKKK....
+        ....KKCCCCKK..
+        ...KCiiCCiCCK.
+        ..KCiWiCCiiCcK
+        ..KccCCCCCCccK
+        .KKKKKsSsKKKK.
+        KCiiCKKSsK....
+        KcCCcKKSsK.KK.
+        .KKSKK.SsKKCiK
+        ..KSK.KSsKKccK
+        ..KSsKKSsK.KSK
+        ...KKsSSsKKSK.
+        ....KKKKKKKK..
+        """), "CicW")
+        out[.snow] = shining(Sprite("""
+        ......KK......
+        .....KiWK.....
+        .....KiCK..KK.
+        ....KiWCcKKiWK
+        ....KiWCcKKiCK
+        .KK.KiCCcKiWcK
+        KiWKKiWCcKiCcK
+        KiCKKiCCcKiCUK
+        KiCcKiWCUKCcUK
+        KCCcKiCCUKCcUK
+        .KCcUCCcUUcUK.
+        .KXXWWXXWWXXK.
+        ..KKKKKKKKKK..
+        """), "iCW")
+        return out
+    }()
+
+    static let litter: [Biome: [Sprite]] = {
+        let log = Sprite("""
+        ..KKKKKKKKKKKK..
+        .KTtKBBtBBBBBbK.
+        KTBTtKBBbBBbBbdK
+        KtTBtKbbbbbbbddK
+        .KttKbddbdddddK.
+        ..KKKKKKKKKKKK..
+        """)
+        let fern = Sprite("""
+        ...h....h...
+        .h..h..h..h.
+        hHh.hHHh.hHh
+        .hHhHhhHhHh.
+        ...hHhhHh...
+        .hhHhGGhHhh.
+        hHh..GG..hHh
+        """)
+        let stones = Sprite("""
+        ...KKK......
+        ..KsSsK.KK..
+        .KNssNnKsSK.
+        .KnNNnnKNnK.
+        ..KKKKKKKKK.
+        """)
+        let shrooms = mushrooms
+        let pale = Remap("RWSs", "tTSs"), dry = Remap("hHG", "AeB"), dull = Remap("hHG", "qQm"), frosted = Remap("BtTbd", "BtWbd")
+        return [.meadow: [fern, log, stones, fern, recolor(shrooms, pale)],
+                .autumn: [recolor(fern, dry), log, shrooms, stones, recolor(shrooms, pale)],
+                .fen: [recolor(fern, dull), recolor(log, Remap("BtTbd", "MqQmm")), shrooms, stones],
+                .snow: [recolor(log, frosted), recolor(stones, Remap("sS", "XW"))]]
+    }()
+
+    static let reeds: [Sprite] = (0..<4).map { v in
+        var rng = RNG(seed: UInt64(v + 400))
+        var s = Sprite(width: 16, height: 22)
+        for i in 0..<7 {
+            let x = 2 + i * 2 + rng.int(0..<2) - 1, h = rng.int(9..<19), c = Pal.ramp(i & 1 == 0 ? "GhH" : "mqQ")
+            for k in 0..<h { s[x, 21 - k] = k < 4 ? c[0] : k < h * 2 / 3 ? c[1] : c[2] }
+            if h > 13 { s.fill(x, 21 - h, 1, 1, Pal.index("t")); s.fill(x, 22 - h, 1, 4, Pal.index("b")); s.fill(x + 1, 22 - h, 1, 4, Pal.index("d")) }
+        }
+        return s
+    }
+
+    static let lilies: [Sprite] = (0..<4).map { v in
+        var s = Sprite(width: 16, height: 14)
+        for (k, p) in [(5, 4, 4), (11, 9, 3), (3, 11, 2)].enumerated() where k <= v || k == 0 {
+            for y in -p.2...p.2 {
+                for x in -(p.2 + 1)...(p.2 + 1) {
+                    let d = Float(x * x) / Float((p.2 + 1) * (p.2 + 1)) + Float(y * y * 2) / Float(p.2 * p.2)
+                    // A wedge is missing from every pad.
+                    guard d <= 1, !(x > 0 && abs(y) <= x / 3) else { continue }
+                    s[p.0 + x, p.1 + y] = Pal.index(d > 0.68 ? "G" : y < 0 ? "H" : "h")
+                }
+            }
+        }
+        if v > 1 {
+            let c = Pal.ramp(v == 2 ? "PWy" : "VWY")
+            for (x, y, k) in [(4, 3, 0), (6, 3, 0), (5, 2, 1), (5, 3, 2), (5, 4, 0), (3, 2, 0), (7, 2, 0)] { s[x, y] = c[k] }
+        }
+        return s
+    }
+
+    static let floes: [Sprite] = (0..<3).map { (v: Int) -> Sprite in
+        var s = Sprite(width: 18, height: 12)
+        let noise = Noise(seed: UInt64(v + 77))
+        for y in 0..<10 {
+            for x in 0..<18 {
+                let nx = (Float(x) - 8.5) / (8.5 - Float(v) * 1.5), ny = (Float(y) - 4.5) / (4.8 - Float(v) * 0.6)
+                let chipped: Float = (noise.cell(x / 3, y / 2) - 0.5) * 0.5
+                guard abs(nx) + abs(ny) * 0.8 + chipped < 1 else { continue }
+                s[x, y] = Pal.index(ny < -0.2 ? "W" : "Z")
+                for k in 1...2 where s[x, y + k] == 0 { s[x, y + k] = Pal.index(k == 1 ? "x" : "c") }
+            }
+        }
+        return s
+    }
+
     static let greatLantern: Sprite = {
         var s = Sprite(width: 34, height: 66)
         let stone = Pal.ramp("nNsS"), brass = Pal.ramp("boOy")
@@ -273,6 +509,65 @@ enum Scenery {
         }
     }
 
+    /// Marks colors that shine by themselves.
+    private static func shining(_ s: Sprite, _ colors: String) -> Sprite {
+        let set = Pal.ramp(colors)
+        return Sprite(width: s.width, height: s.height, pixels: s.pixels.map { set.contains($0) ? $0 | Pal.glowBit : $0 })
+    }
+
+    private static func recolor(_ s: Sprite, _ r: Remap) -> Sprite {
+        Sprite(width: s.width, height: s.height, pixels: s.pixels.map { r.map[Int($0)] })
+    }
+
+    private static func barrel(lid: String) -> Sprite {
+        var s = Sprite(width: 14, height: 18)
+        let w = Pal.ramp("dbBt"), l = Pal.ramp(lid)
+        for y in 3..<17 {
+            let half = y < 5 || y > 14 ? 5 : 6
+            for x in (7 - half)..<(7 + half) {
+                let t = x - (7 - half)
+                s[x, y] = y == 6 || y == 13 ? Pal.index(t < 3 ? "s" : "n") : t < 2 ? w[3] : t < 5 ? w[2] : t < 9 ? w[1] : w[0]
+            }
+        }
+        s.fill(3, 1, 8, 4, l[1]); s.fill(2, 2, 10, 2, l[1]); s.fill(3, 1, 6, 1, l[2]); s.fill(3, 4, 8, 1, l[0])
+        return s.outlined()
+    }
+
+    private static func crates(high: Bool) -> Sprite {
+        var s = Sprite(width: 18, height: 28)
+        let w = Pal.ramp("dbBtT")
+        func crate(_ x: Int, _ y: Int, _ n: Int) {
+            s.fill(x, y, n, 3, w[4]); s.fill(x, y + 3, n, n - 2, w[2])
+            s.fill(x, y + 3, n, 1, w[3]); s.fill(x, y + n, n, 1, w[1])
+            s.fill(x, y + 3, 1, n - 2, w[3]); s.fill(x + n - 1, y + 3, 1, n - 2, w[0])
+            for k in 1..<(n - 3) { s[x + k + 1, y + 3 + k] = w[1] }
+        }
+        crate(3, 14, 12)
+        if high { crate(5, 5, 9) }
+        return s.outlined()
+    }
+
+    private static func hay() -> Sprite {
+        var s = Sprite(width: 20, height: 18)
+        var rng = RNG(seed: 91)
+        blobs(&s, [(6, 11, 5), (14, 11, 5), (10, 8, 6)], ramp: "BteyY", rng: &rng)
+        for _ in 0..<26 {
+            let x = rng.int(2..<18), y = rng.int(3..<16)
+            if s[x, y] != 0 && s[x + 1, y + 1] != 0 { s[x, y] = Pal.index("B"); s[x + 1, y + 1] = Pal.index("t") }
+        }
+        return s.outlined()
+    }
+
+    private static func jars() -> Sprite {
+        var s = Sprite(width: 18, height: 15)
+        for (cx, base, r, ramp) in [(5, 12, 4, "boP"), (12, 13, 4, "UcC")] {
+            let c = Pal.ramp(ramp)
+            for y in -r...r { for x in -r...r where x * x + y * y <= r * r { s[cx + x, base - r + y] = x < -1 ? c[2] : x < 2 ? c[1] : c[0] } }
+            s.fill(cx - 2, base - 2 * r - 1, 4, 2, c[1]); s.fill(cx - 1, base - 2 * r - 1, 2, 1, Pal.ink)
+        }
+        return s.outlined()
+    }
+
     private static func trunk(_ s: inout Sprite, _ cx: Int, _ top: Int, _ bottom: Int, _ half: Int, _ ramp: String) {
         let c = Pal.ramp(ramp)
         for y in top...bottom {
@@ -284,12 +579,86 @@ enum Scenery {
         }
     }
 
-    private static func broadleaf(_ rng: inout RNG, ramp: String) -> Sprite {
+    private static func oak(_ rng: inout RNG, ramp: String) -> Sprite {
+        var s = Sprite(width: 48, height: 56)
+        trunk(&s, 24, 34, 54, 4, "dbB")
+        for k in 0..<9 { s.fill(17 + k / 2, 30 + k, 3, 1, Pal.index("b")); s.fill(28 - k / 2, 30 + k, 3, 1, Pal.index("d")) }
+        let j = { (r: inout RNG) in r.int(0..<5) - 2 }
+        blobs(&s, [(24, 30, 10), (12, 27 + j(&rng), 9), (36, 26 + j(&rng), 9), (9, 18, 7), (39, 17, 7),
+                   (16 + j(&rng), 13, 10), (31 + j(&rng), 12, 10), (24, 10, 9)], ramp: ramp, rng: &rng)
+        return s.outlined()
+    }
+
+    private static func birch(_ rng: inout RNG, ramp: String) -> Sprite {
+        var s = Sprite(width: 30, height: 52)
+        let j = { (r: inout RNG) in r.int(0..<3) - 1 }
+        for (x, top) in [(13, 18), (17, 24)] {
+            let c = Pal.ramp("NSW")
+            for y in top..<51 {
+                let at = x + (x == 17 ? (51 - y) / 12 : 0)
+                s[at, y] = c[2]; s[at + 1, y] = c[1]; s[at + 2, y] = c[0]
+                if (y * 5 + x) % 7 < 1 { s[at, y] = Pal.ink; s[at + 1, y] = Pal.index("k") }
+            }
+        }
+        blobs(&s, [(15 + j(&rng), 27, 7), (9, 21 + j(&rng), 6), (21, 20 + j(&rng), 7), (11, 13, 7), (19, 11, 7), (15, 7, 5)], ramp: ramp, rng: &rng)
+        return s.outlined()
+    }
+
+    private static func poplar(_ rng: inout RNG, ramp: String) -> Sprite {
+        var s = Sprite(width: 24, height: 58)
+        trunk(&s, 12, 44, 56, 2, "dbB")
+        blobs(&s, [(12, 42, 7), (12, 34, 8), (12, 26, 8), (12, 18, 7), (12, 11, 5), (12, 7, 3)], ramp: ramp, rng: &rng)
+        return s.outlined()
+    }
+
+    private static func sapling(_ rng: inout RNG, ramp: String) -> Sprite {
+        var s = Sprite(width: 24, height: 32)
+        trunk(&s, 12, 20, 30, 1, "dbB")
+        blobs(&s, [(12, 16, 6), (7, 13, 5), (16, 12, 5), (12, 8, 6)], ramp: ramp, rng: &rng)
+        return s.outlined()
+    }
+
+    /// A dead tree: forking branches, with a few clinging tufts.
+    private static func bare(_ rng: inout RNG, ramp: String, tuft: String) -> Sprite {
+        var s = Sprite(width: 40, height: 48)
+        trunk(&s, 20, 24, 46, 3, ramp)
+        let c = Pal.ramp(ramp), t = Pal.ramp(tuft)
+        var tips: [(Float, Float)] = []
+        func branch(_ x: Float, _ y: Float, _ angle: Float, _ length: Float, _ thick: Int) {
+            var px = x, py = y, a = angle
+            for _ in 0..<Int(length) {
+                px += cos(a); py += sin(a)
+                a += rng.range(-0.12, 0.12)
+                s.fill(Int(px), Int(py), thick, max(1, thick - 1), c[1])
+                s[Int(px), Int(py)] = c[2]
+                if thick > 1 { s[Int(px) + thick - 1, Int(py)] = c[0] }
+            }
+            if thick > 1 {
+                branch(px, py, a - rng.range(0.35, 0.7), length * 0.68, thick - 1)
+                branch(px, py, a + rng.range(0.35, 0.7), length * 0.62, thick - 1)
+            } else { tips.append((px, py)) }
+        }
+        branch(18, 27, -2.2, 12, 3)
+        branch(20, 26, -0.95, 12, 3)
+        branch(19, 24, -1.6, 9, 2)
+        for (x, y) in tips where rng.chance(0.6) {
+            s.fill(Int(x) - 1, Int(y), 3, 2, t[0]); s.fill(Int(x) - 1, Int(y) - 1, 2, 1, t[1])
+        }
+        return s.outlined()
+    }
+
+    private static func broadleaf(_ rng: inout RNG, ramp: String, fruit: Character? = nil) -> Sprite {
         var s = Sprite(width: 36, height: 46)
         trunk(&s, 18, 28, 44, 3, "dbB")
         let j = { (r: inout RNG) in r.int(0..<3) - 1 }
         blobs(&s, [(18, 25, 9), (9 + j(&rng), 20, 8), (26 + j(&rng), 20, 8),
                    (12 + j(&rng), 12, 8), (24 + j(&rng), 12 + j(&rng), 8), (18, 10 + j(&rng), 9)], ramp: ramp, rng: &rng)
+        if let fruit {
+            for (x, y) in [(9, 18), (15, 12), (25, 15), (20, 22), (12, 25), (28, 22), (21, 6), (17, 28)] {
+                s[x, y] = Pal.index(fruit); s[x + 1, y] = Pal.index(fruit); s[x, y + 1] = Pal.index(fruit == "R" ? "r" : "P")
+                s[x + 1, y + 1] = s[x, y + 1]
+            }
+        }
         return s.outlined()
     }
 
@@ -310,7 +679,15 @@ enum Scenery {
         return s.outlined()
     }
 
-    private static func pine(_ rng: inout RNG) -> Sprite {
+    private static func pine(_ rng: inout RNG, snow: Float, scale: Float) -> Sprite {
+        let full = pineShape(&rng, snow: snow)
+        guard scale < 1 else { return full.outlined() }
+        var s = Sprite(width: Int(Float(full.width) * scale), height: Int(Float(full.height) * scale))
+        for y in 0..<s.height { for x in 0..<s.width { s[x, y] = full[Int(Float(x) / scale), Int(Float(y) / scale)] } }
+        return s.outlined()
+    }
+
+    private static func pineShape(_ rng: inout RNG, snow: Float) -> Sprite {
         var s = Sprite(width: 32, height: 48)
         trunk(&s, 16, 38, 46, 2, "dbB")
         let c = Pal.ramp("gGhXW")
@@ -325,21 +702,27 @@ enum Scenery {
                     var v = t < 0.35 ? c[2] : t < 0.7 ? c[1] : c[0]
                     if k > h - 4 { v = t < 0.5 ? c[1] : c[0] }
                     // Snow settles on the upper left of each tier.
-                    if k < h / 2 + rng.int(0..<3) && t < 0.75 { v = t < 0.45 ? c[4] : c[3] }
+                    if k < Int(Float(h) * snow) + rng.int(0..<3) && t < 0.75 { v = t < 0.45 ? c[4] : c[3] }
                     s[x, top + k] = v
                 }
             }
         }
-        return s.outlined()
+        return s
     }
 
-    private static func rock(_ rng: inout RNG, capped: Bool, mossy: Bool) -> Sprite {
-        var s = Sprite(width: 18, height: 17)
+    private static func rock(_ rng: inout RNG, capped: Bool, mossy: Bool, shape: Int) -> Sprite {
+        var s = Sprite(width: 18, height: shape == 5 ? 24 : 17)
         let c = Pal.ramp("knNsS")
-        let w = rng.range(6.5, 8), h = rng.range(5.5, 7)
-        for y in 0..<17 {
+        // Boulders, a low slab, a standing stone and a pair of cobbles.
+        let w = shape == 4 ? 8 : shape == 5 ? 5.5 : shape == 6 ? 4.5 : rng.range(6.5, 8)
+        let h = shape == 4 ? 4.5 : shape == 5 ? 10.5 : shape == 6 ? 4 : rng.range(5.5, 7)
+        let cx: Float = shape == 6 ? 5.5 : 8.5, cy = Float(s.height) - 1.2 - h
+        if shape == 6 {
+            for y in 10..<16 { for x in 10..<17 where (x - 13) * (x - 13) + (y - 13) * (y - 13) < 11 { s[x, y] = c[x + y < 25 ? 3 : 2] } }
+        }
+        for y in 0..<s.height {
             for x in 0..<18 {
-                let nx = (Float(x) - 8.5) / w, ny = (Float(y) - 9) / h
+                let nx = (Float(x) - cx) / w, ny = (Float(y) - cy) / h
                 // A superellipse reads as chunky stone, not as a ball.
                 let d = abs(nx * nx * nx) + abs(ny * ny * ny)
                 guard d < 1 else { continue }
@@ -349,6 +732,10 @@ enum Scenery {
                 if mossy && ny < -0.3 { v = Pal.index(nx < 0 ? "q" : "M") }
                 s[x, y] = v
             }
+        }
+        if shape == 1 || shape == 5 {
+            var x = Int(cx) + 1
+            for y in Int(cy - h * 0.5)..<Int(cy + h * 0.7) { s[x, y] = c[0]; s[x + 1, y] = c[3]; if y & 1 == 0 { x += rng.int(0..<3) - 1 } }
         }
         return s.outlined()
     }
@@ -379,6 +766,21 @@ enum Scenery {
             s.fill(x + 4, 42, 1, 6, wood[0])
             s.fill(x + 1, 45, 7, 1, wood[0])
         }
+        // Flower boxes, climbing ivy, a round attic window: no two homes alike.
+        if seed % 2 == 0 {
+            for x in [10, 51] {
+                s.fill(x, 50, 11, 3, wood[0]); s.fill(x, 50, 11, 1, wood[2])
+                for k in 0..<5 { s[x + 1 + k * 2, 49] = Pal.index("h"); s[x + 1 + k * 2, 48] = Pal.index(["P", "y", "W"][(k + seed / 2) % 3]) }
+            }
+        }
+        if seed == 1 || seed == 4 {
+            let noise = Noise(seed: UInt64(seed))
+            for y in 40..<63 {
+                for x in 6..<26 where noise.cell(x / 2, y / 2) > 0.30 + Float(x - 6) * 0.045 + Float(62 - y) * 0.006 {
+                    s[x, y] = Pal.index(noise.cell(x, y + 99) > 0.6 ? "w" : noise.cell(x, y) > 0.4 ? "h" : "G")
+                }
+            }
+        }
         // Roof: overlapping shingles, darker toward the right and the eaves.
         for y in 4..<40 {
             let inset = max(0, (18 - y) / 2 + (y < 8 ? 2 : 0))
@@ -393,12 +795,22 @@ enum Scenery {
         }
         s.fill(10, 3, 52, 2, r[2])
         s.fill(2, 39, 68, 1, Pal.ink)
+        if seed == 0 || seed == 3 {
+            for y in -5...5 { for x in -5...5 where x * x + y * y < 30 { s[26 + x, 24 + y] = x * x + y * y > 15 ? wood[1] : Pal.index(x == 0 || y == 0 ? "d" : "y") } }
+        }
         // Chimney
         if seed != 2 {
             s.fill(52, 0, 9, 13, Pal.index("N"))
             s.fill(52, 0, 9, 2, Pal.index("s"))
             s.fill(59, 2, 2, 11, Pal.index("n"))
             for y in stride(from: 4, to: 13, by: 4) { s.fill(52, y, 9, 1, Pal.index("n")) }
+        }
+        // Every window has a light in it. The doorknob does not.
+        let knob = (39..<41, 54..<56)
+        for y in 0..<s.height {
+            for x in 0..<s.width where !(knob.0.contains(x) && knob.1.contains(y)) && y < 48 {
+                if s[x, y] == Pal.index("y") || s[x, y] == Pal.index("Y") { s[x, y] |= Pal.glowBit }
+            }
         }
         return s.outlined()
     }

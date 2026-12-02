@@ -221,6 +221,75 @@ enum WorldGenerator {
             }
             w.spawns.append(Spawn(kind: kind, tile: t, biome: b))
         }
+        decorate(&w, reserved: reserved)
+    }
+
+    /// Lamps, ruins, clutter and small growth. This comes last and has its own
+    /// random numbers, so it never changes where anything important is.
+    private static func decorate(_ w: inout World, reserved: [Bool]) {
+        var rng = RNG(seed: w.seed ^ 0xDEC0)
+        let c = w.village
+        let busy = Set(w.spawns.map { $0.tile }), homes = w.npcTiles, shrines = w.shrines.map { $0.center }
+        /// Blocking a tile whose eight neighbours are all open can never cut a route.
+        func roomy(_ t: Tile) -> Bool {
+            guard w.prop(t) == nil || w.props[w.prop(t)!].kind == .flower, !busy.contains(t),
+                  homes.allSatisfy({ $0.distance(to: t) > 2.2 }), shrines.allSatisfy({ $0.distance(to: t) > 10.5 }) else { return false }
+            return (-1...1).allSatisfy { dy in (-1...1).allSatisfy { !w.blocksWalk(Tile(t.x + $0, t.y + dy)) } }
+        }
+
+        /// Nor can swapping one obstacle for another.
+        func replaceable(_ t: Tile) -> Bool {
+            guard let id = w.prop(t), shrines.allSatisfy({ $0.distance(to: t) > 9 }) else { return false }
+            return [.tree, .rock, .bush, .stump].contains(w.props[id].kind)
+        }
+
+        // Lamps around the green, then along every path.
+        var lamps: [Tile] = []
+        for q in 0..<4 {
+            let a = Float(q) * .pi / 2 + .pi / 4
+            for r in [5.5, 6.5, 4.8, 7.2] as [Float] {
+                let t = Tile(c.x + Int((cos(a) * r).rounded()), c.y + Int((sin(a) * r).rounded()))
+                if roomy(t) { place(&w, .lamp, t); lamps.append(t); break }
+            }
+        }
+        for y in 1..<(size - 1) {
+            for x in 1..<(size - 1) {
+                let t = Tile(x, y)
+                guard w.ground(t) == w.biome(t).ground, t.distance(to: c) > 9,
+                      [(1, 0), (-1, 0), (0, 1), (0, -1)].contains(where: { w.ground(Tile(x + $0.0, y + $0.1)) == .path }),
+                      lamps.allSatisfy({ $0.distance(to: t) > 7.5 }), roomy(t) || replaceable(t) else { continue }
+                place(&w, .lamp, t)
+                lamps.append(t)
+            }
+        }
+
+        // Barrels, crates and hay near the houses.
+        for h in w.props where h.kind == .house {
+            for (dx, dy) in [(-1, 2), (4, 2), (5, 1), (-2, 1)] where rng.chance(0.6) {
+                let t = Tile(h.tile.x + dx, h.tile.y + dy)
+                if w.ground(t) == .meadow && roomy(t) { place(&w, .clutter, t) }
+            }
+        }
+
+        for y in 1..<(size - 1) {
+            for x in 1..<(size - 1) {
+                let t = Tile(x, y), i = World.index(x, y), g = w.ground[i], b = w.biome[i]
+                let roll = rng.unit(), pick = rng.unit()
+                guard w.propAt[i] < 0 else { continue }
+                if g == .water {
+                    let nearLand = [(1, 0), (-1, 0), (0, 1), (0, -1)].contains { w.ground(Tile(x + $0.0, y + $0.1)) == b.ground }
+                    let calm = t.distance(to: c) < 46
+                    if nearLand && calm && b != .snow && roll < (b == .fen ? 0.5 : 0.28) { place(&w, .reeds, t) }
+                    else if calm && roll < (b == .fen ? 0.34 : b == .snow ? 0.22 : 0.14) { place(&w, .floating, t) }
+                } else if g == b.ground || g == .sand {
+                    if g != .sand && t.distance(to: c) > 13 && roll < 0.012 && !reserved[i] && roomy(t) {
+                        place(&w, pick < 0.5 ? .ruin : .ember, t)
+                    } else if roll > 0.93 {
+                        place(&w, .litter, t)
+                    }
+                }
+            }
+        }
     }
 
     @discardableResult
@@ -229,7 +298,7 @@ enum WorldGenerator {
         w.props.append(Prop(kind: kind, tile: t, biome: w.biome[i], variant: variant))
         w.propAt[i] = Int32(id)
         switch kind {
-        case .tallGrass, .flower: break
+        case .tallGrass, .flower, .litter, .reeds, .floating: break
         default: w.solid[i] = true
         }
         return id

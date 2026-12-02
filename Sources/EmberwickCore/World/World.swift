@@ -36,6 +36,9 @@ enum Biome: Int, CaseIterable, Sendable {
 
 enum PropKind: Sendable {
     case tree, rock, bush, tallGrass, flower, wall, gate, torch, house, greatLantern, pedestal, sign, chest, stump
+    // Decoration. The first three can be walked through or lie on water.
+    case litter, reeds, floating
+    case lamp, clutter, ruin, ember
 }
 
 struct Prop: Sendable {
@@ -45,6 +48,11 @@ struct Prop: Sendable {
     var variant: Int
     /// Cut grass, opened chests and lowered gates stay in the array.
     var active = true
+
+    /// Picks between looks. Two props of one kind rarely match, and the layout
+    /// of the island does not depend on how many looks there are.
+    var look: Int { Int(Prop.looks.hash(tile.x, tile.y) >> 3) }
+    private static let looks = Noise(seed: 1811)
 }
 
 struct Shrine: Sendable {

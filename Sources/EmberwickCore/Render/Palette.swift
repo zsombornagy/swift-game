@@ -30,14 +30,17 @@ enum Pal {
         ("a", 0x9C6536), ("A", 0xBB8040), ("e", 0xD3A250),
         // Sand
         ("j", 0xDDBB7C), ("J", 0xEFD59A),
-        // Water. The last four are cycled at runtime to animate it.
-        ("1", 0x2C5590), ("0", 0x336AA4), ("2", 0x356BA6), ("3", 0x3A74AD), ("4", 0x3F7CB3), ("5", 0x4A8DBE),
+        // In-between ground tones: meadow, autumn, fen, snow, path
+        ("2", 0x5A9247), ("3", 0xAC733A), ("4", 0x54643E), ("5", 0xD6E4EE), ("6", 0xC08C52),
+        // Deep water's edge, and open water. "0" is a marker: the renderer
+        // replaces every pixel of it with animated water.
+        ("1", 0x2C5590), ("0", 0x336AA4),
     ]
 
     static let count = table.count
     /// There are fewer than 64 colors, so the top two bits of a pixel are free.
-    /// A shaded pixel is darker; index 0 with the shade bit is a bare shadow.
-    static let shadeBit: Index = 0x80, translucentBit: Index = 0x40, colorMask: Index = 0x3F
+    /// A glowing pixel gives off its own light and ignores the dark.
+    static let glowBit: Index = 0x80, translucentBit: Index = 0x40, colorMask: Index = 0x3F
     static let baseRGB: [UInt32] = table.map { $0.1 }
     private static let byKey: [Character: Index] = {
         precondition(table.count <= 64, "the palette no longer fits beside the flag bits")
@@ -55,16 +58,7 @@ enum Pal {
     static func ramp(_ s: String) -> [Index] { s.map(index) }
 
     static let ink = index("K"), white = index("W"), dusk = index("k")
-    static let waterCycle = ramp("2345")
-
-    /// Base colors with the water entries rotated for this tick.
-    static func cycled(tick: Int) -> [UInt32] {
-        var out = baseRGB
-        let n = waterCycle.count
-        let shift = (tick / 14) % n
-        for i in 0..<n { out[Int(waterCycle[i])] = baseRGB[Int(waterCycle[(i + shift) % n])] }
-        return out
-    }
+    static let water = index("0")
 }
 
 /// Maps one palette to another: recolors a sprite without redrawing it.

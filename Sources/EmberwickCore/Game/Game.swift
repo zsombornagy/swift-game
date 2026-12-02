@@ -52,6 +52,8 @@ public final class Game {
     /// 0..<1; 0.5 is noon, 0 is midnight.
     var timeOfDay: Float = 0.36
     var ambient = RGB(1, 1, 1)
+    /// How much of the sky is shut out here, 0 to 1. Only affects how things look.
+    var gloom: Float = 0
     var lastBiome = Biome.meadow
     var banner = (text: "", sub: "", age: 10_000)
 
@@ -73,7 +75,14 @@ public final class Game {
     var playerCanvas = Canvas(width: Game.layerWidth, height: Game.layerHeight)
     var frontCanvas = Canvas(width: Game.layerWidth, height: Game.layerHeight)
     var ui = Canvas(width: Game.width, height: Game.height)
+    /// What the water reflects. Never shown by itself.
+    var mirrorCanvas = Canvas(width: Game.layerWidth, height: Game.layerHeight)
     var lighting = Lighting(width: Game.layerWidth, height: Game.layerHeight)
+    var atmosphere = Atmosphere(width: Game.layerWidth, height: Game.layerHeight)
+    var compositor = Compositor()
+    var sky = Sky(clock: 0.5, ambient: RGB(1, 1, 1), gloom: 0)
+    var lights: [Light] = []
+    var occluders: [Occluder] = []
     /// World pixel at the top left of the layers, and the pixel the player was drawn at.
     var layerOrigin = (x: 0, y: 0)
     var playerPixel = (x: 0, y: 0)
@@ -210,9 +219,10 @@ public final class Game {
 
     private func updateAmbient() {
         let keys: [(Float, RGB)] = [
-            (0.00, RGB(0.24, 0.27, 0.50)), (0.18, RGB(0.26, 0.29, 0.52)), (0.26, RGB(0.86, 0.68, 0.74)),
-            (0.34, RGB(1.00, 0.98, 0.93)), (0.66, RGB(1.00, 0.98, 0.93)), (0.75, RGB(0.98, 0.70, 0.52)),
-            (0.84, RGB(0.38, 0.35, 0.58)), (1.00, RGB(0.24, 0.27, 0.50)),
+            (0.00, RGB(0.24, 0.28, 0.52)), (0.18, RGB(0.26, 0.30, 0.54)), (0.25, RGB(0.66, 0.56, 0.72)),
+            (0.30, RGB(1.00, 0.82, 0.70)), (0.37, RGB(1.00, 0.98, 0.93)), (0.62, RGB(1.00, 0.98, 0.93)),
+            (0.71, RGB(1.02, 0.83, 0.60)), (0.77, RGB(0.90, 0.56, 0.50)), (0.84, RGB(0.40, 0.35, 0.60)),
+            (1.00, RGB(0.24, 0.28, 0.52)),
         ]
         var target = keys[0].1
         for i in 1..<keys.count where timeOfDay >= keys[i - 1].0 && timeOfDay <= keys[i].0 {
@@ -220,11 +230,15 @@ public final class Game {
         }
         // Shrines are gloomy until cleansed; the fen never fully brightens.
         let here = Tile(player.pos)
+        var shut: Float = 0
         if world.shrines.contains(where: { !$0.cleared && $0.center.distance(to: here) < 8 }) {
             target = RGB.mix(target, RGB(0.30, 0.26, 0.48), 0.75)
+            shut = 1
         } else if world.biome(here) == .fen {
             target = RGB.mix(target, RGB(0.45, 0.55, 0.50), 0.35)
+            shut = 0.4
         }
+        gloom = lerp(gloom, phase == .title ? 0 : shut, 0.03)
         if phase == .title { target = RGB(0.34, 0.33, 0.58) }
         ambient = RGB.mix(ambient, target, phase == .title ? 1 : 0.03)
     }

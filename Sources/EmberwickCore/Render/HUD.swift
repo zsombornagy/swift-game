@@ -49,7 +49,7 @@ extension Game {
     }
 
     /// Drawn into the world, not the interface, so that it stays put over its
-    /// subject while the camera glides. The player's lantern always lights it.
+    /// subject while the camera glides. It glows, so it can be read at night.
     func drawPrompt(_ cx: Int, _ cy: Int) {
         guard phase == .playing, let target = interactTarget else { return }
         let p: Vec2, label: String, above: Float
@@ -65,10 +65,12 @@ extension Game {
         }
         let text = "E  \(label)", w = Font.width(text) + 8
         let x = Int(p.x) - cx - w / 2, y = Int(p.y - above) - cy - 8
-        canvas.rect(x, y - 2, w, 12, Pal.ink)
-        canvas.rect(x + 1, y - 1, 10, 10, Pal.index("O"))
-        canvas.text("E", x + 4, y + 1, [Pal.ink], outline: nil)
-        canvas.text(label, x + 14, y + 1, [Pal.white], outline: nil)
+        canvas.glowing {
+            $0.rect(x, y - 2, w, 12, Pal.ink)
+            $0.rect(x + 1, y - 1, 10, 10, Pal.index("O"))
+            $0.text("E", x + 4, y + 1, [Pal.ink], outline: nil)
+            $0.text(label, x + 14, y + 1, [Pal.white], outline: nil)
+        }
     }
 
     func drawDialogue() {

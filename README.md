@@ -8,7 +8,7 @@ everything in this repository: the engine, the game, every pixel, every note of 
 There are no asset files. No PNGs, no WAVs, no fonts and no game engine. The images in `docs/` are
 screenshots. It runs as a native Mac app and [in the browser](#play-it-in-a-browser).
 
-![Gameplay: meadow, shrine, snowfield and boss fight](docs/gameplay.gif)
+![Gameplay: autumn woods, a bridge at dusk, snowfield and boss fight](docs/gameplay.gif)
 
 The Great Lantern has gone cold and the nights are getting longer. Cross a procedurally generated island, win back
 three embers from three shrines, and relight it before the Hollow King stops you.
@@ -20,7 +20,7 @@ three embers from three shrines, and relight it before the Hollow King stops you
 
 ## Play it in a browser
 
-The same Swift code also compiles to WebAssembly. Everything, art and music included, is a download of about 175 KB
+The same Swift code also compiles to WebAssembly. Everything, art and music included, is a download of about 220 KB
 compressed.
 
 The playable page is in `docs/`. To publish it on GitHub Pages, open the repository's **Settings → Pages**, choose
@@ -100,9 +100,17 @@ Every game starts on a new random island. Its number is on the title screen, so 
 
 ## What the AI built
 
-**A software renderer.** The game draws a 384x216 view as palette indices. Water moves by cycling palette
-entries. Lamps, dusk and night are a per-pixel light buffer that relights the palette. The world, the player and the interface are separate layers, so the camera can glide between
-game pixels at any refresh rate. A frame takes about a millisecond to simulate and draw on one core.
+**A software renderer.** The game draws a 384x216 view as palette indices, then lights every pixel on the CPU. There is
+no GPU code. The world, the player and the interface are separate layers, so the camera can glide between game pixels at
+any refresh rate. Drawing a frame takes about 4 ms on one core.
+
+- **Sun and moon.** Everything casts a shadow in its own shape. Shadows point west at sunrise, shrink toward noon and
+  stretch east by evening. Clouds drift over the land, and the moon casts fainter shadows.
+- **Lamps.** Torches along the paths light at dusk and go out at dawn. They, the windows, your lantern and every
+  fireball light up what is around them, and trees, walls and monsters block that light.
+- **Water.** It deepens away from the shore, with rolling foam, ripples, glints and reflections. It is murky in the fen
+  and pale in the snow.
+- **Mist.** It settles over the fen and the water, is thickest at dawn, and glows around lamps. Treetops stand out of it.
 
 **Art written as text.** Characters and monsters are typed out, one character per pixel:
 
@@ -116,7 +124,7 @@ game pixels at any refresh rate. A frame takes about a millisecond to simulate a
 ..KckFKFFKFkUK..
 ```
 
-Trees, rocks, houses and terrain are painted by code. The ground is coloured per pixel from noise-warped tile
+Trees, rocks, houses, ruins and terrain are painted by code, with several species and shapes in every land. The ground is coloured per pixel from noise-warped tile
 boundaries, which is why the coastlines do not look like a grid.
 
 **A synthesizer.** Pulse, triangle and noise voices with an echo, plus a small tracker with five songs that follow the

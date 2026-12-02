@@ -41,6 +41,51 @@ extension Game {
         }
     }
 
+    /// The king burns up from within.
+    func drawFallenKing(_ cx: Int, _ cy: Int) {
+        let t = Float(phaseTicks) / Float(Self.sunBursts), p = fallenKing.pos
+        let x = Int(p.x.rounded()) - cx, y = Int(p.y.rounded()) - cy
+        let s = ProjectileArt.burning(MonsterArt.king, t)
+        canvas.stand(at: y)
+        lighting.contact(x, y, 14, 3)
+        canvas.blit(s, x - s.width / 2, y - s.height + 1 - Int(fallenHeight.rounded()))
+        canvas.foot = Canvas.flat
+    }
+
+    /// The light that was inside him, until it rests in the lantern, and the morning it brings.
+    func drawSun(_ cx: Int, _ cy: Int) {
+        let gold = RGB(1.0, 0.80, 0.42), t = Float(phaseTicks), turn = Float(tick) * 0.012
+        if phase == .kingFalls {
+            let (pos, ground) = sun, since = t - Float(Self.sunBursts)
+            let building = smoothstep(0, Float(Self.sunBursts), t), gone = smoothstep(0, 90, since)
+            lights.append(Light(pos: ground, radius: lerp(92, 250, building), color: RGB.mix(Light.violet, Light.lantern, building),
+                                strength: lerp(1.3, 2.2, building)))
+            // Beams come from his body, not his feet.
+            let swell: Float = since < 0 ? building * building : 1 + 0.5 * smoothstep(0, 12, since) * (1 - gone)
+            lighting.addBeams(pos, radius: 60 + 220 * building, turn: turn, color: gold, strength: 1.8 * swell * (1 - gone * 0.75),
+                              haze: 0.42 * swell * (1 - gone * 0.75))
+            if since >= 0 { spread(ground, since, speed: 4.2, fadeBy: 95, gold) }
+            // It shows through him before it is free.
+            let inside = 8 * smoothstep(50, Float(Self.sunBursts), t), landing = smoothstep(Float(Self.sunLeaves), Float(Self.sunLands), t)
+            let radius = lerp(inside + 7 * smoothstep(0, 14, since), 6, landing)
+            guard radius > 1 else { return }
+            let s = ProjectileArt.sun(radius: radius, age: tick)
+            canvas.glowing { $0.blit(s, Int(pos.x.rounded()) - cx - s.width / 2, Int(pos.y.rounded()) - cy - s.height / 2) }
+        } else if phase == .victory {
+            let fade = 1 - smoothstep(40, 230, t)
+            // Picks up where the flying sun's beams left off.
+            let power = lerp(0.25, 1, smoothstep(0, 24, t)) * fade
+            lighting.addBeams(lanternPos - Vec2(0, 42), radius: 280, turn: turn, color: gold, strength: 1.8 * power, haze: 0.42 * power)
+            spread(lanternPos, t, speed: 2.6, fadeBy: 170, gold)
+        }
+    }
+
+    /// A wave of light rolling outward over the ground.
+    private func spread(_ p: Vec2, _ age: Float, speed: Float, fadeBy: Float, _ color: RGB) {
+        let power = smoothstep(0, 8, age) * (1 - smoothstep(fadeBy * 0.35, fadeBy, age))
+        lighting.addRing(p, radius: age * speed, width: 26 + age * 0.35, color: color, strength: 2.4 * power, haze: 0.35 * power)
+    }
+
     private static let sparks = Set(Pal.ramp("oOyYvV"))
 
     func drawParticles(_ cx: Int, _ cy: Int) {

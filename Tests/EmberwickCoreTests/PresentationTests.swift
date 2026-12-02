@@ -128,6 +128,39 @@ final class PresentationTests: XCTestCase {
         }
     }
 
+    /// The ending is bright, but it must swell and fade. Nothing may flash.
+    func testTheKingFallsWithoutFlashing() {
+        let g = Game(seed: 7)
+        g.enter(.playing)
+        g.beginBoss()
+        for _ in 0..<200 { g.player.hp = g.player.maxHP; g.update(Input()) }
+        // Both may fall in the same step. The player wins.
+        g.enemies[g.enemies.firstIndex { $0.kind == .king }!].hp = 0
+        g.player.hp = 0
+        g.update(Input())
+        XCTAssertEqual(g.phase, .kingFalls)
+        func brightness() -> Double {
+            g.render()
+            let sum = g.layers.back.reduce(0) { $0 + Int($1 >> 16 & 255) + Int($1 >> 8 & 255) + Int($1 & 255) }
+            return Double(sum) / Double(g.layers.back.count * 3)
+        }
+        let watched = [0...5, 146...156, 225...282, 500...508]
+        var last: Double? = brightness()
+        for i in 1..<560 {
+            g.update(Input())
+            // Drawing is slow in debug builds, so watch only where one part hands over to the next.
+            guard watched.contains(where: { $0.contains(i) }) else { last = nil; continue }
+            let now = brightness()
+            if let last { XCTAssertLessThan(abs(now - last), 4, "the view flashes at step \(i)") }
+            last = now
+        }
+        XCTAssertEqual(g.phase, .victory)
+        XCTAssertEqual(g.timeOfDay, 0.30, accuracy: 0.001)
+        g.update(Input(held: .confirm))
+        XCTAssertEqual(g.phase, .playing)
+        XCTAssertEqual(g.player.hp, g.player.maxHP)
+    }
+
     func testBendingKeepsTheRootsStill() {
         let grass = Scenery.tallGrass[.meadow]![0]
         func draw(_ bend: Float) -> [[UInt8]] {

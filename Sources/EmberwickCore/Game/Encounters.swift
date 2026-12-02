@@ -91,6 +91,7 @@ extension Game {
     func beginBoss() {
         bossActive = true
         bossIntro = 150
+        bossNight = true
         dismissEnemies()
         player.hp = player.maxHP
         let e = spawn(.king, biome: .meadow, at: world.village.center + Vec2(0, -70))

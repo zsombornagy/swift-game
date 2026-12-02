@@ -1,4 +1,4 @@
-public enum Phase: Sendable { case title, playing, dialogue, map, paused, dead, victory }
+public enum Phase: Sendable { case title, playing, dialogue, map, paused, dead, kingFalls, victory }
 
 public struct Stats: Sendable {
     public var ticks = 0
@@ -70,6 +70,10 @@ public final class Game {
     var bossActive = false
     var bossIntro = 0
     var lanternLit = false
+    /// Where the king was struck down, and how high he hovered.
+    var fallenKing = (pos: Vec2.zero, z: Float(0))
+    /// It is still the midnight he brought with him.
+    var bossNight = false
 
     // Rendering state; never read by the simulation.
     // The world is drawn a little larger than the view, in three layers (behind
@@ -149,9 +153,10 @@ public final class Game {
         case .dead:
             updateParticles()
             if phaseTicks > 70, !pressed.isDisjoint(with: [.attack, .confirm, .interact]) { respawn() }
+        case .kingFalls:
+            updateKingFalls()
         case .victory:
-            updateParticles()
-            celebrate()
+            updateVictory()
             if phaseTicks > 260, !pressed.isDisjoint(with: [.confirm, .interact]) { enter(.playing); play(.confirm) }
         }
     }
@@ -193,7 +198,7 @@ public final class Game {
 
     public var mood: Mood {
         switch phase {
-        case .title, .victory: return .title
+        case .title, .kingFalls, .victory: return .title
         default: break
         }
         if bossActive { return .boss }
@@ -208,6 +213,7 @@ public final class Game {
         case .title:
             let a = Float(tick) * 0.0025
             return world.village.center + Vec2(cos(a) * 46, sin(a) * 26 - 6)
+        case .kingFalls: return sun.ground - Vec2(0, 20)
         case .victory: return lanternPos - Vec2(0, 20)
         default: return player.pos - Vec2(0, 8)
         }
@@ -217,7 +223,7 @@ public final class Game {
     /// Runs every step, even during hit-stop and dialogue, so it never jerks.
     private func updateCamera() {
         guard phase != .paused && phase != .map else { return }
-        let stiffness: Float = phase == .victory ? 0.04 : 0.17
+        let stiffness: Float = phase == .victory || phase == .kingFalls ? 0.04 : 0.17
         let pull = (cameraTarget - camera) * (stiffness * stiffness)
         cameraVelocity = (cameraVelocity + pull) * (1 / (1 + 2 * stiffness + stiffness * stiffness))
         camera += cameraVelocity
@@ -230,7 +236,7 @@ public final class Game {
         previousPlayerPos = player.pos
     }
 
-    private func updateAmbient() {
+    func updateAmbient() {
         let keys: [(Float, RGB)] = [
             (0.00, RGB(0.24, 0.28, 0.52)), (0.18, RGB(0.26, 0.30, 0.54)), (0.25, RGB(0.66, 0.56, 0.72)),
             (0.30, RGB(1.00, 0.82, 0.70)), (0.37, RGB(1.00, 0.98, 0.93)), (0.62, RGB(1.00, 0.98, 0.93)),
@@ -256,7 +262,7 @@ public final class Game {
         ambient = RGB.mix(ambient, target, phase == .title ? 1 : 0.03)
     }
 
-    // MARK: - Death and victory
+    // MARK: - Death
 
     private func die() {
         stats.deaths += 1
@@ -279,29 +285,10 @@ public final class Game {
         if bossActive { timeOfDay = 0.36 }
         bossActive = false
         bossIntro = 0
+        bossNight = false
         lastBiome = .meadow
         enter(.playing)
         snapCamera()
         showBanner("The lantern calls you back", "")
-    }
-
-    func win() {
-        lanternLit = true
-        bossActive = false
-        timeOfDay = 0.30
-        projectiles.removeAll()
-        for e in enemies { burst(e.body, "Yyoo", count: 12, speed: 1.5) }
-        enemies.removeAll()
-        play(.victory)
-        enter(.victory)
-    }
-
-    private func celebrate() {
-        ambient = RGB.mix(ambient, RGB(1, 0.97, 0.9), 0.02)
-        if tick % 5 == 0 {
-            let p = lanternPos + Vec2(rng.range(-8, 8), -48)
-            particles.append(Particle(pos: p, vel: Vec2(rng.range(-0.8, 0.8), rng.range(-1.2, -0.3)), life: 90, maxLife: 90,
-                                      ramp: Pal.ramp("WYyOo"), size: 2))
-        }
     }
 }

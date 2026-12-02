@@ -1,7 +1,7 @@
 /// Draws the current state of a `Game`. Nothing here feeds back into the
 /// simulation, so tests can skip rendering entirely.
 extension Game {
-    private enum Drawable { case prop(Int), enemy(Int), npc(Int), pickup(Int), player }
+    private enum Drawable { case prop(Int), enemy(Int), npc(Int), pickup(Int), player, fallenKing }
 
     public func render() {
         ui.clear()
@@ -28,12 +28,14 @@ extension Game {
         // Trails lie behind whatever leaves them.
         drawParticles(cx, cy)
         drawProjectiles(cx, cy)
+        drawSun(cx, cy)
         drawWeather(cx, cy)
         drawPrompt(cx, cy)
         swap(&canvas, &frontCanvas)
 
         switch phase {
         case .title: drawTitle()
+        case .kingFalls: break
         case .victory: drawVictory()
         default:
             drawHUD()
@@ -104,7 +106,9 @@ extension Game {
             // The king floats above the rooftops; hiding behind one is unfair.
             list.append((enemies[i].pos.y + (enemies[i].kind == .king ? 64 : 0), .enemy(i)))
         }
-        if !bossActive { for i in npcs.indices { list.append((npcs[i].pos.y, .npc(i))) } }
+        if phase == .kingFalls && phaseTicks < Self.sunBursts { list.append((fallenKing.pos.y + 64, .fallenKing)) }
+        // After the fight, villagers come back with the light.
+        if !bossActive { for i in npcs.indices where npcs[i].pos.distance(to: lanternPos) < dawnReach { list.append((npcs[i].pos.y, .npc(i))) } }
         for i in pickups.indices { list.append((pickups[i].pos.y, .pickup(i))) }
         if playerVisible { list.append((player.pos.y, .player)) }
         list.sort { $0.y < $1.y }
@@ -122,6 +126,7 @@ extension Game {
             case .enemy(let i): drawEnemy(enemies[i], cx, cy)
             case .npc(let i): drawNPC(npcs[i], cx, cy, prompted: prompted == i)
             case .pickup(let i): drawPickup(pickups[i], cx, cy)
+            case .fallenKing: drawFallenKing(cx, cy)
             case .player:
                 swap(&canvas, &playerCanvas)
                 drawPlayer(cx, cy)

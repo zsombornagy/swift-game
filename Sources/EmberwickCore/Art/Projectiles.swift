@@ -1,6 +1,39 @@
 /// Things in flight. They are painted afresh for the way they fly, so that a
 /// tail always points back to where it came from. `age` drives the flutter.
 enum ProjectileArt {
+    /// A small sun: white inside, with short flames licking around the rim.
+    static func sun(radius: Float, age: Int) -> Sprite {
+        let n = Int(radius * 2) + 14, c = Float(n) / 2 - 0.5, t = Float(age)
+        var s = Sprite(width: n, height: n)
+        let colors = Pal.ramp("WYyO")
+        for y in 0..<n {
+            for x in 0..<n {
+                let dx = Float(x) - c, dy = Float(y) - c, a = atan2(dy, dx)
+                let rim = radius + sin(a * 6 + t * 0.07) * 1.6 + sin(a * 9 - t * 0.11) * 1.1
+                let d = (dx * dx + dy * dy).squareRoot() / rim
+                if d < 1 { s[x, y] = colors[d < 0.55 ? 0 : d < 0.74 ? 1 : d < 0.88 ? 2 : 3] }
+            }
+        }
+        return s.outlined(Pal.index("o"))
+    }
+
+    /// `s` burning up from the middle outward. At `t` 0 it is whole, at 1 nothing is left.
+    static func burning(_ s: Sprite, _ t: Float) -> Sprite {
+        var out = s
+        let noise = Noise(seed: 61), cx = Float(s.width) / 2, cy = Float(s.height) / 2, hot = Pal.ramp("WYyOo")
+        for y in 0..<s.height {
+            for x in 0..<s.width where s[x, y] != 0 {
+                let dx = (Float(x) - cx) / cx, dy = (Float(y) - cy) / cy
+                let far = min(1, (dx * dx + dy * dy).squareRoot()) * 0.45 + noise.value(Float(x) * 0.3, Float(y) * 0.3) * 0.55
+                // Each pixel catches fire once, glows for a while and is gone.
+                let burnt = (t * 1.15 - 0.1 - far * 0.75) / 0.4
+                if burnt >= 1 { out[x, y] = 0 }
+                else if burnt > 0 { out[x, y] = hot[4 - min(4, Int(burnt * 5))] | Pal.glowBit }
+            }
+        }
+        return out
+    }
+
     private static let fire = Pal.ramp("oOyYW")
     private static let hush = Pal.ramp("pvVW")
 

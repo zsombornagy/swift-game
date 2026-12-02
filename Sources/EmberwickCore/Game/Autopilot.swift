@@ -22,7 +22,7 @@ public struct Autopilot {
             return Input(held: g.phaseTicks % 24 == 0 ? .interact : [])
         case .dead: return Input(held: tap ? .confirm : [])
         case .map, .paused: return Input(held: tap ? .pause : [])
-        case .victory: return Input()
+        case .kingFalls, .victory: return Input()
         case .playing: break
         }
         return fight(g) ?? travel(g)

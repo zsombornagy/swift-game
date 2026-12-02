@@ -1,6 +1,6 @@
 public enum Sound: CaseIterable, Sendable {
     case swing, hit, kill, hurt, roll, step, cut, coin, heal, chest, talk, blip, confirm
-    case shoot, clink, squeak, charge, thud, gate, summon, fanfare, roar, death, victory
+    case shoot, clink, squeak, charge, thud, gate, summon, fanfare, roar, death, unravel, sunburst, victory
 }
 
 /// Software synthesizer for effects and music. Pull-based and single-threaded:
@@ -112,6 +112,15 @@ public struct Synth {
         case .roar: return [v(.noise, 900, 150, 1100, 0.5), v(.pulse(0.5), 95, 38, 1100, 0.45), v(.pulse(0.25), 101, 41, 1100, 0.3)]
         case .death: return [v(.pulse(0.25), 440, 415, 220, 0.3), v(.pulse(0.25), 349, 330, 220, 0.3, at: 200),
                              v(.pulse(0.25), 262, 98, 900, 0.3, at: 400)]
+        case .unravel:
+            // Climbs faster and louder until the burst.
+            return (0..<20).map { k in
+                let t = Float(k) / 20, f: Float = 131 * pow(2, Float([0, 4, 7, 12][k % 4] + k / 4 * 5) / 12)
+                return v(.triangle, f, f * 1.02, 420, 0.08 + 0.22 * t, at: 300 + Int(2150 * (1 - (1 - t) * (1 - t))))
+            }
+        case .sunburst:
+            return [v(.noise, 7000, 120, 1900, 0.5), v(.triangle, 110, 28, 1700, 0.9)]
+                + [262, 392, 523, 659, 1047].map { v(.pulse(0.25), $0, $0, 2200, 0.1) }
         case .victory: return arpeggio([262, 330, 392, 523, 659, 784, 1047, 1319, 1568], 120, 900, 0.24)
         }
     }

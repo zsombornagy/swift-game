@@ -238,8 +238,8 @@ extension Game {
             let missing = 1 - Float(player.hp) / Float(player.maxHP)
             if rng.chance(0.04 + missing * 0.28) { drop(.heart, at: e.pos) }
         }
-        let kingDied = enemies.contains { $0.kind == .king && $0.hp <= 0 }
+        let king = enemies.first { $0.kind == .king && $0.hp <= 0 }
         enemies.removeAll { $0.hp <= 0 }
-        if kingDied { win() }
+        if let king { kingFalls(king) }
     }
 }

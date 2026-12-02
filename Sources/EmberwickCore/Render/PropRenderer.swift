@@ -89,7 +89,10 @@ extension Game {
             if ambient.g < 0.93 { for l in house.lights { glow(Float(l.x - 12), 22, 54, l.color, 1.15) } }
             if let from = house.smoke { smoke(foot + Vec2(Float(from.x - 12), Float(from.y + 18 - house.sprite.height)), seed: id, size: 1) }
         case .greatLantern:
-            block(11)
+            // The sun settles inside it, so its shadow narrows away as that comes near.
+            let solid = phase == .kingFalls ? 1 - smoothstep(Float(Self.sunLeaves), Float(Self.sunLeaves + 25), Float(phaseTicks))
+                : phase == .victory ? smoothstep(0, 30, Float(phaseTicks)) : 1
+            if solid > 0 { block(11 * solid) }
             if lanternLit { glow(0, -4, 250, Light.lantern, 2.2) }
             else {
                 let n = phase == .title ? 3 : player.embers.count

@@ -157,6 +157,45 @@ struct Lighting {
         }
     }
 
+    /// Runs `amount` for every point of the lamp grid within `r` of `p`, and adds
+    /// that much light and glowing haze. `amount` gets the offset and the distance.
+    private mutating func pour(_ p: Vec2, _ r: Float, _ color: RGB, _ strength: Float, _ haze: Float, _ amount: (Float, Float, Float) -> Float) {
+        let cx = p.x - Float(originX & ~1), cy = p.y - Float(originY & ~1)
+        let x0 = max(0, Int((cx - r) / 2)), x1 = min(columns - 1, Int((cx + r) / 2) + 1)
+        let y0 = max(0, Int((cy - r) / 2)), y1 = min(rows - 1, Int((cy + r) / 2) + 1)
+        guard x0 <= x1, y0 <= y1, strength > 0 else { return }
+        var add = color.simd * strength
+        add.w = haze
+        for y in y0...y1 {
+            for x in x0...x1 {
+                let dx = Float(x * 2) - cx, dy = Float(y * 2) - cy
+                let d = (dx * dx + dy * dy).squareRoot()
+                guard d < r else { continue }
+                let a = amount(dx, dy, d)
+                if a > 0 { grid[y * columns + x] += add * a }
+            }
+        }
+    }
+
+    /// Shafts of light in all directions, turning slowly as `turn` grows.
+    mutating func addBeams(_ p: Vec2, radius r: Float, turn: Float, color: RGB, strength: Float, haze: Float) {
+        pour(p, r, color, strength, haze) { dx, dy, d in
+            let a = atan2(dy, dx), fall = 1 - d * d / (r * r)
+            let wave: Float = sin(a * 7 + turn) * 0.6 + sin(a * 4 - turn * 1.3) * 0.5
+            // They grow out of one glow in the middle.
+            let core = max(0, 1 - d / 36)
+            return fall * max(core, smoothstep(0.05, 0.85, wave))
+        }
+    }
+
+    /// A circle of light on the ground, `width` to each side of `radius`.
+    mutating func addRing(_ p: Vec2, radius: Float, width: Float, color: RGB, strength: Float, haze: Float) {
+        pour(p, radius + width, color, strength, haze) { _, _, d in
+            let u = (d - radius) / width, f = 1 - u * u
+            return f > 0 ? f * f : 0
+        }
+    }
+
     /// Doubles the lamp grid to full size. Call once everything has been added.
     mutating func finish() {
         let ox = originX & 1, oy = originY & 1, w = width, h = height, c = columns

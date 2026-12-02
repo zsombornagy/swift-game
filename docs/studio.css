@@ -40,6 +40,9 @@ canvas { image-rendering: pixelated; }
 #entries canvas { width: 28px; height: 28px; object-fit: contain; flex: none; }
 .changed::after { content: "•"; color: var(--gold); margin-left: auto; }
 #parts button { display: flex; flex-direction: column; align-items: center; gap: .2rem; font-size: .75rem; padding: .3rem; background: var(--ground); color: var(--ink); }
+/* Beside the name, so that the sheet below stays where it is. */
+#parts button { position: relative; }
+#parts .changed::after { position: absolute; top: 0; right: .3rem; margin: 0; color: var(--ink); font-size: 1.1rem; }
 #parts [aria-current=true] { outline: 3px solid var(--gold); }
 #parts canvas { height: 40px; max-width: 72px; object-fit: contain; }
 #parts { max-height: 9.5rem; overflow: auto; padding: 4px; flex: none; }

@@ -1,6 +1,6 @@
 /// Shrines, lamps and ruins.
 extension Scenery {
-    static let gate = Sprite("""
+    static let gate = skin("gate", Sprite("""
     K.....K.
     Kv...KvK
     KVK..KVK
@@ -18,9 +18,9 @@ extension Scenery {
     KpKKKppK
     .KpppppK
     ..KKKKK.
-    """, mirrored: true)
+    """, mirrored: true))
 
-    static let greatLantern: Sprite = {
+    static let greatLantern: Sprite = skin("greatLantern", {
         var s = Sprite(width: 34, height: 66)
         let stone = Pal.ramp("nNsS"), brass = Pal.ramp("boOy")
         func slab(_ y: Int, _ h: Int, _ half: Int) {
@@ -47,9 +47,9 @@ extension Scenery {
         s.fill(8, 7, 18, 2, brass[3])
         for k in 0..<6 { s.fill(10 + k, 6 - k, 14 - 2 * k, 1, brass[k & 1 == 0 ? 2 : 1]) }
         return s.outlined()
-    }()
+    }())
 
-    static let lamp: Sprite = {
+    static let lamp: Sprite = skin("lamp", {
         var s = Sprite(width: 10, height: 27)
         let wood = Pal.ramp("dbB"), iron = Pal.ramp("knNs")
         s.fill(4, 8, 2, 18, wood[1])
@@ -62,9 +62,9 @@ extension Scenery {
         s.fill(2, 2, 1, 2, iron[2]); s.fill(7, 2, 1, 2, iron[1])
         s.fill(4, 13, 2, 1, iron[2])
         return s.outlined()
-    }()
+    }())
 
-    static let ruins: [Sprite] = (0..<6).map { v in
+    static let ruins: [Sprite] = skin("ruins", (0..<6).map { v in
         var rng = RNG(seed: UInt64(v + 300))
         let r = Pal.ramp("knNsS")
         var s = Sprite(width: 18, height: 32)
@@ -96,5 +96,5 @@ extension Scenery {
             if s[x, y] != 0 { s[x, y] = moss[rng.int(0..<2)]; if s[x + 1, y] != 0 { s[x + 1, y] = moss[0] } }
         }
         return s.outlined()
-    }
+    })
 }

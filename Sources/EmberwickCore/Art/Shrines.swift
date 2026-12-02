@@ -211,7 +211,7 @@ struct ShrineArt {
     // MARK: - Furniture
 
     /// A bowl on a carved block, for the ember to float over.
-    static let altars: [Biome: Sprite] = {
+    static let altars: [Biome: Sprite] = skin("altars", {
         let art = Sprite("""
         ...KKKKKKKKKK
         .KKSSSSSSSSSS
@@ -237,9 +237,9 @@ struct ShrineArt {
         """, mirrored: true)
         func dress(_ stone: String, _ inlay: String) -> Sprite { Scenery.recolor(art, Remap("SsNnV", stone + inlay)) }
         return [.autumn: dress("J987", "O"), .fen: dress("sDzm", "l"), .snow: dress("ZXxE", "C")]
-    }()
+    }())
 
-    static let brazier: Sprite = Sprite("""
+    static let brazier: Sprite = skin("brazier", Sprite("""
     KKKKKKKK
     KOyYyOOo
     KNssNNNn
@@ -251,7 +251,7 @@ struct ShrineArt {
     ..KnK.KN
     .KnK..KN
     .KK...KK
-    """, mirrored: true)
+    """, mirrored: true))
 
     /// Eight signs, carved into the floor. They light up as the shrine is cleansed.
     static let runes: [[String]] = [

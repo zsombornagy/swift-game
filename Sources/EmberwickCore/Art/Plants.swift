@@ -16,7 +16,7 @@ extension Scenery {
     /// Every land has six grasses, and each is drawn four times.
     static let grassSpecies = 6, grassDrawings = 4
 
-    static let tallGrass: [Biome: [Sprite]] = {
+    static let tallGrass: [Biome: [Sprite]] = skin("tallGrass", {
         let species: [Biome: [Grass]] = [
             .meadow: [
                 Grass(ramp: "GhwHl", height: 9..<15),
@@ -59,10 +59,10 @@ extension Scenery {
             }
         }
         return out
-    }()
+    }())
 
     /// What a sword leaves behind.
-    static let stubble: [Biome: Sprite] = {
+    static let stubble: [Biome: Sprite] = skin("stubble", {
         var out: [Biome: Sprite] = [:]
         for (b, ramp) in [(Biome.meadow, "Ghl"), (.autumn, "baT"), (.fen, "mMQ"), (.snow, "NsT")] {
             var rng = RNG(seed: 12), s = Sprite(width: 18, height: 10)
@@ -75,7 +75,7 @@ extension Scenery {
             out[b] = s
         }
         return out
-    }()
+    }())
 
     /// Two or three clumps at different depths, so that a field has no rows.
     private static func meadowPatch(_ g: Grass, drawing: Int, _ rng: inout RNG) -> Sprite {
@@ -126,7 +126,7 @@ extension Scenery {
         }
     }
 
-    static let flowers: [Sprite] = (0..<12).map { v in
+    static let flowers: [Sprite] = skin("flowers", (0..<12).map { v in
         let c = Pal.ramp(["PRy", "WSy", "VvY", "yOr", "CcW", "WPR"][v % 6])
         var s = Sprite(width: 16, height: 10)
         for (x, y) in v < 6 ? [(3, 3), (10, 1), (7, 6)] : [(2, 1), (6, 3), (12, 2), (9, 6), (4, 6)] {
@@ -136,7 +136,7 @@ extension Scenery {
             s[x, y] = c[2]
         }
         return s
-    }
+    })
 
     /// Two red ones with white spots, and a clump of brown ones.
     private static let toadstools = Sprite("""
@@ -168,14 +168,14 @@ extension Scenery {
     ..KSsK.KsK.KSsK.
     .hKKKKhKKhhKKKKh
     """)
-    static let mushrooms: [Biome: [Sprite]] = {
+    static let mushrooms: [Biome: [Sprite]] = skin("mushrooms", {
         let pale = recolor(toadstools, Remap("PRWr", "TtSB")), dim = Remap("h", "M"), dry = Remap("h", "a")
         return [.meadow: [pale, clump],
                 .autumn: [recolor(toadstools, dry), recolor(clump, dry)],
                 .fen: [recolor(clump, Remap("hbBtT", "MpvVP")), recolor(toadstools, dim)]]
-    }()
+    }())
 
-    static let reeds: [Sprite] = (0..<4).map { v in
+    static let reeds: [Sprite] = skin("reeds", (0..<4).map { v in
         var rng = RNG(seed: UInt64(v + 400))
         var s = Sprite(width: 16, height: 22)
         for i in 0..<7 {
@@ -184,9 +184,9 @@ extension Scenery {
             if h > 13 { s.fill(x, 21 - h, 1, 1, Pal.index("t")); s.fill(x, 22 - h, 1, 4, Pal.index("b")); s.fill(x + 1, 22 - h, 1, 4, Pal.index("d")) }
         }
         return s
-    }
+    })
 
-    static let lilies: [Sprite] = (0..<4).map { v in
+    static let lilies: [Sprite] = skin("lilies", (0..<4).map { v in
         var s = Sprite(width: 16, height: 14)
         for (k, p) in [(5, 4, 4), (11, 9, 3), (3, 11, 2)].enumerated() where k <= v || k == 0 {
             for y in -p.2...p.2 {
@@ -203,5 +203,5 @@ extension Scenery {
             for (x, y, k) in [(4, 3, 0), (6, 3, 0), (5, 2, 1), (5, 3, 2), (5, 4, 0), (3, 2, 0), (7, 2, 0)] { s[x, y] = c[k] }
         }
         return s
-    }
+    })
 }

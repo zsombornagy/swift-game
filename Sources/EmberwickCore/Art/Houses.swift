@@ -9,7 +9,11 @@ struct House: Sendable {
 /// One house for every villager, in the order of `NPC.Role`, a barn, and a trader's hut for every land.
 /// All are 72 pixels wide and stand on the bottom row of a 76 pixel drawing.
 extension Scenery {
-    static let houses: [House] = [elderHall(), smithy(), bakery(), cottage(), barn()] + Biome.allCases.map { hut($0) }
+    static let houses: [House] = {
+        var all = [elderHall(), smithy(), bakery(), cottage(), barn()] + Biome.allCases.map { hut($0) }
+        for (i, s) in skin("houses", all.map { $0.sprite }).enumerated() { all[i].sprite = s }
+        return all
+    }()
     /// The ones before it stand in the village.
     static let firstHut = 5
 

@@ -1,7 +1,7 @@
 /// Boulders and loose stones, in the stone of each land.
 extension Scenery {
     /// Fourteen arrangements, from a single boulder to a scatter of stones.
-    static let rocks: [Biome: [Sprite]] = {
+    static let rocks: [Biome: [Sprite]] = skin("rocks", {
         // Center, base, half width and half height of each stone, back to front.
         let layouts: [[(x: Int, base: Int, w: Float, h: Float)]] = [
             [(15, 27, 11, 9.5)], [(15, 27, 10, 8)], [(14, 27, 9, 10)],
@@ -25,7 +25,7 @@ extension Scenery {
             }
         }
         return out
-    }()
+    }())
 
     /// A block cut by random planes. Every cut is one flat face, shaded by how
     /// squarely it meets the light, which is what makes it look hewn.

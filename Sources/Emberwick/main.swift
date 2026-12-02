@@ -3,6 +3,25 @@ import EmberwickCore
 import Foundation
 
 let options = Options(Array(CommandLine.arguments.dropFirst()))
+
+if options.exportTheme {
+    FileHandle.standardOutput.write(Data(Theme.template()))
+    exit(0)
+}
+if !options.themes.isEmpty {
+    var text: [UInt8] = []
+    for file in options.themes {
+        guard let data = FileManager.default.contents(atPath: file) else {
+            FileHandle.standardError.write(Data("Cannot read \(file)\n".utf8))
+            exit(2)
+        }
+        text += Array(data) + [10, 10]
+    }
+    Theme.current = Theme(text)
+    Theme.drawEverything()
+    for p in Theme.current.problems { FileHandle.standardError.write(Data("Theme: \(p)\n".utf8)) }
+}
+
 let game = Game(seed: options.seed, size: options.size)
 var autopilot = Autopilot()
 

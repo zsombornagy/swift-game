@@ -9,6 +9,8 @@ struct Options {
     var headlessDir: String?
     var frames = 600
     var every = 60
+    var themes: [String] = []
+    var exportTheme = false
 
     static let usage = """
     Emberwick
@@ -17,6 +19,8 @@ struct Options {
       --size N         Width of the map in tiles, 112 to 512 (default 384)
       --demo           Let the autopilot play
       --cheats         Number keys jump around the game; the pause screen lists them
+      --theme FILE     Change the look and the music. Repeat it to layer several; the last one wins
+      --export-theme   Print the game's own colors, drawings and songs as a theme
       --mute           Start without sound (N toggles in game)
 
     Headless capture, no window needed:
@@ -42,6 +46,10 @@ struct Options {
             case "--demo": demo = true
             case "--mute": mute = true
             case "--cheats": cheats = true
+            case "--theme":
+                guard let f = it.next() else { fail("--theme needs a file") }
+                themes.append(f)
+            case "--export-theme": exportTheme = true
             case "--frames": frames = number(a)
             case "--every": every = max(1, number(a))
             case "--capture":

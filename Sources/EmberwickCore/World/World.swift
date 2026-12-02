@@ -25,6 +25,15 @@ enum Biome: Int, CaseIterable, Sendable {
         case .snow: "Rimefell"
         }
     }
+    /// What the source and themes call it.
+    var key: String {
+        switch self {
+        case .meadow: "meadow"
+        case .autumn: "autumn"
+        case .fen: "fen"
+        case .snow: "snow"
+        }
+    }
     var ground: Ground {
         switch self {
         case .meadow: .meadow

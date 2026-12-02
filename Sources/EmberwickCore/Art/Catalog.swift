@@ -11,6 +11,26 @@ public final class Catalog {
         /// How many versions there are, and how many steps of 1/60 s an animation takes.
         public let looks: Int, steps: Int
         let draw: (_ look: Int, _ step: Int) -> Sprite
+
+        /// The drawings it is made of, as themes call them, from `code`: `Scenery.trees[.meadow]` is `trees.meadow`.
+        /// Some name a whole set, such as `hero`, and some name code that draws, which no theme can replace.
+        public var parts: [String] {
+            var out: [String] = [], word: [UInt8] = []
+            for c in Array(code.utf8) + [UInt8(ascii: ",")] {
+                switch c {
+                case UInt8(ascii: ","):
+                    // Without the type in front.
+                    if let first = word.first, first < 97, let dot = word.firstIndex(of: UInt8(ascii: ".")) { word.removeFirst(dot + 1) }
+                    out.append(String(decoding: word, as: UTF8.self))
+                    word = []
+                case UInt8(ascii: "["): if word.last != UInt8(ascii: ".") { word.append(UInt8(ascii: ".")) }
+                case UInt8(ascii: "."): if word.last != UInt8(ascii: ".") { word.append(c) }
+                case UInt8(ascii: "]"), UInt8(ascii: " "): break
+                default: word.append(c)
+                }
+            }
+            return out
+        }
     }
 
     public private(set) var entries: [Entry] = []
@@ -46,11 +66,11 @@ public final class Catalog {
     }
 
     private func add(_ name: String, _ code: String, _ sprites: [Biome: [Sprite]]) {
-        for b in Biome.allCases { if let set = sprites[b] { add(Self.land(b) + " " + name, code + "[." + Self.key(b) + "]", set) } }
+        for b in Biome.allCases { if let set = sprites[b] { add(Self.land(b) + " " + name, code + "[." + b.key + "]", set) } }
     }
 
     private func add(_ name: String, _ code: String, _ sprites: [Biome: Sprite]) {
-        for b in Biome.allCases { if let s = sprites[b] { add(Self.land(b) + " " + name, code + "[." + Self.key(b) + "]", [s]) } }
+        for b in Biome.allCases { if let s = sprites[b] { add(Self.land(b) + " " + name, code + "[." + b.key + "]", [s]) } }
     }
 
     /// An animation, drawn with its foot at the bottom middle of a small canvas.
@@ -70,7 +90,6 @@ public final class Catalog {
     }
 
     private static func land(_ b: Biome) -> String { b == .autumn ? "Cinderwood" : b.name }
-    private static func key(_ b: Biome) -> String { b == .meadow ? "meadow" : b == .autumn ? "autumn" : b == .fen ? "fen" : "snow" }
 
     // MARK: - People
 
@@ -105,10 +124,10 @@ public final class Catalog {
             p.rollDir = Vec2(1, 0)
         }
         hero("Holding an ember", "CharacterArt.heroCast", size: 40, looks: 3, steps: 90) { p, look, _ in p.holding = [.autumn, .fen, .snow][look] }
-        hero("Drinking a potion", "Game.drawDrinking", size: 34, steps: 60) { p, _, step in
+        hero("Drinking a potion", "Game.drawDrinking, CharacterArt.heroCast, ItemArt.potion", size: 34, steps: 60) { p, _, step in
             p.drinking = max(0, Player.drinkFrames - step)
         }
-        hero("Getting hurt", "Remap.flash", steps: 40) { p, _, step in p.hurtFlash = max(0, 12 - step) }
+        hero("Getting hurt", "Remap.flash, CharacterArt.hero", steps: 40) { p, _, step in p.hurtFlash = max(0, 12 - step) }
     }
 
     private func addVillagers() {
@@ -152,15 +171,15 @@ public final class Catalog {
         monster("Golem about to charge", "MonsterArt.golem", .golem, .windup, width: 36, height: 40, steps: 4)
         monster("Golem dazed", "MonsterArt.golem", .golem, .recovering, width: 36, height: 40, steps: 63)
         monster("Hollow King", "MonsterArt.king", .king, width: 50, height: 60, steps: 1)
-        live("Hollow King burning up", "ProjectileArt.burning", width: 50, height: 60, steps: 150) { g, foot, _, step in
+        live("Hollow King burning up", "ProjectileArt.burning, MonsterArt.king", width: 50, height: 60, steps: 150) { g, foot, _, step in
             let s = ProjectileArt.burning(MonsterArt.king, Float(step) / 150)
             g.canvas.blit(s, Int(foot.x) - s.width / 2, Int(foot.y) - s.height + 1)
         }
-        monster("Monster appearing", "Remap(solid:), Canvas.blit(rise:)", .husk, .spawning, steps: 60) { e, step in
+        monster("Monster appearing", "Remap(solid:), Canvas.blit(rise:), MonsterArt.husk[0]", .husk, .spawning, steps: 60) { e, step in
             e.timer = max(0, 45 - step)
             if step >= 45 { e.state = .idle }
         }
-        monster("Frozen monster", "Remap.frozen", .golem, width: 36, height: 40, steps: 1) { e, _ in e.frozen = 30 }
+        monster("Frozen monster", "Remap.frozen, MonsterArt.golem", .golem, width: 36, height: 40, steps: 1) { e, _ in e.frozen = 30 }
     }
 
     // MARK: - Things
@@ -249,7 +268,7 @@ public final class Catalog {
         add("Lily pads", "Scenery.lilies", Scenery.lilies)
         group = "Stones and ruins"
         add("boulders", "Scenery.rocks", Scenery.rocks)
-        add("ground litter", "Scenery.litter", Scenery.litter)
+        add("ground litter", "Scenery.litter.log, litter.fern, litter.pebbles", Scenery.litter)
         add("Ruins", "Scenery.ruins", Scenery.ruins)
         add("Ice floes", "Scenery.floes", Scenery.floes)
     }

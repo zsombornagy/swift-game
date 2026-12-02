@@ -166,6 +166,10 @@ extension Game {
         ui.text("Press Enter", viewWidth / 2, top + 162, Pal.ramp("YyO"), align: .center)
         ui.text("WASD move   J sword   K roll   Q potion   E talk   M map", viewWidth / 2, top + 186, Pal.ramp("s"), align: .center)
         ui.text("Island \(seed)", viewWidth / 2, top + 200, Pal.ramp("N"), align: .center)
+        let theme = Theme.current
+        if !theme.name.isEmpty {
+            ui.text(theme.name + (theme.author.isEmpty ? "" : " by " + theme.author), viewWidth / 2, top + 90, Pal.ramp("y"), align: .center)
+        }
     }
 
     func drawPause() {

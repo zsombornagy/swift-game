@@ -8,7 +8,7 @@ public enum Sound: CaseIterable, Sendable {
 public struct Synth {
     public static let sampleRate = 44_100
 
-    enum Wave { case pulse(Float), triangle, noise }
+    enum Wave { case pulse(Float), triangle, saw, noise }
 
     struct Voice {
         var wave: Wave
@@ -18,6 +18,10 @@ public struct Synth {
         var volume: Float
         var attack: Int = 60
         var delay: Int = 0
+        /// From 0, fading all the way, to 1, steady until shortly before the end.
+        var hold: Float = 0
+        /// In semitones.
+        var vibrato: Float = 0
         var age = 0
         var phase: Float = 0
         var lfsr: UInt32 = 0xACE1
@@ -27,13 +31,16 @@ public struct Synth {
             if delay > 0 { delay -= 1; return 0 }
             let t = Float(age) / Float(duration)
             age += 1
-            phase += (freq + (freqEnd - freq) * t) / Float(Synth.sampleRate)
+            var hz = freq + (freqEnd - freq) * t
+            if vibrato > 0 { hz *= 1 + vibrato * 0.0595 * sin(Float(age) * 2 * .pi * 5.5 / Float(Synth.sampleRate)) }
+            phase += hz / Float(Synth.sampleRate)
             let wrapped = phase >= 1
             if wrapped { phase -= phase.rounded(.down) }
             let s: Float
             switch wave {
             case .pulse(let duty): s = phase < duty ? 1 - duty : -duty
             case .triangle: s = (phase < 0.5 ? phase * 4 - 1 : 3 - phase * 4) * 0.9
+            case .saw: s = (phase * 2 - 1) * 0.6
             case .noise:
                 if wrapped || age == 1 {
                     lfsr = (lfsr >> 1) ^ (lfsr & 1 == 1 ? 0xB400 : 0)
@@ -41,14 +48,15 @@ public struct Synth {
                 }
                 s = held * 0.7
             }
-            let env = min(1, Float(age) / Float(attack)) * (1 - t) * (1 - t * 0.4)
-            return s * env * volume
+            var fade = (1 - t) * (1 - t * 0.4)
+            if hold > 0 { fade += (min(1, (1 - t) * 8) - fade) * hold }
+            return s * min(1, Float(age) / Float(attack)) * fade * volume
         }
         var finished: Bool { age >= duration }
     }
 
     private var voices: [Voice] = []
-    private var music = Music()
+    var music = Music()
     private var echo = [Float](repeating: 0, count: Synth.sampleRate * 3 / 10)
     private var echoPos = 0
     public var muted = false
@@ -61,6 +69,8 @@ public struct Synth {
         guard voices.count < 48 else { return }
         for v in Self.patch(s) { voices.append(v) }
     }
+
+    mutating func play(_ v: Voice) { if voices.count < 48 { voices.append(v) } }
 
     public mutating func render(_ count: Int) -> [Float] {
         var out = [Float](repeating: 0, count: count)

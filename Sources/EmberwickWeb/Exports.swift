@@ -122,12 +122,14 @@ private enum Gallery {
 @_expose(wasm, "spriteLooks") @_cdecl("spriteLooks") func spriteLooks(_ i: Int32) -> Int32 { Int32(Gallery.catalog.entries[Int(i)].looks) }
 @_expose(wasm, "spriteSteps") @_cdecl("spriteSteps") func spriteSteps(_ i: Int32) -> Int32 { Int32(Gallery.catalog.entries[Int(i)].steps) }
 
-/// Group, name and source name, one per line, ending in a zero.
+/// Group, name, source name and the parts a theme can replace, one per line, ending in a zero.
 @_expose(wasm, "spriteText") @_cdecl("spriteText")
 func spriteText(_ i: Int32) -> UnsafeMutablePointer<UInt8> {
     let e = Gallery.catalog.entries[Int(i)]
     var n = 0
-    for part in [e.group, "\n", e.name, "\n", e.code] {
+    var parts = ""
+    for p in e.parts { parts += " " + p }
+    for part in [e.group, "\n", e.name, "\n", e.code, "\n", parts] {
         for c in part.utf8 where n < 511 { Gallery.text[n] = c; n += 1 }
     }
     Gallery.text[n] = 0
@@ -152,3 +154,71 @@ func sprite(_ i: Int32, look: Int32, step: Int32) -> UnsafeMutablePointer<UInt32
 @_expose(wasm, "viewHeight") @_cdecl("viewHeight") func viewHeight() -> Int32 { Int32(Session.current.game.layers.height) }
 @_expose(wasm, "layerWidth") @_cdecl("layerWidth") func layerWidth() -> Int32 { Int32(Session.current.game.layers.layerWidth) }
 @_expose(wasm, "layerHeight") @_cdecl("layerHeight") func layerHeight() -> Int32 { Int32(Session.current.game.layers.layerHeight) }
+
+// MARK: - Themes
+
+/// Text goes in and out through one buffer, which moves when it has to grow.
+private enum Exchange {
+    nonisolated(unsafe) static var buffer = UnsafeMutablePointer<UInt8>.allocate(capacity: 1)
+    nonisolated(unsafe) static var capacity = 1, length = 0
+
+    static func reserve(_ bytes: Int) {
+        guard bytes > capacity else { return }
+        buffer.deallocate()
+        buffer = .allocate(capacity: bytes)
+        capacity = bytes
+    }
+    static func read(_ count: Int32) -> [UInt8] { Array(UnsafeBufferPointer(start: buffer, count: Int(count))) }
+    static func write(_ bytes: [UInt8]) -> UnsafeMutablePointer<UInt8> {
+        reserve(bytes.count)
+        bytes.withUnsafeBufferPointer { b in for i in 0..<b.count { buffer[i] = b[i] } }
+        length = bytes.count
+        return buffer
+    }
+}
+
+/// Where the page puts text before it calls `useTheme` or `loadSong`.
+@_expose(wasm, "textBuffer") @_cdecl("textBuffer")
+func textBuffer(bytes: Int32) -> UnsafeMutablePointer<UInt8> {
+    Exchange.reserve(Int(bytes))
+    return Exchange.buffer
+}
+/// How long the text is that the last of the functions below returned.
+@_expose(wasm, "textLength") @_cdecl("textLength") func textLength() -> Int32 { Int32(Exchange.length) }
+
+/// Has to come before anything else. Returns what is wrong with the theme, one problem per line.
+@_expose(wasm, "useTheme") @_cdecl("useTheme")
+func useTheme(count: Int32) -> UnsafeMutablePointer<UInt8> {
+    Theme.current = Theme(Exchange.read(count))
+    Theme.drawEverything()
+    var out: [UInt8] = []
+    for p in Theme.current.problems { out.append(contentsOf: p.utf8); out.append(10) }
+    return Exchange.write(out)
+}
+
+@_expose(wasm, "themeTemplate") @_cdecl("themeTemplate")
+func themeTemplate() -> UnsafeMutablePointer<UInt8> { Exchange.write(Theme.template()) }
+
+// MARK: - The music page
+
+private enum Player {
+    nonisolated(unsafe) static var jukebox = Jukebox()
+}
+
+/// Returns what is wrong with the song, or nothing.
+@_expose(wasm, "loadSong") @_cdecl("loadSong")
+func loadSong(count: Int32) -> UnsafeMutablePointer<UInt8> { Exchange.write(Array((Player.jukebox.load(Exchange.read(count)) ?? "").utf8)) }
+
+@_expose(wasm, "playSong") @_cdecl("playSong")
+func playSong(position: Int32, row: Int32, looping: Int32) { Player.jukebox.play(position: Int(position), row: Int(row), looping: looping != 0) }
+@_expose(wasm, "stopSong") @_cdecl("stopSong") func stopSong() { Player.jukebox.stop() }
+@_expose(wasm, "playNote") @_cdecl("playNote")
+func playNote(note: Int32, instrument: Int32) { Player.jukebox.audition(note: Int(note), instrument: Int(instrument)) }
+@_expose(wasm, "songPlace") @_cdecl("songPlace") func songPlace() -> Int32 { Int32(Player.jukebox.place) }
+
+@_expose(wasm, "songAudio") @_cdecl("songAudio")
+func songAudio(count: Int32) -> UnsafeMutablePointer<Float> {
+    let out = Player.jukebox.render(min(Int(count), Session.maxSamples))
+    Session.samples.update(from: out, count: out.count)
+    return Session.samples
+}

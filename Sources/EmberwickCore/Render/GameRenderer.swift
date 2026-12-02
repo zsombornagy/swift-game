@@ -60,7 +60,7 @@ extension Game {
         }
         compositor.resolve(frontCanvas, lighting: lighting, air: atmosphere.air, into: &layers.front)
         for i in ui.pixels.indices {
-            let c = Int(ui.pixels[i])
+            let c = Int(ui.pixels[i] & Pal.colorMask)
             layers.ui[i] = c == 0 ? 0 : 0xFF00_0000 | Pal.baseRGB[c]
         }
     }

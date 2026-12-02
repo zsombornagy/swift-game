@@ -29,25 +29,25 @@ struct CharacterArt: Sendable {
         }
     }
 
-    static let legsStand = Sprite("""
+    static let legsStand = skin("legsStand", Sprite("""
     ....KddKKddK....
     ....KKK..KKK....
-    """)
-    static let legsStep = Sprite("""
+    """))
+    static let legsStep = skin("legsStep", Sprite("""
     ....KddKKKK.....
     ....KKK.........
-    """)
-    static let legsSideStand = Sprite("""
+    """))
+    static let legsSideStand = skin("legsSideStand", Sprite("""
     .....KddddK.....
     .....KKKKKK.....
-    """)
-    static let legsSideStep = Sprite("""
+    """))
+    static let legsSideStep = skin("legsSideStep", Sprite("""
     ...KddKKKddK....
     ...KKK...KKK....
-    """)
+    """))
 
     static let hero = CharacterArt(
-        down: Sprite("""
+        down: skin("hero.down", Sprite("""
         .....KKKKKK.....
         ....KcCCCccK....
         ...KcCCccccUK...
@@ -64,8 +64,8 @@ struct CharacterArt: Sendable {
         ...KKdByBddKK...
         ....KUcUUcUK....
         ....KUUUUUUK....
-        """),
-        up: Sprite("""
+        """)),
+        up: skin("hero.up", Sprite("""
         .....KKKKKK.....
         ....KcCCCccK....
         ...KcCCccccUK...
@@ -82,8 +82,8 @@ struct CharacterArt: Sendable {
         ...KKcccccUKK...
         ....KUcUUcUK....
         ....KUUUUUUK....
-        """),
-        side: Sprite("""
+        """)),
+        side: skin("hero.side", Sprite("""
         .....KKKKKK.....
         ....KcCCCccK....
         ...KcCccccccK...
@@ -100,9 +100,9 @@ struct CharacterArt: Sendable {
         ....KdBBydK.....
         ....KUcccUK.....
         ....KUUUUUK.....
-        """))
+        """)))
 
-    static let heroCast = Sprite("""
+    static let heroCast = skin("heroCast", Sprite("""
     ..KFK.KKKK.KFK..
     ..KcKKcCCcKKcK..
     ..KcKcCccccKUK..
@@ -119,22 +119,25 @@ struct CharacterArt: Sendable {
     ....KdByBddK....
     ....KUcUUcUK....
     ....KUUUUUUK....
-    """)
+    """))
 
     // Villagers
     /// Looking left (-1), ahead or right (1). All villagers have their eyes in the
     /// same two columns, with room for them to move a pixel either way.
     static func villager(_ role: NPC.Role, land: Biome, look: Int, eyesShut: Bool) -> Sprite {
         var s = role == .trader ? traders[land.rawValue] : [elder, smith, baker, child][role.rawValue]
-        let skin = Pal.index("F")
-        for y in role == .child ? 8...9 : 5...5 {
+        let rows = role == .child ? 8...9 : 5...5
+        // A theme may have put the eyes somewhere else, and then they stay still.
+        guard rows.allSatisfy({ s[6, $0] == Pal.ink && s[9, $0] == Pal.ink }) else { return s }
+        let skin = s[7, rows.lowerBound]
+        for y in rows {
             for x in [6, 9] { s[x, y] = skin }
             for x in [6, 9] where !eyesShut || (role == .child && y == 9) { s[x + look, y] = eyesShut ? Pal.index("f") : Pal.ink }
         }
         return s
     }
 
-    static let elder = Sprite("""
+    static let elder = skin("elder", Sprite("""
     .....KKKKKK.....
     ....KSSSSssK....
     ...KSSSSSSssK...
@@ -153,8 +156,8 @@ struct CharacterArt: Sendable {
     ....KVvvvvpK....
     ....KvvvvppK....
     ....KKKKKKKK....
-    """)
-    static let smith = Sprite("""
+    """))
+    static let smith = skin("smith", Sprite("""
     .....KKKKKK.....
     ....KoOOoooK....
     ...KoOooooorK...
@@ -173,8 +176,8 @@ struct CharacterArt: Sendable {
     ....KBBBBddK....
     ....KnnKKnnK....
     ....KKK..KKK....
-    """)
-    static let baker = Sprite("""
+    """))
+    static let baker = skin("baker", Sprite("""
     ....KKKKKKKK....
     ...KWWWWWWSSK...
     ...KWWWWWSSsK...
@@ -193,9 +196,9 @@ struct CharacterArt: Sendable {
     ....KRRRRrrK....
     ....KddKKddK....
     ....KKK..KKK....
-    """)
+    """))
     /// One for each land, in cloaks that suit it.
-    static let traders = ["GhHo", "orPo", "MqQO", "xXZR"].map { Scenery.recolor(trader, Remap("MqQO", $0)) }
+    static let traders = skin("traders", ["GhHo", "orPo", "MqQO", "xXZR"].map { Scenery.recolor(trader, Remap("MqQO", $0)) })
     private static let trader = Sprite("""
     ......KKKK......
     .....KQqqMK.....
@@ -216,7 +219,7 @@ struct CharacterArt: Sendable {
     ....KqqqqMMK....
     ....KKKKKKKK....
     """)
-    static let child = Sprite("""
+    static let child = skin("child", Sprite("""
     ................
     ................
     ................
@@ -235,11 +238,11 @@ struct CharacterArt: Sendable {
     ....KUUUUUUK....
     ....KFFKKFFK....
     ....KKK..KKK....
-    """)
+    """))
 }
 
 enum MonsterArt {
-    static let slime = [
+    static let slime = skin("slime", [
         Sprite("""
         ................
         .....KKKKKK.....
@@ -282,14 +285,14 @@ enum MonsterArt {
         ....KwwwwhhK....
         .....KKKKKK.....
         """),
-    ]
+    ])
     static let slimeTints: [Biome: Remap] = [
         .autumn: Remap("lHwh", "yOoa"),
         .fen: Remap("lHwh", "Vvpk"),
         .snow: Remap("lHwh", "ZXxU"),
     ]
 
-    static let bat = [
+    static let bat = skin("bat", [
         Sprite("""
         ................
         .KK..........KK.
@@ -314,9 +317,9 @@ enum MonsterArt {
         KvKK..KKKK..KKvK
         .K............K.
         """),
-    ]
+    ])
 
-    static let husk = [
+    static let husk = skin("husk", [
         Sprite("""
         .....KKKKKK.....
         ....KbBBBbbK....
@@ -357,9 +360,9 @@ enum MonsterArt {
         ....KbKdKbdK....
         .....K.K.KK.....
         """),
-    ]
+    ])
 
-    static let golem = Sprite("""
+    static let golem = skin("golem", Sprite("""
     ....KKKKKKK
     ...KsSSSsss
     ...KSsssssN
@@ -379,10 +382,10 @@ enum MonsterArt {
     .KKK.KsNNnK
     .....KNNnnK
     .....KKKKKK
-    """, mirrored: true)
+    """, mirrored: true))
 
     /// The Hollow King: a crown, a hood full of nothing, and a lot of robe.
-    static let king = Sprite("""
+    static let king = skin("king", Sprite("""
     .....K......K......K
     ....KyK....KyK....Ky
     ....KyK....KyK...KyY
@@ -425,11 +428,11 @@ enum MonsterArt {
     .......KK.Kkpkpk.Kkp
     ...........KkKpK..Kk
     ............K.K....K
-    """, mirrored: true)
+    """, mirrored: true))
 }
 
 enum ItemArt {
-    static let heartFull = Sprite("""
+    static let heartFull = skin("heartFull", Sprite("""
     .KK...KK.
     KRRK.KRRK
     KRPWKRRRK
@@ -439,8 +442,8 @@ enum ItemArt {
     ..KRRrK..
     ...KrK...
     ....K....
-    """)
-    static let heartEmpty = Sprite("""
+    """))
+    static let heartEmpty = skin("heartEmpty", Sprite("""
     .KK...KK.
     KkkK.KkkK
     KknnKkkkK
@@ -450,13 +453,13 @@ enum ItemArt {
     ..KkkkK..
     ...KkK...
     ....K....
-    """)
+    """))
     static let heartHalf: Sprite = {
         var s = heartEmpty
         for y in 0..<s.height { for x in 0..<5 { s[x, y] = heartFull[x, y] } }
         return s
     }()
-    static let coin = Sprite("""
+    static let coin = skin("coin", Sprite("""
     ..KKK..
     .KyYyK.
     KyYyyOK
@@ -464,8 +467,8 @@ enum ItemArt {
     KyyyOOK
     .KOOoK.
     ..KKK..
-    """)
-    static let coinThin = Sprite("""
+    """))
+    static let coinThin = skin("coinThin", Sprite("""
     ..KKK..
     ..KYK..
     .KyyOK.
@@ -473,8 +476,8 @@ enum ItemArt {
     .KyyOK.
     ..KOK..
     ..KKK..
-    """)
-    static let potion = Sprite("""
+    """))
+    static let potion = skin("potion", Sprite("""
     ...KKK...
     ...KtK...
     ..KSSSK..
@@ -487,9 +490,9 @@ enum ItemArt {
     KPRRRRrrK
     .KRRRrrK.
     ..KKKKK..
-    """)
+    """))
     /// All the money someone had on them.
-    static let purse = Sprite("""
+    static let purse = skin("purse", Sprite("""
     ...KKKKK...
     ..KtBtBtK..
     ...KBtBK...
@@ -502,8 +505,8 @@ enum ItemArt {
     KbBBByOBbbK
     .KbbbbbbbK.
     ..KKKKKKK..
-    """)
-    static let ember = Sprite("""
+    """))
+    static let ember = skin("ember", Sprite("""
     .....KK
     ....KOO
     ....KOy
@@ -516,7 +519,7 @@ enum ItemArt {
     ..KooOy
     ...KKoo
     .....KK
-    """, mirrored: true)
+    """, mirrored: true))
     static let emberTints: [Biome: Remap] = [
         .fen: Remap("oOyY", "Gwli"),
         .snow: Remap("oOyY", "UcCi"),
@@ -526,12 +529,12 @@ enum ItemArt {
         s.pixels = s.pixels.map { $0 == 0 || $0 == Pal.ink ? $0 : Pal.dusk }
         return s
     }()
-    static let lantern = Sprite("""
+    static let lantern = skin("lantern", Sprite("""
     ..K..
     .KNK.
     KOyOK
     KyWyK
     KOyOK
     .KKK.
-    """)
+    """))
 }

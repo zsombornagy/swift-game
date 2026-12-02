@@ -5,8 +5,11 @@
 //   ?size=512    a larger or smaller map, in tiles (112 to 512, usually 384)
 //   ?demo        let the autopilot play
 //   ?cheats      number keys jump around the game; the pause screen lists them
+//   ?theme=NAME  another look and other music, from themes/. Several, with commas between them, are layered.
+//                "draft" is whatever this browser has open in the studio
 
 import { load } from "./load.js";
+import { readThemes } from "./theme.js";
 
 const STEP = 1 / 60;
 const SAMPLE_RATE = 44100;
@@ -164,8 +167,10 @@ function fail(error) {
 }
 
 try {
-  const game = await load();
   const options = new URLSearchParams(location.search);
+  const problems = [];
+  const game = await load(await readThemes(options.get("theme")), problems);
+  for (const p of problems) console.warn(`Theme: ${p}`);
   const noKeyboard = matchMedia("(hover: none) and (pointer: coarse)").matches;
   const seed = Number.parseInt(options.get("seed") ?? "", 10);
   const size = Number.parseInt(options.get("size") ?? "", 10) || 0;

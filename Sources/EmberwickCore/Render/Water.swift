@@ -6,6 +6,12 @@ struct Water {
     private let ripple: [Float]
     /// Shallow to deep, for clear, murky and icy water.
     private let clear: [SIMD4<Float>], murky: [SIMD4<Float>], icy: [SIMD4<Float>]
+    /// What they are made of, from the shore outward, by the names themes have for them.
+    static let colors: [(name: String, color: RGB)] = [
+        ("clear1", RGB(0.36, 0.71, 0.74)), ("clear2", RGB(0.22, 0.50, 0.72)), ("clear3", RGB(0.15, 0.34, 0.60)),
+        ("murky1", RGB(0.42, 0.52, 0.34)), ("murky2", RGB(0.24, 0.39, 0.34)), ("murky3", RGB(0.14, 0.26, 0.28)),
+        ("icy1", RGB(0.68, 0.87, 0.92)), ("icy2", RGB(0.38, 0.63, 0.80)), ("icy3", RGB(0.22, 0.43, 0.66)),
+    ]
     private static let steps = 7
     static let maxDepth = 24
 
@@ -36,9 +42,10 @@ struct Water {
                 return RGB.mix(stops[i], stops[i + 1], t - Float(i)).simd * 255
             }
         }
-        clear = ramp([RGB(0.36, 0.71, 0.74), RGB(0.22, 0.50, 0.72), RGB(0.15, 0.34, 0.60)])
-        murky = ramp([RGB(0.42, 0.52, 0.34), RGB(0.24, 0.39, 0.34), RGB(0.14, 0.26, 0.28)])
-        icy = ramp([RGB(0.68, 0.87, 0.92), RGB(0.38, 0.63, 0.80), RGB(0.22, 0.43, 0.66)])
+        let colors = Self.colors.map { c in Theme.current.water[c.name] ?? c.color }
+        clear = ramp(Array(colors[0..<3]))
+        murky = ramp(Array(colors[3..<6]))
+        icy = ramp(Array(colors[6..<9]))
     }
 
     mutating func begin(tick: Int, sky: Sky) {

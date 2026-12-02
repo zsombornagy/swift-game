@@ -43,7 +43,12 @@ enum Pal {
     /// There are fewer than 64 colors, so the top two bits of a pixel are free.
     /// A glowing pixel gives off its own light and ignores the dark.
     static let glowBit: Index = 0x80, translucentBit: Index = 0x40, colorMask: Index = 0x3F
-    static let baseRGB: [UInt32] = table.map { $0.1 }
+    static let originalRGB: [UInt32] = table.map { $0.1 }
+    /// As the theme has it.
+    static let baseRGB: [UInt32] = table.indices.map { Theme.current.colors[UInt8($0)] ?? table[$0].1 }
+    /// The character of each color, all of them ASCII.
+    static let keys: [UInt8] = table.map { $0.0.asciiValue! }
+    static func index(ascii c: UInt8) -> Index? { keys.firstIndex(of: c).map { Index($0) } }
     private static let byKey: [Character: Index] = {
         precondition(table.count <= 64, "the palette no longer fits beside the flag bits")
         var d: [Character: Index] = [:]
@@ -65,15 +70,22 @@ enum Pal {
 
 /// Maps one palette to another: recolors a sprite without redrawing it.
 struct Remap: Sendable {
+    /// For every value a pixel can have, flags included.
     let map: [UInt8]
     init(_ from: String, _ to: String) {
         var m = (0..<Pal.count).map { UInt8($0) }
         for (a, b) in zip(Pal.ramp(from), Pal.ramp(to)) { m[Int(a)] = b }
-        map = m
+        self.init(m)
     }
     /// Every opaque color becomes `c`: hit flashes and silhouettes.
     init(solid c: Character) {
-        map = (0..<Pal.count).map { $0 == 0 ? 0 : Pal.index(c) }
+        self.init((0..<Pal.count).map { $0 == 0 ? 0 : Pal.index(c) })
+    }
+    private init(_ colors: [UInt8]) {
+        map = (0..<256).map { v in
+            let c = v & Int(Pal.colorMask)
+            return c < colors.count ? colors[c] | UInt8(v) & ~Pal.colorMask : UInt8(v)
+        }
     }
     static let flash = Remap(solid: "W")
     static let frozen = Remap("rRPoOyYpvVhwHGgnNsMqQkdbBtT", "UcCcCiZUcCcCCUuUCiUcCuuUcCi")

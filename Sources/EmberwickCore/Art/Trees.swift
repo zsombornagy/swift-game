@@ -1,7 +1,7 @@
 /// Trees and bushes of every land.
 extension Scenery {
     /// Several species in each land, some rarer than others.
-    static let trees: [Biome: [Sprite]] = {
+    static let trees: [Biome: [Sprite]] = skin("trees", {
         var out: [Biome: [Sprite]] = [:]
         for b in Biome.allCases {
             out[b] = (0..<12).map { v in
@@ -43,9 +43,9 @@ extension Scenery {
             }
         }
         return out
-    }()
+    }())
 
-    static let bushes: [Biome: [Sprite]] = {
+    static let bushes: [Biome: [Sprite]] = skin("bushes", {
         let ramps: [Biome: String] = [.meadow: "gGhwl", .autumn: "rraoO", .fen: "gmMqQ", .snow: "gGxXW"]
         var out: [Biome: [Sprite]] = [:]
         for (b, ramp) in ramps {
@@ -64,7 +64,7 @@ extension Scenery {
             }
         }
         return out
-    }()
+    }())
 
     private static func trunk(_ s: inout Sprite, _ cx: Int, _ top: Int, _ bottom: Int, _ half: Int, _ ramp: String) {
         let c = Pal.ramp(ramp)

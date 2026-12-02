@@ -1,7 +1,7 @@
 /// Procedurally drawn props. Shapes are lit from the top left and shaded
 /// with a hand-picked color ramp, dark to light.
 enum Scenery {
-    static let stump = Sprite("""
+    static let stump = skin("stump", Sprite("""
     ...KKKKKKKK...
     ..KTTtttTTBK..
     .KTtBBBBBtTBK.
@@ -12,9 +12,9 @@ enum Scenery {
     .KbBbBbbBbddK.
     KbbBbbBbbdbddK
     .KKKKKKKKKKKK.
-    """)
+    """))
 
-    static let chest = Sprite("""
+    static let chest = skin("chest", Sprite("""
     ..KKKKKKKKKK..
     .KBttttttttbK.
     KBtBBBBBBBBbbK
@@ -26,9 +26,9 @@ enum Scenery {
     KBbbbbbbbbbbdK
     KOOOOOOOOOOOoK
     .KKKKKKKKKKKK.
-    """)
+    """))
 
-    static let chestOpen = Sprite("""
+    static let chestOpen = skin("chestOpen", Sprite("""
     .KKKKKKKKKKKK.
     KBddddddddddbK
     KBdKKKKKKKKdbK
@@ -40,9 +40,9 @@ enum Scenery {
     KBbbbbbbbbbbdK
     KOOOOOOOOOOOoK
     .KKKKKKKKKKKK.
-    """)
+    """))
 
-    static let sign = Sprite("""
+    static let sign = skin("sign", Sprite("""
     .KKKKKKKKKKKK.
     KBttttttttttbK
     KtTKKTKKKTKTBK
@@ -54,11 +54,11 @@ enum Scenery {
     .....KbBK.....
     .....KbBK.....
     ......KK......
-    """)
+    """))
 
-    static let clutter: [Sprite] = [
+    static let clutter: [Sprite] = skin("clutter", [
         barrel(lid: "BtT"), barrel(lid: "uUc"), crates(high: false), crates(high: true), hay(), jars(),
-    ]
+    ])
 
     private static func barrel(lid: String) -> Sprite {
         var s = Sprite(width: 14, height: 18)
@@ -110,7 +110,7 @@ enum Scenery {
     }
 
     /// Things that glow in the dark: lantern flowers, smouldering stumps, fungi and crystals.
-    static let embers: [Biome: Sprite] = {
+    static let embers: [Biome: Sprite] = skin("embers", {
         var out: [Biome: Sprite] = [:]
         out[.meadow] = shining(Sprite("""
         ....KK......
@@ -172,18 +172,18 @@ enum Scenery {
         ..KKKKKKKKKK..
         """), "iCW")
         return out
-    }()
+    }())
 
     static let litter: [Biome: [Sprite]] = {
-        let log = Sprite("""
+        let log = skin("litter.log", Sprite("""
         ..KKKKKKKKKKKK..
         .KTtKBBtBBBBBbK.
         KTBTtKBBbBBbBbdK
         KtTBtKbbbbbbbddK
         .KttKbddbdddddK.
         ..KKKKKKKKKKKK..
-        """)
-        let fern = Sprite("""
+        """))
+        let fern = skin("litter.fern", Sprite("""
         ...h....h...
         .h..h..h..h.
         hHh.hHHh.hHh
@@ -191,15 +191,18 @@ enum Scenery {
         ...hHhhHh...
         .hhHhGGhHhh.
         hHh..GG..hHh
-        """)
+        """))
+        var pebbles: [Biome: [Sprite]] = [:]
+        for b in Biome.allCases { pebbles[b] = [Self.pebbles(b, 0), Self.pebbles(b, 1)] }
+        pebbles = skin("litter.pebbles", pebbles)
         let dry = Remap("hHG", "AeB"), dull = Remap("hHG", "qQm"), frosted = Remap("BtTbd", "BtWbd")
-        return [.meadow: [fern, log, pebbles(.meadow, 0), fern, mushrooms[.meadow]![0], pebbles(.meadow, 1), mushrooms[.meadow]![1]],
-                .autumn: [recolor(fern, dry), log, mushrooms[.autumn]![0], pebbles(.autumn, 0), mushrooms[.autumn]![1], pebbles(.autumn, 1)],
-                .fen: [recolor(fern, dull), recolor(log, Remap("BtTbd", "MqQmm")), mushrooms[.fen]![0], pebbles(.fen, 0), pebbles(.fen, 1)],
-                .snow: [recolor(log, frosted), pebbles(.snow, 0), pebbles(.snow, 1)]]
+        return [.meadow: [fern, log, pebbles[.meadow]![0], fern, mushrooms[.meadow]![0], pebbles[.meadow]![1], mushrooms[.meadow]![1]],
+                .autumn: [recolor(fern, dry), log, mushrooms[.autumn]![0], pebbles[.autumn]![0], mushrooms[.autumn]![1], pebbles[.autumn]![1]],
+                .fen: [recolor(fern, dull), recolor(log, Remap("BtTbd", "MqQmm")), mushrooms[.fen]![0], pebbles[.fen]![0], pebbles[.fen]![1]],
+                .snow: [recolor(log, frosted), pebbles[.snow]![0], pebbles[.snow]![1]]]
     }()
 
-    static let floes: [Sprite] = (0..<3).map { (v: Int) -> Sprite in
+    static let floes: [Sprite] = skin("floes", (0..<3).map { (v: Int) -> Sprite in
         var s = Sprite(width: 18, height: 12)
         let noise = Noise(seed: UInt64(v + 77))
         for y in 0..<10 {
@@ -212,7 +215,7 @@ enum Scenery {
             }
         }
         return s
-    }
+    })
 
     static func blobs(_ s: inout Sprite, _ discs: [(Int, Int, Int)], ramp: String, rng: inout RNG) {
         let colors = Pal.ramp(ramp)

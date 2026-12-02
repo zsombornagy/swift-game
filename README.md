@@ -5,9 +5,10 @@
 **[Play it in your browser](https://zsombornagy.github.io/swift-game/)** ·
 **[How it works, an illustrated PDF](docs/how-it-works.pdf)**
 
-I did not write one prompt and walk away. I played the game as it grew, said what bothered me and what I wanted next,
-and kept steering it [round after round](#how-we-made-it). [Claude Code](https://claude.com/claude-code), running Claude
-Opus 5.5, wrote the code, the art, the music, the tests and this README.
+This was not one prompt and a finished game. I worked on it continuously with
+[Claude Code](https://claude.com/claude-code), running Claude Opus 5.5: it made a change, I played the result, and I
+told it what to fix or try next. The ideas, the testing and the decisions were mine. Claude wrote the code, the art, the
+music, the tests and this README.
 
 There are no asset files. No PNGs, no WAVs, no fonts and no game engine. The images in `docs/` are
 screenshots. It runs as a native Mac app and in the browser.
@@ -21,27 +22,6 @@ three embers from three shrines, and relight it before the Hollow King stops you
 |---|---|
 | ![Title screen](docs/title.png) | ![The Cinderwood](docs/cinderwood.png) |
 | ![Rimefell at night](docs/rimefell.png) | ![The Hollow King](docs/boss.png) |
-
-## How we made it
-
-The first version was playable, but it was not yet the game I wanted. Most of what it is now came from playing it and
-asking for changes. Some of them:
-
-| What I said | What changed |
-|---|---|
-| The shadows flicker a lot | Dithering went away, and light became smooth and fixed to the world |
-| The screen shakes disturb me, and the camera should be smoother | No more shaking, and a camera that glides between pixels |
-| Can this run on the web? | The WebAssembly version |
-| More variation, dynamic lights, better water, a sun that moves from east to west, torches, fog | A new lighting system, living water, mist, and many more plants and props |
-| Nicer grass, then better boulders | Both redrawn, with different kinds in every land |
-| I don't want flickering text or a blinking player | Nothing in the game blinks, and a test checks the player and the prompts |
-| I keep getting stuck in forests and at torches | Smaller obstacles, and you slip around their edges |
-| Different houses, maybe related to the villagers' professions | A forge, a bakery and three more homes |
-| It's not clear when I get extra hearts, or what the smith does | Clear offers, and a new heart that flies to its place |
-| A visual pass on the projectiles | Fireballs, dark orbs and the flame wave redrawn |
-| Some big effect when the final boss is defeated | The sun he drank bursts out of him and brings back the morning |
-
-What I learned to insist on is written down in [AGENTS.md](AGENTS.md), so it holds for every later change.
 
 ## Play it in a browser
 
@@ -168,7 +148,7 @@ clears the shrines and beats the boss.
 
 ## How the AI checked its own work
 
-The whole game ran headless in a Linux sandbox, so Claude could play it and look at it between my rounds of feedback.
+The whole game ran headless in a Linux sandbox, so Claude could play it and look at it before handing it to me to play.
 
 - **It looked at screenshots.** `--capture` writes frames to disk. Reading them turned up map markers that did not line
   up with the shrines, a pause menu that was too hard to read, and a boss who could hide behind a house.

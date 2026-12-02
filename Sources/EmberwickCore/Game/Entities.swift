@@ -1,7 +1,7 @@
 enum EnemyKind: Int, Sendable, CaseIterable {
     case slime, bat, husk, golem, king
 
-    var maxHP: Int { [3, 2, 4, 9, 160][rawValue] }
+    var maxHP: Int { [3, 3, 5, 10, 220][rawValue] }
     /// Damage in half hearts.
     var contactDamage: Int { [1, 1, 1, 2, 2][rawValue] }
     /// Feet box used against terrain.

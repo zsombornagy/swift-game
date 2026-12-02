@@ -162,7 +162,8 @@ The whole game ran headless in a Linux sandbox, so Claude could play it and look
 - **It proved worlds can be finished.** The tests generate 60 islands and check that every shrine, villager and chest
   is reachable, then play five full games from title screen to victory, one of them on a full-size island.
 - **It used the bot to tune difficulty.** In the first version the bot won 40 games out of 40 in about two minutes each,
-  so the shrines, the boss and the prices were all made tougher.
+  so the shrines, the boss and the prices were all made tougher. Later rounds went the same way: change the numbers, let
+  it play a dozen islands, and compare how badly it got hurt.
 
 ```sh
 swift test -Xswiftc -O

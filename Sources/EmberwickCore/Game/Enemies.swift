@@ -82,7 +82,7 @@ extension Game {
     private func think(_ e: inout Enemy) {
         let to = player.body - e.body
         let dist = to.length
-        let sees = dist < (e.shrine != nil ? 400 : 135)
+        let sees = dist < (e.shrine != nil ? 400 : 165)
         if e.timer > 0 { e.timer -= 1 }
         if e.cooldown > 0 { e.cooldown -= 1 }
         if e.state == .spawning {
@@ -117,14 +117,14 @@ extension Game {
             if e.timer == 0 {
                 e.z = 0
                 e.state = .idle
-                e.timer = sees ? 22 + rng.int(0..<22) : 60 + rng.int(0..<90)
+                e.timer = sees ? 14 + rng.int(0..<16) : 60 + rng.int(0..<90)
                 dust(e.pos)
             }
         default:
             if e.timer == 0 {
                 let dir = sees ? Vec2(angle: to.angle + rng.range(-0.35, 0.35))
                     : e.home.distance(to: e.pos) > 40 ? (e.home - e.pos).normalized : Vec2(angle: rng.range(0, 2 * .pi))
-                e.vel = dir * (sees ? 1.45 : 0.7)
+                e.vel = dir * (sees ? 1.65 : 0.7)
                 e.state = .acting
                 e.timer = 26
             }
@@ -137,11 +137,11 @@ extension Game {
         switch e.state {
         case .acting:
             _ = walk(&e, e.vel)
-            if e.timer == 0 { e.state = .idle; e.cooldown = 70 + rng.int(0..<50) }
+            if e.timer == 0 { e.state = .idle; e.cooldown = 45 + rng.int(0..<40) }
         case .windup:
             _ = walk(&e, to.normalized * -0.5)
             if e.timer == 0 {
-                e.vel = to.normalized * 2.4
+                e.vel = to.normalized * 2.7
                 e.state = .acting
                 e.timer = 34
                 play(.squeak)
@@ -161,16 +161,16 @@ extension Game {
         case .windup:
             e.faceLeft = to.x < 0
             if e.timer == 0 {
-                projectiles.append(Projectile(kind: .ember, pos: e.body, vel: to.normalized * 1.75, life: 130))
+                projectiles.append(Projectile(kind: .ember, pos: e.body, vel: to.normalized * 2, life: 120))
                 play(.shoot)
                 e.state = .idle
-                e.cooldown = 85 + rng.int(0..<40)
+                e.cooldown = 60 + rng.int(0..<30)
             }
         default:
             let dir = dist < 62 ? to.normalized * -0.75 : dist > 105 ? to.normalized * 0.6
                 : to.normalized.perpendicular * (e.id.isMultiple(of: 2) ? 0.4 : -0.4)
             _ = walk(&e, dir)
-            if e.cooldown == 0 && dist < 150 { e.state = .windup; e.timer = 30 }
+            if e.cooldown == 0 && dist < 165 { e.state = .windup; e.timer = 26 }
         }
     }
 
@@ -181,7 +181,7 @@ extension Game {
             if e.timer == 0 {
                 e.state = .acting
                 e.timer = 42
-                e.vel = to.normalized * 2.7
+                e.vel = to.normalized * 3
                 play(.charge)
             }
         case .acting:
@@ -193,13 +193,13 @@ extension Game {
                 burst(e.body, "SsN", count: 10, speed: 1.5)
             } else if e.timer == 0 {
                 e.state = .recovering
-                e.timer = 35
+                e.timer = 28
             }
         case .recovering:
-            if e.timer == 0 { e.state = .idle; e.cooldown = 50 }
+            if e.timer == 0 { e.state = .idle; e.cooldown = 35 }
         default:
             _ = walk(&e, to.normalized * 0.5)
-            if dist < 95 && e.cooldown == 0 { e.state = .windup; e.timer = 36 }
+            if dist < 110 && e.cooldown == 0 { e.state = .windup; e.timer = 30 }
         }
     }
 
@@ -238,7 +238,7 @@ extension Game {
             if e.kind == .king { continue }
             for _ in 0..<rng.int(e.kind.coins.lowerBound..<(e.kind.coins.upperBound + 1)) { drop(.coin, at: e.pos) }
             let missing = 1 - Float(player.hp) / Float(player.maxHP)
-            if rng.chance(0.04 + missing * 0.28) { drop(.heart, at: e.pos) }
+            if rng.chance(0.02 + missing * 0.2) { drop(.heart, at: e.pos) }
         }
         let king = enemies.first { $0.kind == .king && $0.hp <= 0 }
         enemies.removeAll { $0.hp <= 0 }

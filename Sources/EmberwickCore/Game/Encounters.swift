@@ -1,14 +1,14 @@
 /// Shrine arenas and the final boss.
 extension Game {
     private func waves(for b: Biome) -> [[EnemyKind]] {
-        // Each shrine cleansed makes the next one a little worse.
+        // Each shrine cleansed makes every wave of the next one worse.
         let extra = player.embers.count
         var w: [[EnemyKind]] = switch b {
-        case .autumn: [[.slime, .slime, .slime], [.bat, .bat, .slime, .slime], [.husk, .husk, .slime], [.husk, .husk, .bat, .bat, .slime]]
-        case .fen: [[.slime, .slime, .husk], [.husk, .husk, .bat, .bat], [.slime, .slime, .slime, .slime, .slime], [.husk, .husk, .husk, .bat, .slime]]
-        default: [[.bat, .bat, .bat], [.golem, .slime, .slime], [.bat, .bat, .bat, .husk], [.golem, .golem, .bat]]
+        case .autumn: [[.slime, .slime, .slime, .bat], [.bat, .bat, .bat, .slime, .slime], [.husk, .husk, .husk, .slime], [.husk, .husk, .husk, .bat, .bat, .slime]]
+        case .fen: [[.slime, .slime, .husk, .husk], [.husk, .husk, .husk, .bat, .bat], [.slime, .slime, .slime, .slime, .slime, .husk], [.husk, .husk, .husk, .husk, .bat, .slime]]
+        default: [[.bat, .bat, .bat, .bat], [.golem, .slime, .slime, .slime], [.bat, .bat, .bat, .husk, .husk], [.golem, .golem, .bat, .bat]]
         }
-        for k in 0..<extra { w[w.count - 1 - k].append(k == 0 ? .bat : .slime) }
+        for k in w.indices { for n in 0..<extra { w[k].append(n == 0 ? .bat : .husk) } }
         return w
     }
 
@@ -113,12 +113,12 @@ extension Game {
         }
     }
 
-    /// Cycle of three attacks; below half health they come faster and denser.
+    /// Cycle of three attacks; below three fifths of his health they come faster and denser.
     func king(_ e: inout Enemy, _ to: Vec2, _ dist: Float) {
         e.z = 3 + sin(Float(e.age) * 0.05) * 3
         e.faceLeft = false
         if bossIntro > 0 { return }
-        let enraged = e.hp * 2 < e.kind.maxHP
+        let enraged = e.hp * 5 < e.kind.maxHP * 3
         switch e.state {
         case .windup:
             if tick % 3 == 0 { burst(e.body, "Vvp", count: 1, speed: 1.5) }
@@ -126,20 +126,20 @@ extension Game {
             e.state = .acting
             switch e.move {
             case 0:
-                let n = enraged ? 18 : 14
+                let n = enraged ? 20 : 16
                 let offset = rng.range(0, 1)
                 for k in 0..<n {
-                    let v = Vec2(angle: (Float(k) + offset) / Float(n) * 2 * .pi, length: 1.35)
+                    let v = Vec2(angle: (Float(k) + offset) / Float(n) * 2 * .pi, length: 1.5)
                     projectiles.append(Projectile(kind: .dark, pos: e.body, vel: v, life: 150))
                 }
                 play(.shoot)
                 e.timer = 25
             case 1:
-                e.vel = to.normalized * (enraged ? 3.5 : 3)
+                e.vel = to.normalized * (enraged ? 3.8 : 3.3)
                 e.timer = 38
                 play(.charge)
             default:
-                e.timer = enraged ? 100 : 72
+                e.timer = enraged ? 110 : 80
             }
         case .acting:
             if e.move == 1 {
@@ -148,12 +148,12 @@ extension Game {
             } else if e.move == 2 && e.timer % 9 == 0 {
                 // A slow spiral aimed roughly at the player.
                 let a = to.angle + sin(Float(e.timer) * 0.11) * 0.7
-                projectiles.append(Projectile(kind: .dark, pos: e.body, vel: Vec2(angle: a, length: 1.9), life: 120))
+                projectiles.append(Projectile(kind: .dark, pos: e.body, vel: Vec2(angle: a, length: 2.1), life: 120))
                 play(.shoot)
             }
             if e.timer == 0 {
                 e.state = .recovering
-                e.timer = enraged ? 32 : 55
+                e.timer = enraged ? 26 : 45
                 if enraged && e.move == 0 && enemies.count < 3 {
                     let s = spawn(.slime, biome: .fen, at: e.pos)
                     enemies[s].state = .spawning
@@ -162,14 +162,14 @@ extension Game {
                 }
             }
         case .recovering:
-            if e.timer == 0 { e.state = .idle; e.cooldown = enraged ? 35 : 60 }
+            if e.timer == 0 { e.state = .idle; e.cooldown = enraged ? 25 : 45 }
         default:
             let drift = dist > 60 ? to.normalized * 0.9 : to.normalized.perpendicular * 0.7
             e.pos += drift
             if e.cooldown == 0 {
                 e.move = (e.move + 1 + (rng.chance(0.3) ? 1 : 0)) % 3
                 e.state = .windup
-                e.timer = enraged ? 26 : 36
+                e.timer = enraged ? 24 : 32
             }
         }
         let c = world.village.center, d = e.pos - c

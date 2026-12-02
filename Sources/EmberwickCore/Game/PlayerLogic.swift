@@ -129,14 +129,14 @@ extension Game {
         case .snow: "WXx"
         }
         burst(c, ramp, count: 7, speed: 1.2)
-        if rng.chance(0.1) { drop(.coin, at: c) } else if rng.chance(player.hp < player.maxHP ? 0.07 : 0.02) { drop(.heart, at: c) }
+        if rng.chance(0.1) { drop(.coin, at: c) } else if rng.chance(player.hp < player.maxHP ? 0.05 : 0.02) { drop(.heart, at: c) }
     }
 
     func hurtPlayer(_ damage: Int, from: Vec2) {
         guard !invincible, player.invulnerable == 0, phase == .playing, player.hp > 0 else { return }
         player.hp -= damage
         stats.damageTaken += damage
-        player.invulnerable = 62
+        player.invulnerable = 50
         player.hurtFlash = 8
         player.knock = (player.body - from).normalized * 3.6
         player.swing = 0

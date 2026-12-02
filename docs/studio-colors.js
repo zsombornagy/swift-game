@@ -70,18 +70,24 @@ export function startColors() {
     // A new game starts in the morning, and each press goes on to the next time of day.
     for (let i = 0; i < (Number($("hour").value) || 4); i++) game.cheat(TIME);
     for (let i = 0; i < 30; i++) game.step(0, 0, 0);
-    let pointer = game.render();
-    const width = game.layerWidth(), height = game.layerHeight();
-    const margin = (width - game.viewWidth()) / 2;
-    canvas.width = game.viewWidth();
-    canvas.height = game.viewHeight();
-    const layer = element("canvas", { width, height });
-    for (let i = 0; i < 3; i++) {
-      const bytes = new Uint8ClampedArray(game.memory.buffer, pointer, width * height * 4);
-      layer.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(bytes), width, height), 0, 0);
-      pen.drawImage(layer, -margin, -margin);
-      pointer += width * height * 4;
+    const pointer = game.render();
+    const width = game.layerWidth(), height = game.layerHeight(), across = game.viewWidth(), down = game.viewHeight();
+    const margin = (width - across) / 2;
+    const layers = new Uint8Array(game.memory.buffer, pointer, width * height * 4 * 3);
+    // Put together here and drawn once. Passing the layers through one shared canvas may be what broke the picture in Safari.
+    const image = new ImageData(across, down), out = image.data;
+    for (let y = 0; y < down; y++) {
+      for (let x = 0; x < across; x++) {
+        const to = (y * across + x) * 4;
+        for (let layer = 0; layer < 3; layer++) {
+          const from = ((layer * height + y + margin) * width + x + margin) * 4, alpha = layers[from + 3] / 255;
+          for (let c = 0; c < 3; c++) out[to + c] += (layers[from + c] - out[to + c]) * alpha;
+        }
+        out[to + 3] = 255;
+      }
     }
+    if (canvas.width !== across || canvas.height !== down) Object.assign(canvas, { width: across, height: down });
+    pen.putImageData(image, 0, 0);
   }
 
   function show() {

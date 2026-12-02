@@ -27,6 +27,9 @@ final class Platform {
     private var digits: [Int] = []
 
     init(title: String, muted: Bool) throws {
+        // Holding A must walk, not offer accented letters. Homebrew's SDL2 runs on top of SDL3, which has this
+        // hint (SDL_HINT_MAC_PRESS_AND_HOLD) but SDL2's headers do not. It has to be set before `SDL_Init`.
+        SDL_SetHint("SDL_MAC_PRESS_AND_HOLD", "0")
         guard SDL_Init(UInt32(SDL_INIT_VIDEO) | UInt32(SDL_INIT_AUDIO) | UInt32(SDL_INIT_GAMECONTROLLER)) == 0 else { throw SDLError("SDL_Init") }
         SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "nearest")
         let centered = Int32(bitPattern: 0x2FFF_0000)  // SDL_WINDOWPOS_CENTERED, a macro Swift cannot import
@@ -38,6 +41,8 @@ final class Platform {
             throw SDLError("SDL_CreateRenderer")
         }
         (window, renderer) = (w, r)
+        // SDL2 starts out expecting text, which is what brings up the accents.
+        SDL_StopTextInput()
         SDL_SetWindowMinimumSize(w, Int32(Game.width), Int32(Game.height))
         synth.muted = muted
 

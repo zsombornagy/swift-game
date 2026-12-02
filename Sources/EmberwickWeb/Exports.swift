@@ -62,6 +62,15 @@ func render() -> UnsafeMutablePointer<UInt32> {
     return Session.pixels
 }
 
+@_expose(wasm, "allowCheats") @_cdecl("allowCheats")
+func allowCheats() { Session.current.game.showsCheats = true }
+
+/// `digit` is the raw value of a `Cheat`.
+@_expose(wasm, "cheat") @_cdecl("cheat")
+func cheat(digit: Int32) {
+    if let c = Cheat(rawValue: Int(digit)) { Session.current.game.cheat(c) }
+}
+
 @_expose(wasm, "setFPS") @_cdecl("setFPS")
 func setFPS(_ fps: Int32) { Session.current.game.fps = Int(fps) }
 

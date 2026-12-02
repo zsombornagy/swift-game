@@ -28,8 +28,11 @@ do {
     var accumulator = step
     var shown = 0, countedFrom = last
 
+    game.showsCheats = options.cheats
+
     while !platform.quit {
         platform.pumpEvents()
+        for d in platform.drainDigits() where options.cheats { Cheat(rawValue: d).map(game.cheat) }
         let now = SDL_GetPerformanceCounter()
         // After a stall (window drag, sleep), drop time instead of fast-forwarding.
         accumulator = min(accumulator + Double(now - last) / ticksPerSecond, step * 5)

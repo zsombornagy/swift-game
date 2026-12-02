@@ -1,0 +1,86 @@
+/// Shortcuts for trying things out. The platform layers offer them on the number
+/// keys, but only when asked to. The raw value is the key.
+public enum Cheat: Int, CaseIterable, Sendable {
+    case invincible, village, cinderwood, mirefen, rimefell, boss, ending, chest, riches, time
+
+    var label: String {
+        switch self {
+        case .invincible: "Invincible on / off"
+        case .village: "Village"
+        case .cinderwood: "Cinderwood shrine"
+        case .mirefen: "Mirefen shrine"
+        case .rimefell: "Rimefell shrine"
+        case .boss: "Final boss"
+        case .ending: "Ending"
+        case .chest: "Next chest"
+        case .riches: "50 glimmers, full health"
+        case .time: "Next time of day"
+        }
+    }
+}
+
+extension Game {
+    public func cheat(_ c: Cheat) {
+        switch c {
+        case .invincible:
+            invincible.toggle()
+            showBanner(invincible ? "Invincible" : "Mortal again", "")
+        case .village: jump(to: villageRespawn, "Village")
+        case .cinderwood: visitShrine(.autumn)
+        case .mirefen: visitShrine(.fen)
+        case .rimefell: visitShrine(.snow)
+        case .boss: summonKing()
+        case .ending:
+            summonKing()
+            if let king = enemies.first(where: { $0.kind == .king }) { kingFalls(king) }
+        case .chest:
+            let left = world.props.filter { $0.kind == .chest && $0.active }
+            guard let next = left.min(by: { $0.tile.center.distance(to: player.pos) < $1.tile.center.distance(to: player.pos) }) else {
+                return showBanner("No chests left", "")
+            }
+            jump(to: next.tile.center + Vec2(0, 14), "Chest")
+        case .riches:
+            player.coins += 50
+            player.hp = player.maxHP
+            play(.coin)
+        case .time:
+            // During the fight it is always midnight.
+            guard !bossActive, !bossNight else { return }
+            let stops: [(at: Float, name: String)] = [(0.30, "Morning"), (0.50, "Noon"), (0.74, "Evening"), (0.95, "Night")]
+            let next = stops.first { $0.at > timeOfDay + 0.01 } ?? stops[0]
+            timeOfDay = next.at
+            showBanner(next.name, "")
+        }
+    }
+
+    /// Ends whatever is going on and carries on playing at `p`.
+    private func jump(to p: Vec2, _ name: String) {
+        resume(at: p)
+        dialogue = nil
+        pickups.removeAll()
+        lastBiome = world.biome(Tile(p))
+        showBanner(name, "")
+    }
+
+    /// To the path outside the gate, with the shrine as if never visited.
+    private func visitShrine(_ b: Biome) {
+        guard let s = world.shrines.firstIndex(where: { $0.biome == b }) else { return }
+        world.shrines[s].cleared = false
+        if player.embers.remove(b) != nil { player.maxHP -= 2 }
+        let c = world.shrines[s].center, way = (world.village.center - c.center).normalized
+        // The first open spot beyond the walls.
+        var p = c.center + way * 140
+        while world.blocked(p, half: Player.half, flying: false) { p += way * 4 }
+        jump(to: p, b.name)
+    }
+
+    private func summonKing() {
+        for s in world.shrines.indices {
+            world.shrines[s].cleared = true
+            if player.embers.insert(world.shrines[s].biome).inserted { player.maxHP += 2 }
+        }
+        lanternLit = false
+        jump(to: villageRespawn, "")
+        beginBoss()
+    }
+}

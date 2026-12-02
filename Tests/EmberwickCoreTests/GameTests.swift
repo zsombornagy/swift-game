@@ -120,6 +120,34 @@ final class GameTests: XCTestCase {
         }
     }
 
+    /// Every cheat must work from every state, in any order.
+    func testCheatsLeaveAPlayableGame() {
+        let g = Game(seed: 3)
+        for first in Cheat.allCases {
+            for second in Cheat.allCases {
+                for c in [first, second] {
+                    g.cheat(c)
+                    for _ in 0..<8 { g.update(Input()); _ = g.drainSounds() }
+                }
+                XCTAssertFalse(g.world.blocked(g.player.pos, half: Player.half, flying: false), "\(first), \(second): stuck in something")
+                XCTAssertEqual(g.player.maxHP, 8 + 2 * g.player.embers.count, "\(first), \(second)")
+                XCTAssertEqual(g.bossActive, g.bossNight, "\(first), \(second)")
+            }
+        }
+        g.cheat(.boss)
+        XCTAssertEqual(g.phase, .playing)
+        XCTAssertEqual(g.enemies.count { $0.kind == .king }, 1)
+        g.cheat(.ending)
+        for _ in 0..<(Game.sunLands + 5) { g.update(Input()) }
+        XCTAssertEqual(g.phase, .victory)
+        // A shrine can be fought again, with closed gates and all.
+        g.cheat(.mirefen)
+        XCTAssertNil(g.activeShrine)
+        g.player.pos = g.world.shrines.first { $0.biome == .fen }!.center.center + Vec2(0, 20)
+        g.update(Input())
+        XCTAssertNotNil(g.activeShrine)
+    }
+
     func testShopRefusesThePoorAndChargesTheRich() {
         for (coins, damage, left) in [(0, 1, 0), (45, 2, 5)] {
             let g = started()

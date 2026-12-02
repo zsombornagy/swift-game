@@ -148,9 +148,16 @@ extension Game {
         var rows = [("WASD / Arrows", "Move"), ("J / Space", "Swing sword"), ("K / Shift", "Roll, brief invulnerability"),
                     ("E", "Talk, read, open"), ("M / Tab", "Map"), ("F / N", "Fullscreen / Mute"), ("Esc", "Resume")]
         if showsQuitKey { rows.append(("Cmd+Q", "Quit")) }
+        // Two columns when there are cheats to list as well.
+        let middle = showsCheats ? 84 : 176
         for (k, r) in rows.enumerated() {
-            ui.text(r.0, 176, 80 + k * 13, Pal.ramp("y"), align: .right)
-            ui.text(r.1, 190, 80 + k * 13)
+            ui.text(r.0, middle, 80 + k * 13, Pal.ramp("y"), align: .right)
+            ui.text(r.1, middle + 14, 80 + k * 13)
+        }
+        guard showsCheats else { return }
+        for (k, c) in (Cheat.allCases.dropFirst() + [.invincible]).enumerated() {
+            ui.text("\(c.rawValue)", 252, 80 + k * 13, Pal.ramp("V"), align: .right)
+            ui.text(c.label, 260, 80 + k * 13)
         }
     }
 

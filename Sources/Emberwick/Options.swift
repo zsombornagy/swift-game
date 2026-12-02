@@ -4,6 +4,7 @@ struct Options {
     var seed = UInt64.random(in: 1...999_999)
     var demo = false
     var mute = false
+    var cheats = false
     var headlessDir: String?
     var frames = 600
     var every = 60
@@ -13,6 +14,7 @@ struct Options {
 
       --seed N         Play island N (default: a random one)
       --demo           Let the autopilot play
+      --cheats         Number keys jump around the game; the pause screen lists them
       --mute           Start without sound (N toggles in game)
 
     Headless capture, no window needed:
@@ -36,6 +38,7 @@ struct Options {
             case "--seed": seed = UInt64(number(a))
             case "--demo": demo = true
             case "--mute": mute = true
+            case "--cheats": cheats = true
             case "--frames": frames = number(a)
             case "--every": every = max(1, number(a))
             case "--capture":

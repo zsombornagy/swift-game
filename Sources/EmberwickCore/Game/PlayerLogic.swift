@@ -133,7 +133,7 @@ extension Game {
     }
 
     func hurtPlayer(_ damage: Int, from: Vec2) {
-        guard player.invulnerable == 0, phase == .playing, player.hp > 0 else { return }
+        guard !invincible, player.invulnerable == 0, phase == .playing, player.hp > 0 else { return }
         player.hp -= damage
         stats.damageTaken += damage
         player.invulnerable = 62

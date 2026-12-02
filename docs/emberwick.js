@@ -3,6 +3,7 @@
 //
 //   ?seed=1234   play that island instead of a random one
 //   ?demo        let the autopilot play
+//   ?cheats      number keys jump around the game; the pause screen lists them
 
 const STEP = 1 / 60;
 const SAMPLE_RATE = 44100;
@@ -202,6 +203,14 @@ try {
   game.start(Number.isFinite(seed) ? seed : 1 + Math.floor(Math.random() * 999_999), options.has("demo") || noKeyboard ? 1 : 0);
   message.textContent = "Emberwick needs a keyboard or gamepad. Here is the autopilot playing it.";
   message.hidden = !noKeyboard;
+
+  if (options.has("cheats")) {
+    game.allowCheats();
+    addEventListener("keydown", (e) => {
+      const digit = /^Digit(\d)$/.exec(e.code);
+      if (digit && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) game.cheat(Number(digit[1]));
+    });
+  }
 
   const layers = makeLayers(game);
   let last = performance.now(), accumulator = STEP;

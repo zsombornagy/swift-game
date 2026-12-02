@@ -20,6 +20,8 @@ final class Platform {
     /// Buttons that went down since the last `input()`, so that a press
     /// shorter than a frame is never lost.
     private var tapped: Buttons = []
+    /// Number keys that went down since the last look.
+    private var digits: [Int] = []
 
     init(title: String, muted: Bool) throws {
         guard SDL_Init(UInt32(SDL_INIT_VIDEO) | UInt32(SDL_INIT_AUDIO) | UInt32(SDL_INIT_GAMECONTROLLER)) == 0 else { throw SDLError("SDL_Init") }
@@ -83,6 +85,9 @@ final class Platform {
             case SDL_KEYDOWN where e.key.repeat == 0:
                 let code = e.key.keysym.scancode
                 for (k, b) in Self.keys where k == code { tapped.insert(b) }
+                let key = Int(code.rawValue) - Int(SDL_SCANCODE_1.rawValue)
+                // 1 to 9 are in a row, and 0 comes after them.
+                if (0..<10).contains(key) { digits.append((key + 1) % 10) }
                 if code == SDL_SCANCODE_F { toggleFullscreen() }
                 if code == SDL_SCANCODE_N { synth.muted.toggle() }
             case SDL_CONTROLLERBUTTONDOWN:
@@ -100,6 +105,8 @@ final class Platform {
         let full = SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN.rawValue != 0
         SDL_SetWindowFullscreen(window, full ? 0 : SDL_WINDOW_FULLSCREEN_DESKTOP.rawValue)
     }
+
+    func drainDigits() -> [Int] { defer { digits.removeAll() }; return digits }
 
     func input() -> Input {
         var out = Input()

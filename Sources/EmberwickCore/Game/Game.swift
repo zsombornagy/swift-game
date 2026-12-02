@@ -26,6 +26,9 @@ public final class Game {
     public let seed: UInt64
     /// Browsers have no quit key, so the pause screen leaves it out there.
     public var showsQuitKey = true
+    /// Whether the pause screen lists the cheat keys.
+    public var showsCheats = false
+    var invincible = false
     /// Frames shown per second, measured by whoever shows them. Nil hides the meter.
     public var fps: Int?
 
@@ -272,8 +275,15 @@ public final class Game {
     }
 
     private func respawn() {
+        resume(at: villageRespawn)
+        lastBiome = .meadow
+        showBanner("The lantern calls you back", "")
+    }
+
+    /// Calls off any fight and puts the player at `p`, in full health.
+    func resume(at p: Vec2) {
         player.hp = player.maxHP
-        player.pos = villageRespawn
+        player.pos = p
         player.knock = .zero
         player.swing = 0
         player.roll = 0
@@ -282,13 +292,11 @@ public final class Game {
         projectiles.removeAll()
         if let s = activeShrine { world.setGates(shrine: s, closed: false) }
         activeShrine = nil
-        if bossActive { timeOfDay = 0.36 }
+        if bossActive || bossNight { timeOfDay = 0.36 }
         bossActive = false
         bossIntro = 0
         bossNight = false
-        lastBiome = .meadow
         enter(.playing)
         snapCamera()
-        showBanner("The lantern calls you back", "")
     }
 }

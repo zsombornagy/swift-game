@@ -118,13 +118,11 @@ extension Game {
     private func drawScene(_ cx: Int, _ cy: Int) {
         // Once the player is drawn, anything nearer goes on the front layer.
         var inFront = false
-        var prompted: Int?
-        if phase == .playing, case .npc(let i) = interactTarget { prompted = i }
         for d in collectScene(cx, cy) {
             switch d {
             case .prop(let i): drawProp(i, cx, cy)
             case .enemy(let i): drawEnemy(enemies[i], cx, cy)
-            case .npc(let i): drawNPC(npcs[i], cx, cy, prompted: prompted == i)
+            case .npc(let i): drawNPC(npcs[i], cx, cy)
             case .pickup(let i): drawPickup(pickups[i], cx, cy)
             case .fallenKing: drawFallenKing(cx, cy)
             case .player:

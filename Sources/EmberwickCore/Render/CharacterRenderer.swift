@@ -82,7 +82,7 @@ extension Game {
         canvas.line(origin + dir * 4, origin + dir * 7, Pal.index("b"))
     }
 
-    func drawNPC(_ n: NPC, _ cx: Int, _ cy: Int, prompted: Bool) {
+    func drawNPC(_ n: NPC, _ cx: Int, _ cy: Int) {
         let x = Int(n.pos.x) - cx, y = Int(n.pos.y) - cy
         let s = [CharacterArt.elder, CharacterArt.smith, CharacterArt.baker, CharacterArt.child][n.role.rawValue]
         let bob = (tick / 32 + n.role.rawValue) & 1
@@ -98,10 +98,6 @@ extension Game {
             var top = Sprite(width: s.width, height: s.height - 5)
             for yy in 0..<top.height { for xx in 0..<s.width { top[xx, yy] = s[xx, yy] } }
             canvas.blit(top, x - 8, y - s.height + 2)
-        }
-        if n.talks == 0 && phase != .title && !prompted {
-            let b = (tick / 16) & 1
-            canvas.glowing { $0.text("!", x, y - 29 - b, Pal.ramp("YyO"), align: .center) }
         }
     }
 

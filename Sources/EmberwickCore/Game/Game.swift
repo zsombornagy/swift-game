@@ -52,6 +52,8 @@ public final class Game {
     var previousCamera = Vec2.zero
     var previousPlayerPos = Vec2.zero
     var hitStop = 0
+    /// Steps since the sign over the thing in reach came up.
+    var promptAge = 0
     var phaseTicks = 0
 
     /// 0..<1; 0.5 is noon, 0 is midnight.
@@ -178,6 +180,7 @@ public final class Game {
         updateShrines()
         updateBoss()
         updateAmbient()
+        promptAge = interactTarget == nil ? 0 : promptAge + 1
 
         let b = world.biome(Tile(player.pos))
         if b != lastBiome, activeShrine == nil {

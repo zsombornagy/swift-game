@@ -51,8 +51,8 @@ extension Game {
                 p.z = max(6, p.z - 0.3)
             }
             let to = player.pos - p.pos
-            if p.age > 25 && to.length < 34 && !p.isEmber { p.pos += to.normalized * 2.2 }
-            if p.age > 25 && to.length < 11 {
+            if p.age > p.wait && to.length < 34 && !p.isEmber { p.pos += to.normalized * 2.2 }
+            if p.age > p.wait && to.length < 11 {
                 p.age = -1
                 switch p.kind {
                 case .heart: player.hp = min(player.maxHP, player.hp + 2); play(.heal)

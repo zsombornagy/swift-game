@@ -104,6 +104,22 @@ final class GameTests: XCTestCase {
         XCTAssertLessThan(g.banner.age, 0)
     }
 
+    func testChestsShowWhatTheyGive() {
+        let g = started()
+        for chest in g.world.props.filter({ $0.kind == .chest }) {
+            let middle = chest.tile.center, before = g.player.coins
+            g.player.pos = middle + Vec2(0, 14)
+            g.update(Input())
+            g.update(Input(held: .interact))
+            XCTAssertGreaterThan(g.pickups.count, 5)
+            for _ in 0..<40 { g.enemies.removeAll(); g.update(Input()) }
+            XCTAssertEqual(g.player.coins, before, "they must be seen before they are collected")
+            for p in g.pickups { XCTAssertGreaterThan(p.pos.distance(to: middle), 8, "stuck inside the chest") }
+            for _ in 0..<120 { g.enemies.removeAll(); g.update(Input()) }
+            XCTAssertGreaterThanOrEqual(g.player.coins, before + 5)
+        }
+    }
+
     func testShopRefusesThePoorAndChargesTheRich() {
         for (coins, damage, left) in [(0, 1, 0), (45, 2, 5)] {
             let g = started()

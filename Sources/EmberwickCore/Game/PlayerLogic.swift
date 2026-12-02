@@ -195,7 +195,16 @@ extension Game {
         play(.chest)
         let p = world.props[id].tile.center
         burst(p, "WYy", count: 14, speed: 1.5)
-        for _ in 0..<(5 + rng.int(0..<4)) { drop(.coin, at: p + Vec2(0, 4)) }
-        drop(.heart, at: p + Vec2(0, 4))
+        let coins = 5 + rng.int(0..<4)
+        // They leap out toward whoever opened it, fanned out, and come over one by one.
+        let toward = (player.pos - p).angle
+        for k in 0...coins {
+            let spread = (Float(k) / Float(coins) - 0.5) * 2.4
+            let dir = Vec2(angle: toward + spread), from = p + dir * 13
+            // The chest is solid, and anything that starts inside it stays there.
+            let start = world.blocked(from, half: Vec2(2, 2), flying: false) ? player.pos : from
+            pickups.append(Pickup(kind: k == coins / 2 ? .heart : .coin, pos: start, vel: dir * rng.range(0.5, 1.1), z: 9, vz: rng.range(1.5, 2.1), wait: 50 + k * 5))
+        }
+        showBanner("\(coins) glimmers", "and a heart")
     }
 }

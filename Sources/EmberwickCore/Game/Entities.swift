@@ -75,6 +75,8 @@ struct Pickup: Sendable {
     var z: Float = 4
     var vz: Float = 1.6
     var age = 0
+    /// Steps before it can be picked up, so that it is seen first.
+    var wait = 25
     var isEmber: Bool { if case .ember = kind { true } else { false } }
     /// Hearts and coins sink into the ground in the end. Embers never do.
     static let lifetime = 60 * 25

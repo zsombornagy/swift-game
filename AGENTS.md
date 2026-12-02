@@ -1,0 +1,51 @@
+# Working on Emberwick
+
+Read the README first for what the game is, how to build it, and the source layout. This file only holds what is easy
+to get wrong.
+
+## How it must look
+
+- No dithering, no screen shake, and no flicker or shimmer while the camera moves.
+- Compute light, shadow, fog and water at fixed world positions, never screen positions.
+  `testScrollingDoesNotFlicker` checks this.
+- Anything that follows something in the world, such as the "E Talk" sign, goes on a world layer. The interface layer
+  moves in whole pixels, so it would visibly shake there.
+- The player has a layer of their own, and their shadow belongs on it, so both glide together.
+
+## Hard rules
+
+- No asset files and no new dependencies. Art is text or code, and sound is synthesized.
+- `EmberwickCore` never imports Foundation or SDL. It also compiles to WebAssembly with Embedded Swift, which lacks
+  some language features, key paths among them.
+- The same seed and input must always give the same game. Drawing must never change the simulation or use `Game.rng`.
+- The palette holds at most 64 colors, because the top two bits of a pixel are flags.
+
+## World generation
+
+- Put new decoration in `WorldGenerator.decorate`. It runs last with its own random numbers, so existing islands keep
+  their layout. An extra random call in an earlier step changes every island.
+- Anything solid must not cut a route. Use the `roomy` or `replaceable` checks there.
+- Choose between looks with `Prop.look`, not with more random numbers.
+
+## Checking your work
+
+- Run `swift test`. It includes a bot finishing four whole games.
+- Tests cannot tell whether something looks good. Capture frames and look at them, in every land and at different times
+  of day:
+
+  ```sh
+  swift run -c release Emberwick --capture /tmp/frames --seed 7 --frames 14400 --every 120
+  ```
+
+  It writes BMP files. Seed 7 covers all three shrines, the boss and the ending.
+- Still frames do not show motion. Say so instead of claiming that movement looks right.
+- Measure `Game.render()` in a release build after changing it. It took about 4 ms natively and 6 to 7 ms in
+  WebAssembly when this was written. Standard library SIMD helpers such as `clamped` are very slow per pixel; use
+  `bounded` in `Compositor.swift`.
+
+## Before you finish
+
+- Run `scripts/build-web.sh` after any change to the game, or the browser version in `docs/` goes stale. It needs the
+  swift.org toolchain described in the README. It can reject long expressions that the normal build accepts; split them
+  up and add types.
+- If the look changed, re-record the images in `docs/` and check that the README still describes the game.

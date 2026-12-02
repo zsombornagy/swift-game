@@ -205,6 +205,7 @@ try {
 
   const layers = makeLayers(game);
   let last = performance.now(), accumulator = STEP;
+  let shown = 0, countedFrom = last;
   const frame = (now) => {
     try {
       // After a stall or a hidden tab, drop time instead of fast-forwarding.
@@ -219,6 +220,12 @@ try {
       pumpAudio(game);
       if (stepped) upload(game, layers);
       present(game, layers, accumulator / STEP);
+      shown++;
+      if (now - countedFrom >= 500) {
+        game.setFPS(Math.round((shown * 1000) / (now - countedFrom)));
+        shown = 0;
+        countedFrom = now;
+      }
       requestAnimationFrame(frame);
     } catch (error) {
       fail(error);

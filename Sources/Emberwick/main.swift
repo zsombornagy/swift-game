@@ -26,6 +26,7 @@ do {
     let step = 1.0 / 60
     var last = SDL_GetPerformanceCounter()
     var accumulator = step
+    var shown = 0, countedFrom = last
 
     while !platform.quit {
         platform.pumpEvents()
@@ -47,6 +48,13 @@ do {
         }
         // Present on every refresh, blending between the last two steps.
         platform.present(game.layerOffsets(blend: Float(accumulator / step)))
+        shown += 1
+        let counted = Double(SDL_GetPerformanceCounter() - countedFrom) / ticksPerSecond
+        if counted >= 0.5 {
+            game.fps = Int((Double(shown) / counted).rounded())
+            shown = 0
+            countedFrom = SDL_GetPerformanceCounter()
+        }
         // Vsync normally paces this loop, but not while the window is hidden.
         if Double(SDL_GetPerformanceCounter() - now) / ticksPerSecond < 0.002 { SDL_Delay(2) }
     }

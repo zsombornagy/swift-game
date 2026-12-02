@@ -41,6 +41,7 @@ extension Game {
             if phase == .paused { drawPause() }
             if phase == .dead { drawDeath() }
         }
+        if let fps { ui.text("\(fps) fps", Game.width - 5, Game.height - 9, Pal.ramp("s"), align: .right) }
 
         for l in lights { lighting.add(l, occluders: occluders) }
         lighting.finish()

@@ -26,6 +26,8 @@ public final class Game {
     public let seed: UInt64
     /// Browsers have no quit key, so the pause screen leaves it out there.
     public var showsQuitKey = true
+    /// Frames shown per second, measured by whoever shows them. Nil hides the meter.
+    public var fps: Int?
 
     var world: World
     var rng: RNG

@@ -62,6 +62,9 @@ func render() -> UnsafeMutablePointer<UInt32> {
     return Session.pixels
 }
 
+@_expose(wasm, "setFPS") @_cdecl("setFPS")
+func setFPS(_ fps: Int32) { Session.current.game.fps = Int(fps) }
+
 /// World x, world y, player x, player y, in game pixels.
 @_expose(wasm, "offsets") @_cdecl("offsets")
 func offsets(blend: Float) -> UnsafeMutablePointer<Float> {

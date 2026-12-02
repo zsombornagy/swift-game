@@ -47,7 +47,9 @@ to get wrong.
 - Renaming a drawing or changing its size breaks themes that replace it. Check the ones in `docs/themes`.
 - Theme files come from strangers. Whatever is in one, the game must not crash: explain it in `problems` and go on.
 - Drawings are made once, on first use. `Theme.current` has to be set before that, and the studio starts a new copy of the game for every edit.
-- The format is read in two places, `Theme.swift` and `docs/theme.js`. Change both, and `docs/themes/README.md`.
+- The format is read in two places, in Swift (`Theme.swift`, `Tracker.swift`) and in `docs/theme.js`. Change both, and `docs/themes/README.md`.
+- After changing the game, rebuild the browser version and run `node --test Tests/studio.test.mjs`. It checks that the studio still agrees
+  with the game. It does not click through the page, so try that in a browser after changing the studio itself.
 
 ## Checking your work
 

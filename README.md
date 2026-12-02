@@ -111,20 +111,36 @@ With cheats on, the pause screen lists the keys. In the browser, add `?cheats` t
 
 Every game starts on a new random island. Its number is on the title screen, so you can come back to it or share it.
 
-## Make it look and sound different
+## Redraw it and write its music
 
-The [studio](https://zsombornagy.github.io/swift-game/studio.html) is a web page with a sprite editor, the palette and a
-music tracker. It starts from the game's own drawings and songs, and runs the real game to show every change.
+**[Open the studio](https://zsombornagy.github.io/swift-game/studio.html)**
 
-![The studio, with the smithy open in the sprite editor](docs/studio.png)
+The game comes with its own sprite editor and music tracker. They are a web page, so an artist or a musician needs
+nothing but the link. Everything starts from the game's own art and songs, and every change is shown and played by the real
+game, compiled to WebAssembly.
 
-What you make is a theme, a single text file. Several can be layered, so an artist and a musician can each send theirs.
-[How themes work](docs/themes/README.md) has the details. To see one,
-[play with the Pocket theme](https://zsombornagy.github.io/swift-game/?theme=pocket), or on the desktop:
+![The sprite editor with the smithy open, and the game's own picture of it beside it](docs/studio.png)
+
+**Drawings.** Over 200 sprites can be redrawn pixel by pixel, including the trees, houses and boulders that code paints.
+Animations play next to the editor while you work. You can also export a PNG, draw in another program and import it again.
+
+| | |
+|---|---|
+| ![The color editor, with the Cinderwood turned pink](docs/studio-colors.png) | ![The tracker playing the boss song](docs/studio-music.png) |
+| **Colors.** Change one, or shift them all at once, and see any land at any time of day. | **Music.** A six-channel tracker with editable instruments. The game's five songs are in it, ready to be taken apart. |
+
+The result is a theme: one small text file with only what is different. Themes can be layered, so an artist and a
+musician can each send theirs, and the title screen names them both. This is
+[Pocket](https://zsombornagy.github.io/swift-game/?theme=pocket), an example that comes with the game, with its own colors, slimes
+with ears and a village waltz:
+
+![The fen in the Pocket theme, all in shades of green](docs/pocket.png)
 
 ```sh
 swift run -c release Emberwick --theme docs/themes/pocket.txt
 ```
+
+[How themes work](docs/themes/README.md) describes the format, and what a theme cannot change.
 
 ## What is in it
 
@@ -187,6 +203,7 @@ The whole game ran headless in a Linux sandbox, so Claude could play it and look
 
 ```sh
 swift test -Xswiftc -O
+node --test Tests/studio.test.mjs  # the studio, against the compiled game in docs/
 ```
 
 ## Layout

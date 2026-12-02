@@ -152,9 +152,10 @@ final class Platform {
         }
     }
 
-    /// Offsets are in game pixels but land on screen pixels, so scrolling is
-    /// several times finer than the art itself.
-    func present(_ offsets: (world: Vec2, player: Vec2)) {
+    /// Layers land on screen pixels, not game pixels, so scrolling is several
+    /// times finer than the art itself.
+    func present(_ game: Game, blend: Float) {
+        let offsets = game.placement(blend: blend, scale: scale)
         var w: Int32 = 0, h: Int32 = 0
         SDL_GetRendererOutputSize(renderer, &w, &h)
         let s = Int32(scale), vw = Int32(view.width) * s, vh = Int32(view.height) * s
@@ -165,7 +166,7 @@ final class Platform {
         SDL_RenderSetClipRect(renderer, &frame)
         for (i, offset) in [offsets.world, offsets.player, offsets.world, .zero].enumerated() {
             let overhang = i < 3 ? Int32(Game.margin) * 2 * s : 0
-            var dst = SDL_Rect(x: frame.x + Int32((offset.x * Float(s)).rounded()), y: frame.y + Int32((offset.y * Float(s)).rounded()),
+            var dst = SDL_Rect(x: frame.x + Int32(offset.x), y: frame.y + Int32(offset.y),
                                w: vw + overhang, h: vh + overhang)
             SDL_RenderCopy(renderer, textures[i], nil, &dst)
         }

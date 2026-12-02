@@ -50,7 +50,7 @@ do {
             platform.upload(game.layers)
         }
         // Present on every refresh, blending between the last two steps.
-        platform.present(game.layerOffsets(blend: Float(accumulator / step)))
+        platform.present(game, blend: Float(accumulator / step))
         shown += 1
         let counted = Double(SDL_GetPerformanceCounter() - countedFrom) / ticksPerSecond
         if counted >= 0.5 {

@@ -105,6 +105,29 @@ final class PresentationTests: XCTestCase {
         }
     }
 
+    /// The camera keeps gliding for a moment after the player stops.
+    func testThePlayerStandsStillOnTheGround() {
+        for scale in [3, 4, 6] {
+            for way in [Vec2(1, 0), Vec2(0.7, 0.7), Vec2(0, -1)] {
+                let g = Game(seed: 7)
+                g.enter(.playing)
+                for _ in 0..<37 { g.update(Input(move: way)) }
+                var spots: Set<[Float]> = [], views: Set<[Float]> = []
+                for _ in 0..<60 {
+                    g.update(Input())
+                    g.render()
+                    for blend in [Float(0.3), 0.7, 1] {
+                        let o = g.placement(blend: blend, scale: scale)
+                        spots.insert([o.player.x - o.world.x, o.player.y - o.world.y])
+                        views.insert([o.world.x - Float(g.layerOrigin.x * scale), o.world.y - Float(g.layerOrigin.y * scale)])
+                    }
+                }
+                XCTAssertGreaterThan(views.count, 4, "the camera should still be moving")
+                XCTAssertEqual(spots.count, 1, "the player shakes at scale \(scale)")
+            }
+        }
+    }
+
     /// Runs, reverses, stops, swings and gets hit, watching what the display shows.
     func testCameraMovesSmoothly() {
         let g = Game(seed: 7)

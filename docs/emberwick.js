@@ -187,11 +187,11 @@ function present(game, layers, scale, blend) {
   canvas.style.width = `${(w * shrink) / ratio}px`;
   canvas.style.height = `${(h * shrink) / ratio}px`;
 
-  const [worldX, worldY, playerX, playerY] = new Float32Array(game.memory.buffer, game.offsets(blend), 4);
+  const [worldX, worldY, playerX, playerY] = new Float32Array(game.memory.buffer, game.offsets(blend, scale), 4);
   const places = [[worldX, worldY], [playerX, playerY], [worldX, worldY], [0, 0]];
   screen.imageSmoothingEnabled = false;
   layers.forEach((l, i) => {
-    const [x, y] = places[i].map((v) => Math.round(v * scale));
+    const [x, y] = places[i];
     screen.drawImage(l.surface, x, y, l.width * scale, l.height * scale);
   });
 }

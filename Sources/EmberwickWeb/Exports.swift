@@ -74,10 +74,10 @@ func cheat(digit: Int32) {
 @_expose(wasm, "setFPS") @_cdecl("setFPS")
 func setFPS(_ fps: Int32) { Session.current.game.fps = Int(fps) }
 
-/// World x, world y, player x, player y, in game pixels.
+/// World x, world y, player x, player y, in screen pixels.
 @_expose(wasm, "offsets") @_cdecl("offsets")
-func offsets(blend: Float) -> UnsafeMutablePointer<Float> {
-    let o = Session.current.game.layerOffsets(blend: blend)
+func offsets(blend: Float, scale: Int32) -> UnsafeMutablePointer<Float> {
+    let o = Session.current.game.placement(blend: blend, scale: Int(scale))
     Session.offsets[0] = o.world.x
     Session.offsets[1] = o.world.y
     Session.offsets[2] = o.player.x

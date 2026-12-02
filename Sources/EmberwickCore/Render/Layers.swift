@@ -67,6 +67,20 @@ extension Game {
         return (world, world + p - Vec2(Float(playerPixel.x), Float(playerPixel.y)))
     }
 
+    /// The same in whole screen pixels, for windows where a game pixel covers `scale` of them.
+    public func placement(blend: Float, scale: Int) -> (world: Vec2, player: Vec2) {
+        let o = layerOffsets(blend: blend), s = Float(scale)
+        func place(_ world: Float, _ player: Float, still: Bool) -> (Float, Float) {
+            let ground = (world * s).rounded()
+            // Someone standing still must stay put on the ground while the camera
+            // settles. Someone walking along with it must stay put in the view.
+            return (ground, still ? ground + ((player - world) * s).rounded() : (player * s).rounded())
+        }
+        let x = place(o.world.x, o.player.x, still: player.pos.x == previousPlayerPos.x)
+        let y = place(o.world.y, o.player.y, still: player.pos.y == previousPlayerPos.y)
+        return (Vec2(x.0, y.0), Vec2(x.1, y.1))
+    }
+
     /// The view flattened to one image at whole-pixel positions, for captures and tests.
     public func snapshot() -> [UInt32] {
         var out = [UInt32](repeating: 0xFF00_0000, count: viewWidth * viewHeight)

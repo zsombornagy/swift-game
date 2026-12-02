@@ -49,3 +49,10 @@ to get wrong.
   swift.org toolchain described in the README. It can reject long expressions that the normal build accepts; split them
   up and add types.
 - If the look changed, re-record the images in `docs/` and check that the README still describes the game.
+
+## Commits
+
+- Commit after every finished step, without waiting to be asked. One step is one change that makes sense by itself, such
+  as new grass or new boulders. Do not let several pile up.
+- Run the tests first, and include the rebuilt browser version and images in the same commit.
+- Say in the message what changed and why. Do not push unless asked.

@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Emberwick studio</title>
+<meta name="description" content="Redraw Emberwick and write new music for it, in the browser.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="studio.css">
+</head>
+<body>
+<header>
+  <h1>Emberwick studio</h1>
+  <label>Theme <input id="name" size="14" maxlength="30" placeholder="Name it"></label>
+  <label>by <input id="author" size="12" maxlength="30" placeholder="You"></label>
+  <span class="row">
+    <button id="undo" title="Ctrl+Z">Undo</button>
+    <button id="redo" title="Ctrl+Shift+Z">Redo</button>
+  </span>
+  <span class="row">
+    <button id="new" title="Back to the game as it is">New</button>
+    <select id="themes" aria-label="Open a theme"><option value="">Open…</option></select>
+    <button id="add" title="Puts another theme file on top of this one, such as a musician's onto an artist's">Add file…</button>
+    <button id="save">Save file</button>
+  </span>
+  <a class="button" id="play" href="./?theme=draft" target="emberwick-draft">Play it</a>
+  <input type="file" id="file" accept=".txt,text/plain" hidden>
+</header>
+<nav role="tablist">
+  <button role="tab" data-tab="drawings">Drawings</button>
+  <button role="tab" data-tab="colors">Colors</button>
+  <button role="tab" data-tab="music">Music</button>
+  <span id="status" role="status">Loading…</span>
+</nav>
+<main>
+  <section id="drawings" role="tabpanel" hidden>
+    <aside>
+      <input type="search" id="find" placeholder="Find, such as “slime” or “fen”" aria-label="Find a drawing">
+      <div id="entries"></div>
+    </aside>
+    <div class="work">
+      <h2 id="title"></h2>
+      <p id="note" class="soft"></p>
+      <div id="parts" class="row"></div>
+      <div class="row" id="tools">
+        <span class="group" role="group" aria-label="Tool">
+          <button data-tool="pencil" title="B. The right mouse button erases">Pencil</button>
+          <button data-tool="eraser" title="E">Eraser</button>
+          <button data-tool="fill" title="G">Fill</button>
+          <button data-tool="swap" title="R. Changes a color everywhere in the drawing">Replace</button>
+          <button data-tool="pick" title="I, or hold Alt">Pick</button>
+          <button data-tool="move" title="V. Drags the whole drawing">Move</button>
+        </span>
+        <label><input type="checkbox" id="mirror"> Mirror</label>
+        <label title="Pixels that shine in the dark, such as windows"><input type="checkbox" id="glow"> Glow</label>
+        <label><input type="checkbox" id="grid" checked> Grid</label>
+      </div>
+      <canvas id="sheet" aria-label="The drawing"></canvas>
+      <div id="palette"></div>
+      <div class="row">
+        <button id="copy">Copy</button>
+        <button id="paste">Paste</button>
+        <button id="flip">Flip</button>
+        <button id="fromPNG" title="Has to have the size of the drawing. Colors become the nearest ones of the palette">Import PNG…</button>
+        <button id="toPNG">Export PNG</button>
+        <button id="original">Back to the original</button>
+        <input type="file" id="png" accept="image/*" hidden>
+      </div>
+    </div>
+    <aside class="preview">
+      <h2>In the game</h2>
+      <label>On <select id="ground">
+        <option value="#659c48">grass</option><option value="#bb8040">autumn</option><option value="#5f7045">fen</option>
+        <option value="#e6f0f4">snow</option><option value="#1a1423">night</option>
+      </select></label>
+      <div id="live"></div>
+    </aside>
+  </section>
+
+  <section id="colors" role="tabpanel" hidden>
+    <div class="work">
+      <h2>Every color of the game</h2>
+      <p class="soft">The ground, the interface and everything that code draws use them too. Click one to change it.</p>
+      <div id="swatches"></div>
+      <h2>All at once</h2>
+      <div id="sliders">
+        <label>Hue <input type="range" id="hue" min="-180" max="180" value="0"></label>
+        <label>Strength <input type="range" id="saturation" min="-100" max="100" value="0"></label>
+        <label>Brightness <input type="range" id="lightness" min="-50" max="50" value="0"></label>
+      </div>
+      <button id="resetColors">Back to the original colors</button>
+    </div>
+    <aside class="preview wide">
+      <h2>In the game</h2>
+      <div class="row">
+        <label>At <select id="place">
+          <option value="1">the village</option><option value="2">the Cinderwood</option><option value="3">Mirefen</option><option value="4">Rimefell</option>
+        </select></label>
+        <label>in the <select id="hour">
+          <option value="0">morning</option><option value="1" selected>middle of the day</option><option value="2">evening</option><option value="3">night</option>
+        </select></label>
+      </div>
+      <canvas id="scene" aria-label="A scene from the game"></canvas>
+    </aside>
+  </section>
+
+  <section id="music" role="tabpanel" hidden>
+    <div class="work">
+      <div class="row">
+        <span class="group" id="songs" role="group" aria-label="Song"></span>
+        <button id="playSong" title="Space">Play song</button>
+        <button id="playPattern" title="Enter">Play pattern</button>
+        <button id="stop" title="Space">Stop</button>
+        <label>Tempo <input type="number" id="bpm" min="30" max="300"></label>
+        <label title="Four rows are a beat. 16 make a bar of four beats, 12 a waltz">Rows <input type="number" id="rows" min="4" max="64"></label>
+        <button id="originalSong">Back to the original</button>
+      </div>
+      <div class="row" id="order" role="group" aria-label="Order of the patterns"></div>
+      <div class="row">
+        <button id="again" title="Plays this pattern once more, after this place">Repeat</button>
+        <button id="duplicate" title="A new pattern that starts as a copy of this one">Copy to new</button>
+        <button id="blank">New pattern</button>
+        <label>Pattern here <select id="which"></select></label>
+        <button id="remove">Remove from order</button>
+      </div>
+      <table id="pattern" tabindex="0" aria-label="Pattern. Arrow keys move, letter keys play notes"></table>
+    </div>
+    <aside class="preview">
+      <h2>Instruments</h2>
+      <div id="instruments" class="column"></div>
+      <div class="row"><button id="addInstrument">Add</button> <button id="removeInstrument">Remove</button></div>
+      <div id="instrument" class="column"></div>
+      <h2>Keys</h2>
+      <div class="row">
+        <label>Octave <input type="number" id="octave" min="0" max="8" value="4"></label>
+        <label title="Rows to go down after a note">Step <input type="number" id="step" min="0" max="16" value="2"></label>
+      </div>
+      <dl class="soft">
+        <dt>Z to M, Q to U</dt><dd>play notes, like a piano, with the black keys on the row above</dd>
+        <dt>1</dt><dd>ends the note before</dd>
+        <dt>Delete</dt><dd>clears</dd>
+        <dt>Shift + arrows</dt><dd>select</dd>
+        <dt>Ctrl + C, X, V</dt><dd>copy, cut, paste</dd>
+        <dt>Ctrl + up, down</dt><dd>transpose</dd>
+        <dt>0 to F</dt><dd>set instrument and volume, in their columns</dd>
+        <dt>Space, Enter</dt><dd>play the song, play the pattern</dd>
+      </dl>
+    </aside>
+  </section>
+</main>
+<script type="module" src="studio.js"></script>
+</body>
+</html>

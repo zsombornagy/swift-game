@@ -4,6 +4,7 @@
 
 **[Play it in your browser](https://zsombornagy.github.io/swift-game/)** ·
 **[See every sprite](https://zsombornagy.github.io/swift-game/sprites.html)** ·
+**[Redraw it and write its music](https://zsombornagy.github.io/swift-game/studio.html)** ·
 **[How it works, an illustrated PDF](docs/how-it-works.pdf)**
 
 This was not one prompt and a finished game. I worked on it continuously with
@@ -11,7 +12,8 @@ This was not one prompt and a finished game. I worked on it continuously with
 told it what to fix or try next. The ideas, the testing and the decisions were mine. Claude wrote the code, the art, the
 music, the tests and this README.
 
-There are no asset files. No PNGs, no WAVs, no fonts and no game engine. The images in `docs/` are
+The game has no asset files. No PNGs, no WAVs, no fonts and no game engine. [Themes](docs/themes/README.md) can change its look and music, and they are
+text too. The images in `docs/` are
 screenshots. It runs as a native Mac app and in the browser.
 
 ![Gameplay: autumn woods, a shrine in the snow, woods at night and the boss fight](docs/gameplay.gif)
@@ -28,7 +30,7 @@ three embers from three shrines, and relight it before the Hollow King stops you
 
 **[zsombornagy.github.io/swift-game](https://zsombornagy.github.io/swift-game/)**
 
-The same Swift code also compiles to WebAssembly. Everything, art and music included, is a download of about 310 KB
+The same Swift code also compiles to WebAssembly. Everything, art and music included, is a download of about 350 KB
 compressed. The page is in `docs/`, and GitHub Pages serves it from there. To try it locally:
 
 ```sh
@@ -109,6 +111,21 @@ With cheats on, the pause screen lists the keys. In the browser, add `?cheats` t
 
 Every game starts on a new random island. Its number is on the title screen, so you can come back to it or share it.
 
+## Make it look and sound different
+
+The [studio](https://zsombornagy.github.io/swift-game/studio.html) is a web page with a sprite editor, the palette and a
+music tracker. It starts from the game's own drawings and songs, and runs the real game to show every change.
+
+![The studio, with the smithy open in the sprite editor](docs/studio.png)
+
+What you make is a theme, a single text file. Several can be layered, so an artist and a musician can each send theirs.
+[How themes work](docs/themes/README.md) has the details. To see one,
+[play with the Pocket theme](https://zsombornagy.github.io/swift-game/?theme=pocket), or on the desktop:
+
+```sh
+swift run -c release Emberwick --theme docs/themes/pocket.txt
+```
+
 ## What is in it
 
 The [illustrated PDF](docs/how-it-works.pdf) explains all of this with pictures taken from the engine itself.
@@ -183,10 +200,11 @@ Sources/
     Art/            Sprites as text, and procedural scenery
     World/          Map data, world generation, terrain painting
     Game/           Player, enemies, boss, dialogue, autopilot
-    Audio/          Synthesizer and music
+    Audio/          Synthesizer, tracker and music
+    Theme/          Reads and writes themes
   Emberwick/        SDL2 shell: window, input, audio queue, main loop
   EmberwickWeb/     WebAssembly shell: the functions the web page calls
-docs/               The web page, the compiled game, screenshots and the PDF
+docs/               The web page, the studio, themes, the compiled game, screenshots and the PDF
 scripts/            Web build
 Tests/
 ```

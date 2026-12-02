@@ -18,7 +18,8 @@ to get wrong.
 
 ## Hard rules
 
-- No asset files and no new dependencies. Art is text or code, and sound is synthesized.
+- No asset files and no new dependencies. Art is text or code, and sound is synthesized. Themes in `docs/themes` are optional text
+  files, and the game must be complete without them.
 - `EmberwickCore` never imports Foundation or SDL. It also compiles to WebAssembly with Embedded Swift, which lacks
   some language features, key paths among them.
 - The same seed and input must always give the same game. Drawing must never change the simulation or use `Game.rng`.
@@ -38,6 +39,15 @@ to get wrong.
 - New art goes into `Art/Catalog.swift` under a plain name. The sprite page, `docs/sprites.html`, is built from that list,
   and it is where the user looks up what things are called. A test fails if something is missing.
 - Choose between looks with `Prop.look`, not with more random numbers.
+
+## Themes and the studio
+
+- A theme replaces drawings by name, so every drawing in `Art/` goes through `skin("name", ...)` and into `Theme.drawEverything`. A test
+  notices when the second is missing, but not the first. Use the name it has in the source, since the studio matches it with the `code` in `Catalog.swift`.
+- Renaming a drawing or changing its size breaks themes that replace it. Check the ones in `docs/themes`.
+- Theme files come from strangers. Whatever is in one, the game must not crash: explain it in `problems` and go on.
+- Drawings are made once, on first use. `Theme.current` has to be set before that, and the studio starts a new copy of the game for every edit.
+- The format is read in two places, `Theme.swift` and `docs/theme.js`. Change both, and `docs/themes/README.md`.
 
 ## Checking your work
 

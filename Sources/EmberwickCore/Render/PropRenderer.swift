@@ -19,7 +19,7 @@ extension Game {
         case .clutter: return pick(Scenery.clutter, flips: false)
         case .ruin: return pick(Scenery.ruins, flips: false)
         case .ember: return (Scenery.embers[p.biome]!, false)
-        case .house: return (Scenery.houses[p.variant], false)
+        case .house: return (Scenery.houses[p.variant].sprite, false)
         case .greatLantern: return (Scenery.greatLantern, false)
         case .pedestal: return (Scenery.pedestal, false)
         case .sign: return (Scenery.sign, false)
@@ -84,8 +84,10 @@ extension Game {
             if p.biome == .autumn { smoke(Vec2(foot.x, foot.y - 12), seed: id, size: 0.6) }
         case .house:
             for dy in 0..<2 { for dx in 0..<4 { occluders.append(Occluder(pos: foot + Vec2(Float(dx * 16), Float(dy * 16 - 6)), radius: 9)) } }
-            if ambient.g < 0.93 { for wx in [3, 44] as [Float] { glow(wx, 22, 54, Light.window, 1.15) } }
-            if p.variant != 2 { smoke(foot + Vec2(44, -50), seed: id, size: 1) }
+            // The drawing starts 12 pixels left of `foot` and ends 18 below it.
+            let house = Scenery.houses[p.variant]
+            if ambient.g < 0.93 { for l in house.lights { glow(Float(l.x - 12), 22, 54, l.color, 1.15) } }
+            if let from = house.smoke { smoke(foot + Vec2(Float(from.x - 12), Float(from.y + 18 - house.sprite.height)), seed: id, size: 1) }
         case .greatLantern:
             block(11)
             if lanternLit { glow(0, -4, 250, Light.lantern, 2.2) }

@@ -8,7 +8,7 @@ final class PresentationTests: XCTestCase {
                        MonsterArt.golem, MonsterArt.king, ItemArt.heartHalf, ItemArt.coin, ItemArt.ember, ItemArt.bolt,
                        ItemArt.darkBolt, ItemArt.lantern, Scenery.gate, Scenery.greatLantern, Scenery.pedestal, Scenery.chest,
                        Scenery.chestOpen, Scenery.sign, Scenery.torch, Scenery.stump, Scenery.mushrooms, Scenery.lamp]
-        for set in [MonsterArt.slime, MonsterArt.bat, MonsterArt.husk, Scenery.houses, Scenery.walls, Scenery.flowers, Scenery.clutter,
+        for set in [MonsterArt.slime, MonsterArt.bat, MonsterArt.husk, Scenery.houses.map(\.sprite), Scenery.walls, Scenery.flowers, Scenery.clutter,
                     Scenery.ruins, Scenery.reeds, Scenery.lilies, Scenery.floes] {
             sprites += set
         }

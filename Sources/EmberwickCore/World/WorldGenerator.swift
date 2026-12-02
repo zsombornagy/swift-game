@@ -153,6 +153,26 @@ enum WorldGenerator {
             if w.prop(t) == nil && inView(t) && !w.npcTiles.contains(t) { w.npcTiles.append(t) }
         }
 
+        // Houses trade places until everyone lives as near as can be to where they
+        // stand. `Scenery.houses` is in the order of the villagers, then the barn.
+        let homes = w.props.indices.filter { w.props[$0].kind == .house }
+        func walk(_ house: Int, _ resident: Int) -> Float {
+            guard resident < w.npcTiles.count else { return 0 }
+            let t = w.props[house].tile
+            return Tile(t.x + 2, t.y + 2).distance(to: w.npcTiles[resident])
+        }
+        for _ in homes {
+            for i in homes {
+                for j in homes where j < i {
+                    let a = w.props[i].variant, b = w.props[j].variant
+                    if walk(i, b) + walk(j, a) < walk(i, a) + walk(j, b) {
+                        w.props[i].variant = b
+                        w.props[j].variant = a
+                    }
+                }
+            }
+        }
+
         // 7. Scenery.
         for y in 1..<(size - 1) {
             for x in 1..<(size - 1) {

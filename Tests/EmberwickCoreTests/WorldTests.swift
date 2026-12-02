@@ -28,6 +28,18 @@ final class WorldTests: XCTestCase {
         }
     }
 
+    func testEveryVillagerHasAHouseNearby() {
+        for seed in UInt64(1)...60 {
+            let w = World(seed: seed)
+            let houses = w.props.filter { $0.kind == .house }
+            XCTAssertEqual(houses.map(\.variant).sorted(), [0, 1, 2, 3, 4], "seed \(seed)")
+            for (role, spot) in w.npcTiles.enumerated() {
+                let door = houses.first { $0.variant == role }!.tile
+                XCTAssertLessThan(Tile(door.x + 2, door.y + 2).distance(to: spot), 13, "seed \(seed): villager \(role) lives far away")
+            }
+        }
+    }
+
     /// Pushing straight at a trunk or a post must carry you past it.
     func testTreesAndTorchesAreEasyToGetAround() {
         var tried = 0

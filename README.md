@@ -124,7 +124,8 @@ any refresh rate. Drawing a frame takes about 4 ms on one core.
 ..KckFKFFKFkUK..
 ```
 
-Trees, houses, ruins and terrain are painted by code, with several species and shapes in every land. Grass alone has six
+Trees, houses, ruins and terrain are painted by code, with several species and shapes in every land. Every villager
+has a house that suits them: the smith a forge, the baker a shop window full of loaves. Grass alone has six
 kinds per land, growing in patches. Boulders are cut by random planes, and each flat face is shaded by the way it points.
 The ground is coloured per pixel from noise-warped tile boundaries, which is why the coastlines do not look like a grid.
 

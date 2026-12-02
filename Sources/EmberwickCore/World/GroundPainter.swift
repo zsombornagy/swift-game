@@ -7,6 +7,7 @@ struct GroundPainter {
     private struct Chunk { var pixels: [UInt8], depth: [UInt8] }
     private let noise: Noise
     private var cache: [Chunk?]
+    private let floors = Biome.allCases.map { ShrineArt($0) }
     /// Distance from land for every water pixel in the last view drawn, 0 on land.
     private(set) var depth: [UInt8] = []
 
@@ -47,6 +48,12 @@ struct GroundPainter {
     func kind(_ w: World, _ x: Int, _ y: Int) -> Ground {
         let t = Tile(x >> 4, y >> 4)
         let here = w.ground(t)
+        if here == .stone, let s = w.shrines.first(where: { $0.center.distance(to: t) < 10 }) {
+            // The floor is round. Outside the wall, the land takes over again.
+            let d = Vec2(Float(x) + 0.5, Float(y) + 0.5) - s.center.center
+            if d.length < Shrine.wallOuter - 3 { return .stone }
+            return Shrine.inGap(d, gate: s.gate) ? .path : s.biome.ground
+        }
         if here == .stone || here == .plank { return here }
         // Deep inside one kind of ground there is no boundary to bend.
         if (-1...1).allSatisfy({ dy in (-1...1).allSatisfy { w.ground(Tile(t.x + $0, t.y + dy)) == here } }) { return here }
@@ -125,11 +132,10 @@ struct GroundPainter {
                     }
                     if c == Pal.water { depth[y * s + x] = UInt8(clamp(shore[i] - (bank > 0 ? 3 : 0), 1, Water.maxDepth)) }
                 case .stone:
-                    c = flagstone(wx, wy, st)
-                    // Moss creeps through the old floors in patches.
-                    if noise.fbm(Float(wx) * 0.045 + 70, Float(wy) * 0.045, octaves: 2) > 0.60 {
-                        let seam = wy & 15 < 2 || (wx + (wy >> 4 & 1) * 8) & 15 < 2
-                        if seam ? h % 4 != 0 : h % 23 == 0 { c = Pal.index(h % 3 == 0 ? "h" : "G") }
+                    let t = Tile(wx >> 4, wy >> 4)
+                    if let s = w.shrines.firstIndex(where: { $0.center.distance(to: t) < 10 }) {
+                        let middle = w.shrines[s].center.center
+                        c = floors[w.shrines[s].biome.rawValue].paving(wx - Int(middle.x), wy - Int(middle.y))
                     }
                 case .plank:
                     let seam = wx & 7
@@ -297,16 +303,4 @@ struct GroundPainter {
         marks("......." + ".2...2." + "..1.1.." + "..111.." + "......."),
         marks("2......" + ".1..2.." + ".11.1.2" + "..1111." + "...33.."),
     ]
-
-    private func flagstone(_ x: Int, _ y: Int, _ st: Style) -> UInt8 {
-        // Brick-offset slabs with bevels, cracks and the odd missing corner.
-        let row = y >> 4, sx = x + (row & 1) * 8
-        let lx = sx & 15, ly = y & 15
-        let h = noise.hash(sx >> 4, row)
-        if lx == 0 || ly == 0 { return st.deep }
-        if lx == 1 || ly == 1 { return h & 3 == 0 ? st.base : st.light }
-        if lx == 15 || ly == 15 { return st.dark }
-        if h % 7 == 0 && abs(lx - ly + Int(h >> 8) % 5 - 2) < 1 { return st.dark }
-        return h & 3 == 0 ? st.dark : st.base
-    }
 }

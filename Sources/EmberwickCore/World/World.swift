@@ -47,7 +47,8 @@ enum PropKind: Sendable {
     var footprint: (half: Float, top: Float, bottom: Float)? {
         switch self {
         case .tree: (3.5, 8, 15)
-        case .lamp, .torch: (2.5, 10, 15)
+        case .lamp: (2.5, 10, 15)
+        case .torch: (5, 9, 15)
         case .sign: (4, 9, 15)
         case .rock: (6.5, 6, 15)
         case .bush, .stump, .ember, .ruin: (5, 7, 15)
@@ -80,10 +81,23 @@ struct Prop: Sendable {
 
 struct Shrine: Sendable {
     static let radius: Float = 6.4
+    /// The wall is a true circle, in pixels from the middle. Its tiles are only
+    /// there for finding ways around it.
+    static let wallInner: Float = 105, wallOuter: Float = 121, wallMiddle: Float = 113
+    /// Half the width of the opening.
+    static let gap: Float = 31
+
     let biome: Biome
     let center: Tile
+    /// The direction of the opening.
+    let gate: Vec2
     var gates: [Int] = []
     var cleared = false
+
+    /// Whether an offset from the middle lies in the line of the opening.
+    static func inGap(_ d: Vec2, gate: Vec2) -> Bool {
+        d.x * gate.x + d.y * gate.y > 0 && abs(d.x * gate.y - d.y * gate.x) < gap
+    }
 }
 
 struct Spawn: Sendable {
@@ -144,14 +158,31 @@ struct World: Sendable {
         (-1...1).allSatisfy { dy in (-1...1).allSatisfy { !blocksWalk(Tile(t.x + $0, t.y + dy)) } }
     }
 
+    /// Whether a box runs into the wall of a shrine, or into its closed gate.
+    private func hitsShrine(_ p: Vec2, half: Vec2) -> Bool {
+        for s in shrines {
+            let d = p - s.center.center, far = Shrine.wallOuter + 10
+            guard abs(d.x) < far, abs(d.y) < far else { continue }
+            let closed = s.gates.contains { props[$0].active }
+            for (sx, sy) in [(-1, -1), (1, -1), (-1, 1), (1, 1)] as [(Float, Float)] {
+                let q = Vec2(d.x + half.x * sx, d.y + half.y * sy), r = q.length
+                if r > Shrine.wallInner, r < Shrine.wallOuter, closed || !Shrine.inGap(q, gate: s.gate) { return true }
+            }
+        }
+        return false
+    }
+
     func blocked(_ p: Vec2, half: Vec2, flying: Bool) -> Bool {
+        if hitsShrine(p, half: half) { return true }
         let a = Tile(p - half), b = Tile(p + half)
         for y in a.y...b.y {
             for x in a.x...b.x {
                 let t = Tile(x, y)
                 guard flying ? blocksSight(t) : blocksWalk(t) else { continue }
                 // Water and the edge of the map have no prop, and block all of the tile.
-                guard let id = prop(t), solid[Self.index(x, y)], let foot = props[id].kind.footprint else { return true }
+                guard let id = prop(t), solid[Self.index(x, y)] else { return true }
+                if props[id].kind == .wall || props[id].kind == .gate { continue }
+                guard let foot = props[id].kind.footprint else { return true }
                 let left = Float(x * tileSize), top = Float(y * tileSize), middle = left + Float(tileSize / 2)
                 if p.x + half.x > middle - foot.half, p.x - half.x < middle + foot.half,
                    p.y + half.y > top + foot.top, p.y - half.y < top + foot.bottom { return true }

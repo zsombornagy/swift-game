@@ -1,35 +1,5 @@
 /// Shrines, lamps and ruins.
 extension Scenery {
-    static let walls: [Sprite] = (0..<4).map { v in
-        var rng = RNG(seed: UInt64(v + 20))
-        var s = Sprite(width: 16, height: 28)
-        let top = v == 2 ? 5 : 0
-        let r = Pal.ramp("KnNsS")
-        s.fill(0, top, 16, 28 - top, r[2])
-        s.fill(0, top, 16, 10, r[3])
-        s.fill(0, top, 16, 1, r[4])
-        s.fill(0, top, 1, 10, r[4])
-        for _ in 0..<7 { s[rng.int(1..<15), top + rng.int(2..<9)] = r[2] }
-        s.fill(0, top + 10, 16, 1, r[0])
-        for row in 0..<3 {
-            let y = top + 11 + row * 6
-            s.fill(0, y, 16, 1, r[3])
-            s.fill(0, y + 5, 16, 1, r[0])
-            s.fill(row & 1 == 0 ? 7 : 2, y, 1, 6, r[0])
-            s.fill(row & 1 == 0 ? 15 : 10, y, 1, 6, r[1])
-        }
-        s.fill(0, 24, 16, 4, r[1])
-        s.fill(0, 27, 16, 1, r[0])
-        if v != 1 {
-            let moss = Pal.ramp("Gh")
-            for _ in 0..<14 {
-                let x = rng.int(0..<16), h = rng.int(1..<5)
-                for k in 0..<h { s[x, top + 8 + k] = moss[k & 1] }
-            }
-        }
-        return s
-    }
-
     static let gate = Sprite("""
     K.....K.
     Kv...KvK
@@ -48,22 +18,6 @@ extension Scenery {
     KpKKKppK
     .KpppppK
     ..KKKKK.
-    """, mirrored: true)
-
-    static let pedestal = Sprite("""
-    .KKKKKKKKK
-    KSSSSSSSSS
-    KSsssssssy
-    KNNNNNNNNN
-    .KKNNNNNNN
-    ..KNsNNNNO
-    ..KNsNNNOy
-    ..KNsNNNNO
-    ..KNsNNNNN
-    .KNssNNNNN
-    KNsssssNNN
-    KnnnnnnnnN
-    .KKKKKKKKK
     """, mirrored: true)
 
     static let greatLantern: Sprite = {
@@ -94,16 +48,6 @@ extension Scenery {
         for k in 0..<6 { s.fill(10 + k, 6 - k, 14 - 2 * k, 1, brass[k & 1 == 0 ? 2 : 1]) }
         return s.outlined()
     }()
-
-    static let torch = Sprite("""
-    KNSSsNnK
-    .KNsNnK.
-    ..KNnK..
-    ..KNnK..
-    ..KNnK..
-    .KNsNnK.
-    .KKKKKK.
-    """)
 
     static let lamp: Sprite = {
         var s = Sprite(width: 10, height: 27)

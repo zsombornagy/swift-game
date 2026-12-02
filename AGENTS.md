@@ -26,8 +26,9 @@ to get wrong.
 
 ## World generation
 
-- Put new decoration in `WorldGenerator.decorate`. It runs last with its own random numbers, so existing islands keep
-  their layout. An extra random call in an earlier step changes every island.
+- This is a prototype, so a seed does not have to keep its layout from one version to the next. Change the generator
+  freely. Within one version, the same seed still always gives the same island.
+- Decoration goes in `WorldGenerator.decorate`, which runs last.
 - Anything solid must not cut a route. Use the `roomy` or `replaceable` checks there.
 - Give a new solid prop a `footprint` in `World.swift` that matches the foot of its drawing. Without one it blocks the
   whole tile, and the player gets caught on thin air.

@@ -1,7 +1,7 @@
 /// Draws the current state of a `Game`. Nothing here feeds back into the
 /// simulation, so tests can skip rendering entirely.
 extension Game {
-    private enum Drawable { case prop(Int), enemy(Int), npc(Int), pickup(Int), player, fallenKing }
+    enum Drawable { case prop(Int), enemy(Int), npc(Int), pickup(Int), player, fallenKing, wall(Int, Int), thorn(Int, Int), beacon(Int, Int) }
 
     public func render() {
         ui.clear()
@@ -73,7 +73,7 @@ extension Game {
     /// Draws whatever lies flat on the ground, gathers light and shadow, and
     /// returns everything that stands up, from back to front.
     private func collectScene(_ cx: Int, _ cy: Int) -> [Drawable] {
-        var list: [(y: Float, what: Drawable)] = []
+        var list = collectShrines(cx, cy)
         let x0 = cx / tileSize - 5, x1 = (cx + canvas.width) / tileSize + 2
         let y0 = cy / tileSize - 2, y1 = (cy + canvas.height) / tileSize + 4
         // Lamps and tall things far outside the view still throw light and shadow into it.
@@ -104,6 +104,7 @@ extension Game {
                     lighting.contact(left + s.width / 2, bottom - 1, s.width / 2, 2)
                     canvas.blit(s, left, bottom - s.height, flip: p.look & 64 != 0)
                 case .floating: drawFloating(p, cx, cy)
+                case .wall, .gate: break
                 case .tallGrass where !p.active:
                     canvas.blit(Scenery.stubble[p.biome]!, x * 16 - 1 - cx, y * 16 + 6 - cy, flip: p.look & 64 != 0)
                 default:
@@ -134,6 +135,9 @@ extension Game {
             case .npc(let i): drawNPC(npcs[i], cx, cy)
             case .pickup(let i): drawPickup(pickups[i], cx, cy)
             case .fallenKing: drawFallenKing(cx, cy)
+            case .wall(let s, let k): drawWall(s, k, cx, cy)
+            case .thorn(let s, let k): drawThorn(s, k, cx, cy)
+            case .beacon(let s, let k): drawBeacon(s, k, cx, cy)
             case .player:
                 swap(&canvas, &playerCanvas)
                 drawPlayer(cx, cy)

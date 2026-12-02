@@ -6,9 +6,9 @@ final class PresentationTests: XCTestCase {
     func testAllArtParses() {
         var sprites: [Sprite] = [CharacterArt.heroCast, CharacterArt.elder, CharacterArt.smith, CharacterArt.baker, CharacterArt.child,
                        MonsterArt.golem, MonsterArt.king, ItemArt.heartHalf, ItemArt.coin, ItemArt.ember,
-                       ItemArt.lantern, Scenery.gate, Scenery.greatLantern, Scenery.pedestal, Scenery.chest,
-                       Scenery.chestOpen, Scenery.sign, Scenery.torch, Scenery.stump, Scenery.lamp] + Scenery.mushrooms.values.flatMap { $0 }
-        for set in [MonsterArt.slime, MonsterArt.bat, MonsterArt.husk, Scenery.houses.map(\.sprite), Scenery.walls, Scenery.flowers, Scenery.clutter,
+                       ItemArt.lantern, Scenery.gate, Scenery.greatLantern, Scenery.chest,
+                       Scenery.chestOpen, Scenery.sign, ShrineArt.brazier, Scenery.stump, Scenery.lamp] + Scenery.mushrooms.values.flatMap { $0 } + Array(ShrineArt.altars.values)
+        for set in [MonsterArt.slime, MonsterArt.bat, MonsterArt.husk, Scenery.houses.map(\.sprite), Scenery.flowers, Scenery.clutter,
                     Scenery.ruins, Scenery.reeds, Scenery.lilies, Scenery.floes] {
             sprites += set
         }

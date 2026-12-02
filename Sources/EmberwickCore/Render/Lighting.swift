@@ -257,6 +257,17 @@ struct Lighting {
         }
     }
 
+    /// Takes the shadow off a ring on the ground, except where `gap` says so.
+    mutating func clearRing(_ cx: Int, _ cy: Int, _ inner: Float, _ outer: Float, gap: (Vec2) -> Bool) {
+        let reach = Int(outer) + 1
+        for y in max(0, cy - reach)..<max(0, max(cy - reach, min(height, cy + reach))) {
+            for x in max(0, cx - reach)..<max(0, max(cx - reach, min(width, cx + reach))) {
+                let d = Vec2(Float(x - cx) + 0.5, Float(y - cy) + 0.5), r = d.length
+                if r >= inner, r < outer, !gap(d) { shade[y * width + x] = 0 }
+            }
+        }
+    }
+
     /// The dark spot right under something, there at any time of day.
     mutating func contact(_ cx: Int, _ cy: Int, _ rx: Int, _ ry: Int, byPlayer: Bool = false) {
         for y in max(0, cy - ry)..<max(0, max(cy - ry, min(height, cy + ry + 1))) {

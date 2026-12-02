@@ -12,19 +12,17 @@ extension Game {
         case .tallGrass: return p.active ? (Scenery.tallGrass[p.biome]![p.grassLook], p.look & 64 != 0) : nil
         case .reeds: return pick(Scenery.reeds)
         case .stump: return (Scenery.stump, false)
-        case .wall: return (Scenery.walls[p.variant], false)
-        case .gate: return p.active ? (Scenery.gate, false) : nil
-        case .torch: return (Scenery.torch, false)
+        case .torch: return (ShrineArt.brazier, false)
         case .lamp: return (Scenery.lamp, false)
         case .clutter: return pick(Scenery.clutter, flips: false)
         case .ruin: return pick(Scenery.ruins, flips: false)
         case .ember: return (Scenery.embers[p.biome]!, false)
         case .house: return (Scenery.houses[p.variant].sprite, false)
         case .greatLantern: return (Scenery.greatLantern, false)
-        case .pedestal: return (Scenery.pedestal, false)
+        case .pedestal: return (ShrineArt.altars[p.biome]!, false)
         case .sign: return (Scenery.sign, false)
         case .chest: return (p.active ? Scenery.chest : Scenery.chestOpen, false)
-        case .flower, .litter, .floating: return nil
+        case .flower, .litter, .floating, .wall, .gate: return nil
         }
     }
 
@@ -50,7 +48,7 @@ extension Game {
         }
         func block(_ radius: Float, dy: Float = -4) { occluders.append(Occluder(pos: foot + Vec2(0, dy), radius: radius)) }
 
-        if let (s, flip) = look(p), p.kind != .gate, p.kind != .reeds {
+        if let (s, flip) = look(p), p.kind != .reeds {
             switch p.kind {
             case .house: lighting.cast(s, left: Float(x + 24 - s.width / 2), base: Float(y + 14), sky: sky)
             case .greatLantern: lighting.cast(s, left: Float(x - 17), base: Float(y), sky: sky)
@@ -62,7 +60,8 @@ extension Game {
             case .rock: 11
             case .bush, .stump, .chest, .clutter, .ruin: 8
             case .tallGrass, .ember: 6
-            case .sign, .lamp, .torch: 4
+            case .torch: 8
+            case .sign, .lamp: 4
             default: 0
             }
             if spot > 0 { lighting.contact(x, y - 2, spot, max(2, spot / 3)) }
@@ -71,12 +70,11 @@ extension Game {
         case .tree: block(p.look % 12 == 11 || p.look % 12 == 10 ? 2.5 : 4)
         case .rock, .ruin: block(6)
         case .clutter: block(6)
-        case .wall: block(9, dy: -6)
         case .lamp:
             let level = lampLevel(p)
             if level > 0 { glow(0, 0, 84, Light.fire, 1.5 * level) }
         case .torch:
-            if torchLit(p) { glow(0, -4, 70, Light.fire, 1.2) }
+            if torchLit(p) { glow(0, 2, 76, Light.fire, 1.25) }
         case .ember:
             let colors: [RGB] = [RGB(1, 0.84, 0.42), Light.fire, Light.moss, Light.ice]
             let pulse = 1 + sin(Float(tick) * 0.02 + Float(p.look % 63)) * 0.15
@@ -167,10 +165,9 @@ extension Game {
             // Off the tile grid by a few pixels, or fields would show rows.
             let dx = p.kind == .tallGrass ? p.look / 4 % 5 - 2 : 0, dy = p.kind == .tallGrass ? p.look / 512 % 5 - 1 : 0
             canvas.blit(s, x - s.width / 2 + dx, y - s.height + dy, flip: flip, bend: bend)
-        case .gate: stand(dy: -1)
         case .torch:
             stand()
-            if torchLit(p) { flame(x, y - 8, 1, seed: id) }
+            if torchLit(p) { flame(x, y - 13, 2, seed: id) }
         case .lamp:
             stand()
             let level = lampLevel(p)
@@ -191,7 +188,7 @@ extension Game {
             stand()
             if let s = world.shrines.first(where: { $0.center == p.tile }), !s.cleared {
                 let bob = Int((sin(Float(tick) * 0.05) * 2).rounded())
-                canvas.glowing { $0.blit(ItemArt.ember, x - 6, y - 27 + bob, remap: ItemArt.emberTints[p.biome]) }
+                canvas.glowing { $0.blit(ItemArt.ember, x - 6, y - 35 + bob, remap: ItemArt.emberTints[p.biome]) }
             }
         case .chest:
             stand(dy: -2)

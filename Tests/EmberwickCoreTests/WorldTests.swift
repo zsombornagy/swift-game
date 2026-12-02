@@ -84,6 +84,25 @@ final class WorldTests: XCTestCase {
         }
     }
 
+    /// The wall is round, but paths are found on square tiles. Both must agree.
+    func testShrinesCanBeEnteredOnlyThroughTheGate() {
+        for seed in UInt64(1)...10 {
+            let w = World(seed: seed)
+            for s in w.shrines {
+                let c = s.center.center
+                for k in 0..<120 {
+                    let way = Vec2(angle: Float(k) / 120 * 2 * .pi)
+                    var p = c + way * 95
+                    w.move(&p, by: way * 40, half: Player.half)
+                    let through = p.distance(to: c) > Shrine.wallOuter
+                    let off = abs(angleDelta(way.angle, s.gate.angle))
+                    if off < 0.18 { XCTAssertTrue(through, "seed \(seed): the gate is blocked") }
+                    if off > 0.32 { XCTAssertFalse(through, "seed \(seed): a hole in the wall") }
+                }
+            }
+        }
+    }
+
     func testClosedGatesSealTheArena() {
         for seed in UInt64(1)...20 {
             var w = World(seed: seed)

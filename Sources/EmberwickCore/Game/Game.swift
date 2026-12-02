@@ -100,6 +100,8 @@ public final class Game {
     var playerPixel = (x: 0, y: 0)
     var painter: GroundPainter
     var mapImage: Sprite?
+    /// Cut to shape when a shrine first comes into view.
+    var shrineWalls: [[ShrineArt.Strip]?] = [nil, nil, nil]
     var worldDim: Float = 0
 
     public init(seed: UInt64) {

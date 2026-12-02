@@ -101,12 +101,13 @@ public final class Game {
     var painter: GroundPainter
     var mapImage: Sprite?
     /// Cut to shape when a shrine first comes into view.
-    var shrineWalls: [[ShrineArt.Strip]?] = [nil, nil, nil]
+    var shrineWalls: [Int: [ShrineArt.Strip]] = [:]
     var worldDim: Float = 0
 
-    public init(seed: UInt64) {
+    /// `size` is the width of the map in tiles, sea included. Nil is the usual size.
+    public init(seed: UInt64, size: Int? = nil) {
         self.seed = seed
-        world = World(seed: seed)
+        world = World(seed: seed, size: size ?? World.standardSize)
         painter = GroundPainter(seed: seed)
         rng = RNG(seed: seed ^ 0x5EED)
         player = Player(pos: .zero)

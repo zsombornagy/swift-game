@@ -6,7 +6,7 @@ import EmberwickCore
 
 /// One running game, plus buffers whose addresses never change.
 private final class Session {
-    nonisolated(unsafe) static var current = Session(seed: 7, demo: false)
+    nonisolated(unsafe) static var current = Session(seed: 7, size: nil, demo: false)
 
     let game: Game
     let demo: Bool
@@ -20,8 +20,8 @@ private final class Session {
     /// Back, player and front layers, then the interface, as RGBA bytes.
     nonisolated(unsafe) static let pixels = UnsafeMutablePointer<UInt32>.allocate(capacity: maxLayer * 3 + Game.maxWidth * Game.maxHeight)
 
-    init(seed: UInt64, demo: Bool) {
-        game = Game(seed: seed)
+    init(seed: UInt64, size: Int?, demo: Bool) {
+        game = Game(seed: seed, size: size)
         game.showsQuitKey = false
         self.demo = demo
     }
@@ -41,9 +41,10 @@ private final class Session {
     }
 }
 
+/// `size` is the width of the map in tiles, or 0 for the usual one.
 @_expose(wasm, "start") @_cdecl("start")
-func start(seed: UInt32, demo: Int32) {
-    Session.current = Session(seed: UInt64(seed), demo: demo != 0)
+func start(seed: UInt32, size: Int32, demo: Int32) {
+    Session.current = Session(seed: UInt64(seed), size: size > 0 ? Int(size) : nil, demo: demo != 0)
 }
 
 /// Advances one sixtieth of a second. `held` uses the raw values of `Buttons`.

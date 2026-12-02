@@ -55,11 +55,13 @@ struct Atmosphere {
     private(set) var air: [SIMD4<Float>]
     private let noise = Noise(seed: 90210)
     /// Mist, unused, murk and ice for every tile, blurred over its neighbours.
-    private var land: [SIMD4<Float>] = []
+    private var land = Grid<SIMD4<Float>>(size: 0, repeating: .zero)
     private var samples: [SIMD4<Float>]
     private let columns: Int, rows: Int
 
-    init(width: Int, height: Int) {
+    /// `old` already knows the lay of the land.
+    init(width: Int, height: Int, like old: Atmosphere? = nil) {
+        if let old { land = old.land }
         self.width = width
         self.height = height
         columns = width / Self.cell + 3
@@ -68,40 +70,43 @@ struct Atmosphere {
         samples = [SIMD4<Float>](repeating: .zero, count: columns * rows)
     }
 
+    /// The same for the whole map, so it is worked out once and kept.
     private mutating func survey(_ world: World) {
-        let n = World.size
-        var raw = (0..<(n * n)).map { i -> SIMD4<Float> in
-            let b = world.biome[i]
-            let mist: Float = world.ground[i] == .water ? 0.95 : [0.42, 0.38, 1.15, 0.62][b.rawValue]
+        land = Grid(size: world.size, repeating: .zero)
+        land.forEachTile { t in
+            let b = world.biome[t]
+            let mist: Float = world.ground[t] == .water ? 0.95 : [0.42, 0.38, 1.15, 0.62][b.rawValue]
             // The sea is much the same on every coast; ponds take after their land.
-            let inland = Tile(i % n, i / n).distance(to: world.village) < 47 ? Float(1) : 0.1
-            return SIMD4(mist, 0, b == .fen ? inland : 0, b == .snow ? inland : 0)
+            let inland: Float = world.sea[t] ? 0.1 : 1
+            land[t] = SIMD4(mist, 0, b == .fen ? inland : 0, b == .snow ? inland : 0)
         }
-        let r = 4
+        let r = 4, n = world.size, share = 1 / Float(2 * r + 1)
         for (dx, dy) in [(1, 0), (0, 1)] {
-            let from = raw
-            for y in 0..<n {
-                for x in 0..<n {
-                    var sum = SIMD4<Float>.zero
-                    for k in -r...r { sum += from[clamp(y + k * dy, 0, n - 1) * n + clamp(x + k * dx, 0, n - 1)] }
-                    raw[y * n + x] = sum * (1 / Float(2 * r + 1))
+            let from = land
+            for line in 0..<n {
+                /// The tile `k` along this row or column, or the last one before the edge.
+                func at(_ k: Int) -> Tile { Tile(dx * clamp(k, 0, n - 1) + dy * line, dy * clamp(k, 0, n - 1) + dx * line) }
+                var sum = SIMD4<Float>.zero
+                for k in -r...r { sum += from[at(k)] }
+                for k in 0..<n {
+                    land[at(k)] = sum * share
+                    sum += from[at(k + r + 1)] - from[at(k - r)]
                 }
             }
         }
-        land = raw
     }
 
     private func land(atX x: Float, y: Float) -> SIMD4<Float> {
-        let n = World.size, limit = Float(n) - 1.001
+        let limit = Float(land.size) - 1.001
         let fx = clamp(x / Float(tileSize) - 0.5, 0, limit), fy = clamp(y / Float(tileSize) - 0.5, 0, limit)
         let ix = Int(fx), iy = Int(fy), tx = fx - Float(ix), ty = fy - Float(iy)
-        let top = land[iy * n + ix] * (1 - tx) + land[iy * n + ix + 1] * tx
-        let bottom = land[(iy + 1) * n + ix] * (1 - tx) + land[(iy + 1) * n + ix + 1] * tx
+        let top = land[Tile(ix, iy)] * (1 - tx) + land[Tile(ix + 1, iy)] * tx
+        let bottom = land[Tile(ix, iy + 1)] * (1 - tx) + land[Tile(ix + 1, iy + 1)] * tx
         return top * (1 - ty) + bottom * ty
     }
 
     mutating func update(_ world: World, sky: Sky, tick: Int, originX: Int, originY: Int) {
-        if land.isEmpty { survey(world) }
+        if land.size != world.size { survey(world) }
         let s = Self.cell, t = Float(tick)
         let gx = Int((Float(originX) / Float(s)).rounded(.down)), gy = Int((Float(originY) / Float(s)).rounded(.down))
         for j in 0..<rows {

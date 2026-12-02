@@ -28,7 +28,7 @@ three embers from three shrines, and relight it before the Hollow King stops you
 
 **[zsombornagy.github.io/swift-game](https://zsombornagy.github.io/swift-game/)**
 
-The same Swift code also compiles to WebAssembly. Everything, art and music included, is a download of about 290 KB
+The same Swift code also compiles to WebAssembly. Everything, art and music included, is a download of about 300 KB
 compressed. The page is in `docs/`, and GitHub Pages serves it from there. To try it locally:
 
 ```sh
@@ -38,7 +38,8 @@ python3 -m http.server 8000 --directory docs
 
 Opening `index.html` directly does not work in most browsers, which refuse to load the game from a local file.
 
-Add [`?demo`](https://zsombornagy.github.io/swift-game/?demo) to the address to watch the autopilot, or `?seed=1234` for a particular island. You need a keyboard or a
+Add [`?demo`](https://zsombornagy.github.io/swift-game/?demo) to the address to watch the autopilot, or `?seed=1234` for a particular island
+(and `&size=448` for one four times as wide). You need a keyboard or a
 gamepad; on a phone the page shows the autopilot playing.
 
 <details>
@@ -99,6 +100,7 @@ On Debian 13 the equivalent is `sudo apt install swiftlang libsdl2-dev pkg-confi
 ```sh
 swift run -c release Emberwick --demo       # watch the autopilot play
 swift run -c release Emberwick --seed 1234  # a particular island
+swift run -c release Emberwick --size 448   # an island four times as wide
 swift run -c release Emberwick --cheats     # number keys jump to shrines, the boss, the ending and more
 ```
 

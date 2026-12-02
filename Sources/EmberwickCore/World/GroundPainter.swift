@@ -1,19 +1,21 @@
 /// Paints terrain per pixel instead of stamping tiles. Tile boundaries are
 /// blended and warped by noise, so coastlines and paths look hand-drawn.
-/// Work is done lazily in chunks and cached.
+/// Work is done lazily in chunks. Those seen last are kept.
 struct GroundPainter {
     static let chunk = 128
-    private static let perSide = World.size * tileSize / chunk
-    private struct Chunk { var pixels: [UInt8], depth: [UInt8] }
+    /// Twice as many as the largest view can touch. Each is 32 KB.
+    private static let kept = 64
+    private struct Chunk { var pixels: [UInt8], depth: [UInt8], used: Int }
     private let noise: Noise
-    private var cache: [Chunk?]
+    private var cache: [Tile: Chunk] = [:]
+    private var frame = 0
+    private var lastView = (x: 0, y: 0)
     private let floors = Biome.allCases.map { ShrineArt($0) }
     /// Distance from land for every water pixel in the last view drawn, 0 on land.
     private(set) var depth: [UInt8] = []
 
     init(seed: UInt64) {
         noise = Noise(seed: seed ^ 0xABCD_1234)
-        cache = Array(repeating: nil, count: Self.perSide * Self.perSide)
     }
 
     mutating func draw(_ world: World, into canvas: inout Canvas, camX: Int, camY: Int) {
@@ -26,10 +28,10 @@ struct GroundPainter {
         let cy0 = Int((Float(camY) / Float(s)).rounded(.down)), cy1 = (camY + canvas.height - 1) / s
         for cy in cy0...max(cy0, cy1) {
             for cx in cx0...max(cx0, cx1) {
-                guard cx >= 0, cy >= 0, cx < Self.perSide, cy < Self.perSide else { continue }
-                let k = cy * Self.perSide + cx
-                if cache[k] == nil { cache[k] = paint(world, cx * s, cy * s) }
-                let chunk = cache[k]!
+                let at = Tile(cx, cy)
+                guard onMap(world, at) else { continue }
+                prepare(world, at)
+                let chunk = cache[at]!
                 let ox = cx * s - camX, oy = cy * s - camY
                 let x0 = max(0, -ox), x1 = min(s, canvas.width - ox)
                 for y in max(0, -oy)..<min(s, canvas.height - oy) {
@@ -41,6 +43,36 @@ struct GroundPainter {
                     }
                 }
             }
+        }
+        paintAhead(world, camX, camY, canvas)
+        if cache.count > Self.kept {
+            let oldest = cache.values.map { $0.used }.sorted()[cache.count - Self.kept]
+            cache = cache.filter { $0.value.used >= oldest }
+        }
+    }
+
+    private func onMap(_ w: World, _ c: Tile) -> Bool {
+        let n = w.size * tileSize / Self.chunk
+        return c.x >= 0 && c.y >= 0 && c.x < n && c.y < n
+    }
+
+    private mutating func prepare(_ w: World, _ c: Tile) {
+        if cache[c] == nil { cache[c] = paint(w, c.x * Self.chunk, c.y * Self.chunk) }
+        cache[c]!.used = frame
+    }
+
+    /// One chunk a frame, on the side the view is moving toward. Otherwise a
+    /// whole row of them comes into view at once, and that frame is late.
+    private mutating func paintAhead(_ w: World, _ x: Int, _ y: Int, _ canvas: Canvas) {
+        frame += 1
+        let s = Self.chunk, dx = (x - lastView.x).signum(), dy = (y - lastView.y).signum()
+        lastView = (x, y)
+        guard dx != 0 || dy != 0 else { return }
+        let shift = s / 2, left = (x + dx * shift) / s, right = (x + dx * shift + canvas.width - 1) / s
+        let top = (y + dy * shift) / s, bottom = (y + dy * shift + canvas.height - 1) / s
+        guard left <= right, top <= bottom else { return }
+        for cy in top...bottom {
+            for cx in left...right where onMap(w, Tile(cx, cy)) && cache[Tile(cx, cy)] == nil { return prepare(w, Tile(cx, cy)) }
         }
     }
 
@@ -158,7 +190,7 @@ struct GroundPainter {
                 out[y * s + x] = c
             }
         }
-        return Chunk(pixels: out, depth: depth)
+        return Chunk(pixels: out, depth: depth, used: frame)
     }
 
     /// Steps to the nearest dry pixel, in two sweeps over a square of side `n`.

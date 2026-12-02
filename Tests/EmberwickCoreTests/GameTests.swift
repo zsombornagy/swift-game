@@ -19,6 +19,13 @@ final class GameTests: XCTestCase {
         }
     }
 
+    func testAutopilotWinsOnALargeIsland() {
+        let g = Game(seed: 7, size: 224)
+        var bot = Autopilot()
+        while g.phase != .victory && g.tick < 60 * 60 * 45 { g.update(bot.input(for: g)); _ = g.drainSounds() }
+        XCTAssertEqual(g.phase, .victory, "embers \(g.player.embers), deaths \(g.stats.deaths), at \(Tile(g.player.pos))")
+    }
+
     func testReplayIsDeterministic() {
         func run(rendering: Bool) -> (Vec2, Int, Int, UInt64) {
             let g = Game(seed: 11)

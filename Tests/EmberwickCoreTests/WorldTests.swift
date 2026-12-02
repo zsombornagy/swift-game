@@ -21,10 +21,32 @@ final class WorldTests: XCTestCase {
             let home = Tile(w.village.x, w.village.y + 2)
             XCTAssertFalse(w.blocksWalk(home), "seed \(seed)")
             let d = w.distances(from: home)
-            func reachable(_ t: Tile) -> Bool { t.neighbors.contains { d[World.index($0.x, $0.y)] >= 0 } }
+            func reachable(_ t: Tile) -> Bool { t.neighbors.contains { d[$0] >= 0 } }
             for s in w.shrines { XCTAssertTrue(reachable(s.center), "seed \(seed): \(s.biome) is cut off") }
             for t in w.npcTiles { XCTAssertTrue(reachable(t), "seed \(seed): villager is cut off") }
             for p in w.props where p.kind == .chest { XCTAssertTrue(reachable(p.tile), "seed \(seed): chest is cut off") }
+        }
+    }
+
+    /// Larger islands are the same game with more room, not the same island in more sea.
+    func testLargeIslandsGrowInEveryWay() {
+        let small = World(seed: 5)
+        func land(_ w: World) -> Int { w.ground.cells.count { $0 != .water } }
+        for size in [224, 448] {
+            for seed in UInt64(1)...4 {
+                let w = World(seed: seed, size: size), times = Double(w.plan.area)
+                XCTAssertEqual(w.size, size)
+                XCTAssertGreaterThan(Double(land(w)), Double(land(small)) * times * 0.6)
+                XCTAssertGreaterThan(Double(w.spawns.count), Double(w.plan.monsters) * 0.95)
+                XCTAssertEqual(w.props.count { $0.kind == .chest }, w.plan.chests)
+                XCTAssertEqual(w.props.count { $0.kind == .house }, 5)
+                // The village meadow grows more slowly, because the village does not grow.
+                for b in [Biome.autumn, .fen, .snow] { XCTAssertGreaterThan(Double(w.biome.cells.count { $0 == b }), 12_000 * times / 25, "\(b)") }
+                let d = w.distances(from: Tile(w.village.x, w.village.y + 2))
+                for p in w.props where [.chest, .pedestal].contains(p.kind) {
+                    XCTAssertTrue(p.tile.neighbors.contains { d[$0] >= 0 }, "seed \(seed): \(p.kind) is cut off")
+                }
+            }
         }
     }
 
@@ -108,7 +130,7 @@ final class WorldTests: XCTestCase {
             var w = World(seed: seed)
             for i in w.shrines.indices {
                 let inside = Tile(w.shrines[i].center.x, w.shrines[i].center.y + 2)
-                let home = World.index(w.village.x, w.village.y + 2)
+                let home = Tile(w.village.x, w.village.y + 2)
                 XCTAssertGreaterThanOrEqual(w.distances(from: inside)[home], 0)
                 w.setGates(shrine: i, closed: true)
                 XCTAssertEqual(w.distances(from: inside)[home], -1, "seed \(seed): arena \(i) leaks")

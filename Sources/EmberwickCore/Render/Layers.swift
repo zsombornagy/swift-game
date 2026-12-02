@@ -51,7 +51,7 @@ extension Game {
         mirrorCanvas = canvas
         ui = Canvas(width: viewWidth, height: viewHeight)
         lighting = Lighting(width: w, height: h)
-        atmosphere = Atmosphere(width: w, height: h)
+        atmosphere = Atmosphere(width: w, height: h, like: atmosphere)
     }
 
     /// Where to place the layers, in fractional game pixels from the top left

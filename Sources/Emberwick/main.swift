@@ -3,7 +3,7 @@ import EmberwickCore
 import Foundation
 
 let options = Options(Array(CommandLine.arguments.dropFirst()))
-let game = Game(seed: options.seed)
+let game = Game(seed: options.seed, size: options.size)
 var autopilot = Autopilot()
 
 if let dir = options.headlessDir {

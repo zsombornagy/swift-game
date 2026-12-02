@@ -217,7 +217,7 @@ extension Game {
         ui.rect(x0 - 4, y0 - 4, size + 8, size + 8, Pal.index("B"))
         ui.rect(x0 - 2, y0 - 2, size + 4, size + 4, Pal.ink)
         ui.blit(image, x0, y0)
-        func spot(_ t: Tile) -> (Int, Int) { (x0 + t.x * size / World.size, y0 + t.y * size / World.size) }
+        func spot(_ t: Tile) -> (Int, Int) { (x0 + t.x * size / world.size, y0 + t.y * size / world.size) }
         for s in world.shrines {
             let (x, y) = spot(s.center)
             ui.blit(s.cleared ? ItemArt.emberEmpty : ItemArt.ember, x - 6, y - 8, remap: s.cleared ? nil : ItemArt.emberTints[s.biome])
@@ -241,7 +241,7 @@ extension Game {
     private func makeMap(_ size: Int) -> Sprite {
         var s = Sprite(width: size, height: size)
         let colors = Pal.ramp("0tHAqXTNb"), trees = Pal.ramp("GoMh")
-        let extent = World.size * tileSize
+        let extent = world.size * tileSize
         for y in 0..<size {
             for x in 0..<size {
                 let wx = x * extent / size, wy = y * extent / size

@@ -2,6 +2,7 @@ import Foundation
 
 struct Options {
     var seed = UInt64.random(in: 1...999_999)
+    var size: Int?
     var demo = false
     var mute = false
     var cheats = false
@@ -13,6 +14,7 @@ struct Options {
     Emberwick
 
       --seed N         Play island N (default: a random one)
+      --size N         Width of the map in tiles, 112 to 512 (default 112)
       --demo           Let the autopilot play
       --cheats         Number keys jump around the game; the pause screen lists them
       --mute           Start without sound (N toggles in game)
@@ -36,6 +38,7 @@ struct Options {
         while let a = it.next() {
             switch a {
             case "--seed": seed = UInt64(number(a))
+            case "--size": size = number(a)
             case "--demo": demo = true
             case "--mute": mute = true
             case "--cheats": cheats = true

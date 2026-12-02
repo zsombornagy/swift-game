@@ -2,6 +2,7 @@
 // The game itself is Swift, compiled to emberwick.wasm by scripts/build-web.sh.
 //
 //   ?seed=1234   play that island instead of a random one
+//   ?size=256    a larger map, in tiles (112 to 512)
 //   ?demo        let the autopilot play
 //   ?cheats      number keys jump around the game; the pause screen lists them
 
@@ -167,7 +168,8 @@ try {
   const options = new URLSearchParams(location.search);
   const noKeyboard = matchMedia("(hover: none) and (pointer: coarse)").matches;
   const seed = Number.parseInt(options.get("seed") ?? "", 10);
-  game.start(Number.isFinite(seed) ? seed : 1 + Math.floor(Math.random() * 999_999), options.has("demo") || noKeyboard ? 1 : 0);
+  const size = Number.parseInt(options.get("size") ?? "", 10) || 0;
+  game.start(Number.isFinite(seed) ? seed : 1 + Math.floor(Math.random() * 999_999), size, options.has("demo") || noKeyboard ? 1 : 0);
   message.textContent = "Emberwick needs a keyboard or gamepad. Here is the autopilot playing it.";
   message.hidden = !noKeyboard;
 

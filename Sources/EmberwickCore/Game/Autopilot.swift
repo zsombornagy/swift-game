@@ -1,7 +1,7 @@
 /// Plays the game through the same `Input` a person uses. It powers demo mode,
 /// and lets the tests prove that generated worlds can be finished.
 public struct Autopilot {
-    private var field: [Int32] = []
+    private var field = Grid<Int32>(size: 0, repeating: 0)
     private var fieldGoal: Tile?
     private var fieldAge = 0
     private var retreat = 0
@@ -125,7 +125,7 @@ public struct Autopilot {
     /// Walks downhill on a breadth-first distance field centred on the goal.
     private mutating func follow(_ g: Game, _ goal: Tile, refresh: Int, finish: Vec2? = nil) -> Input {
         fieldAge += 1
-        if fieldGoal != goal || fieldAge > refresh || field.isEmpty {
+        if fieldGoal != goal || fieldAge > refresh || field.size == 0 {
             field = g.world.distances(from: goal)
             fieldGoal = goal
             fieldAge = 0
@@ -144,8 +144,8 @@ public struct Autopilot {
         if here == goal, let finish { return Input(move: (finish - p).normalized) }
         var best = here, bestD = Int32.max
         for t in [here] + here.neighbors {
-            guard World.contains(t.x, t.y) else { continue }
-            let d = field[World.index(t.x, t.y)]
+            guard field.contains(t) else { continue }
+            let d = field[t]
             if d >= 0 && d < bestD { bestD = d; best = t }
         }
         let d = best.center - p

@@ -28,6 +28,9 @@ to get wrong.
 
 - This is a prototype, so a seed does not have to keep its layout from one version to the next. Change the generator
   freely. Within one version, the same seed still always gives the same island.
+- Islands come in sizes (`--size`, `?size=` in the browser). Distances that grow with the island belong in `Plan.swift`.
+  Nothing that runs every frame may loop over the whole map. Look at a large island too, such as `--size 448`.
+- Each step of `WorldGenerator` has its own random numbers, so changing one does not shuffle the others.
 - Decoration goes in `WorldGenerator.decorate`, which runs last.
 - Anything solid must not cut a route. Use the `roomy` or `replaceable` checks there.
 - Give a new solid prop a `footprint` in `World.swift` that matches the foot of its drawing. Without one it blocks the

@@ -109,48 +109,58 @@ struct Spawn: Sendable {
 }
 
 struct World: Sendable {
-    static let size = 112
+    /// Tiles along each side of the map, sea included.
+    static let standardSize = 112, sizes = 112...512
 
     let seed: UInt64
-    let village: Tile
-    var ground: [Ground]
-    var biome: [Biome]
-    var solid: [Bool]
+    let size: Int
+    let plan: Plan
+    var ground: Grid<Ground>
+    var biome: Grid<Biome>
+    /// The sea around the island, as opposed to ponds.
+    var sea: Grid<Bool>
+    var solid: Grid<Bool>
     /// Water blocks feet but not wings or projectiles, so it is tracked apart.
-    var propAt: [Int32]
+    var propAt: Grid<Int32>
     var props: [Prop] = []
     var shrines: [Shrine] = []
     var spawns: [Spawn] = []
     var signText: [Int: String] = [:]
     var npcTiles: [Tile] = []
 
-    @inline(__always) static func index(_ x: Int, _ y: Int) -> Int { y * size + x }
-    @inline(__always) static func contains(_ x: Int, _ y: Int) -> Bool { x >= 0 && y >= 0 && x < size && y < size }
+    var village: Tile { plan.center }
 
-    init(seed: UInt64) {
-        self.seed = seed
-        let n = Self.size * Self.size
-        village = Tile(Self.size / 2, Self.size / 2)
-        ground = [Ground](repeating: .water, count: n)
-        biome = [Biome](repeating: .meadow, count: n)
-        solid = [Bool](repeating: false, count: n)
-        propAt = [Int32](repeating: -1, count: n)
-        WorldGenerator.run(&self)
+    init(seed: UInt64, size: Int = World.standardSize) {
+        self = WorldGenerator.run(World(emptySeaFor: seed, size: size))
     }
 
-    func ground(_ t: Tile) -> Ground { Self.contains(t.x, t.y) ? ground[Self.index(t.x, t.y)] : .water }
-    func biome(_ t: Tile) -> Biome { Self.contains(t.x, t.y) ? biome[Self.index(t.x, t.y)] : .meadow }
+    private init(emptySeaFor seed: UInt64, size: Int) {
+        self.seed = seed
+        // Whole chunks of ground only.
+        let chunk = GroundPainter.chunk / tileSize
+        self.size = (clamp(size, Self.sizes.lowerBound, Self.sizes.upperBound) + chunk - 1) / chunk * chunk
+        plan = Plan(seed: seed, size: self.size)
+        ground = Grid(size: self.size, repeating: .water)
+        biome = Grid(size: self.size, repeating: .meadow)
+        sea = Grid(size: self.size, repeating: false)
+        solid = Grid(size: self.size, repeating: false)
+        propAt = Grid(size: self.size, repeating: -1)
+    }
+
+    @inline(__always) func contains(_ t: Tile) -> Bool { ground.contains(t) }
+    func ground(_ t: Tile) -> Ground { contains(t) ? ground[t] : .water }
+    func biome(_ t: Tile) -> Biome { contains(t) ? biome[t] : .meadow }
     func prop(_ t: Tile) -> Int? {
-        guard Self.contains(t.x, t.y) else { return nil }
-        let i = propAt[Self.index(t.x, t.y)]
+        guard contains(t) else { return nil }
+        let i = propAt[t]
         return i < 0 ? nil : Int(i)
     }
 
     func blocksSight(_ t: Tile) -> Bool {
-        !Self.contains(t.x, t.y) || solid[Self.index(t.x, t.y)]
+        !contains(t) || solid[t]
     }
     func blocksWalk(_ t: Tile) -> Bool {
-        blocksSight(t) || ground[Self.index(t.x, t.y)] == .water
+        blocksSight(t) || ground[t] == .water
     }
 
     /// Whether this tile and the eight around it can all be walked on.
@@ -180,7 +190,7 @@ struct World: Sendable {
                 let t = Tile(x, y)
                 guard flying ? blocksSight(t) : blocksWalk(t) else { continue }
                 // Water and the edge of the map have no prop, and block all of the tile.
-                guard let id = prop(t), solid[Self.index(x, y)] else { return true }
+                guard let id = prop(t), solid[t] else { return true }
                 if props[id].kind == .wall || props[id].kind == .gate { continue }
                 guard let foot = props[id].kind.footprint else { return true }
                 let left = Float(x * tileSize), top = Float(y * tileSize), middle = left + Float(tileSize / 2)
@@ -240,24 +250,23 @@ struct World: Sendable {
     mutating func setGates(shrine: Int, closed: Bool) {
         for g in shrines[shrine].gates {
             props[g].active = closed
-            let t = props[g].tile
-            solid[Self.index(t.x, t.y)] = closed
+            solid[props[g].tile] = closed
         }
     }
 
     /// Breadth-first distances (in steps) from `start` over walkable tiles.
-    func distances(from start: Tile) -> [Int32] {
-        var dist = [Int32](repeating: -1, count: Self.size * Self.size)
-        guard Self.contains(start.x, start.y) else { return dist }
-        dist[Self.index(start.x, start.y)] = 0
+    func distances(from start: Tile) -> Grid<Int32> {
+        var dist = Grid<Int32>(size: size, repeating: -1)
+        guard contains(start) else { return dist }
+        dist[start] = 0
         var queue = [start], head = 0
         while head < queue.count {
             let t = queue[head]
             head += 1
-            let d = dist[Self.index(t.x, t.y)]
+            let d = dist[t]
             for q in t.neighbors {
-                guard Self.contains(q.x, q.y), dist[Self.index(q.x, q.y)] < 0, !blocksWalk(q) else { continue }
-                dist[Self.index(q.x, q.y)] = d + 1
+                guard contains(q), dist[q] < 0, !blocksWalk(q) else { continue }
+                dist[q] = d + 1
                 queue.append(q)
             }
         }

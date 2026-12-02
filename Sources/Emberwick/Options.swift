@@ -14,7 +14,7 @@ struct Options {
     Emberwick
 
       --seed N         Play island N (default: a random one)
-      --size N         Width of the map in tiles, 112 to 512 (default 512)
+      --size N         Width of the map in tiles, 112 to 512 (default 384)
       --demo           Let the autopilot play
       --cheats         Number keys jump around the game; the pause screen lists them
       --mute           Start without sound (N toggles in game)

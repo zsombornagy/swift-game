@@ -147,7 +147,7 @@ The ground is coloured per pixel from noise-warped tile boundaries, which is why
 action.
 
 **A world generator.** Every seed gives an island with a village, three biomes, three walled shrines and bridged paths
-between them. They are 512 tiles wide, or as small as 112 if you ask, and the largest draws as fast as the smallest.
+between them. They are 384 tiles wide, or anything from 112 to 512 if you ask, and the largest draws as fast as the smallest.
 
 The map shows only what you have seen.
 

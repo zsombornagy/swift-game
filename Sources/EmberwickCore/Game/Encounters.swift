@@ -63,8 +63,7 @@ extension Game {
     func gainEmber(_ b: Biome) {
         player.embers.insert(b)
         player.holding = b
-        player.maxHP += 2
-        player.hp = player.maxHP
+        gainHeart()
         play(.fanfare)
         burst(player.body, "WYyO", count: 40, speed: 2.2)
         let (name, power): (String, String) = switch b {
@@ -73,8 +72,8 @@ extension Game {
         default: ("Rime Ember", "Your strikes may freeze a foe where it stands.")
         }
         let left = 3 - player.embers.count
-        say(name, [power, left == 0 ? "All three embers burn in your lantern. Return to the Great Lantern in Wickhollow."
-            : "Your lantern burns brighter. \(left) more ember\(left == 1 ? "" : "s") to find."])
+        say(name, [power, "It gives you one more heart, for good.", left == 0 ? "All three embers burn in your lantern. Return to the Great Lantern in Wickhollow."
+            : "Your lantern burns brighter. \(left) more ember\(left == 1 ? "" : "s") to find."], news: heartNews)
     }
 
     // MARK: - The Hollow King

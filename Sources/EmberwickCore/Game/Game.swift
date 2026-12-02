@@ -58,6 +58,9 @@ public final class Game {
     var gloom: Float = 0
     var lastBiome = Biome.meadow
     var banner = (text: "", sub: "", age: 10_000)
+    /// Steps since the last new heart, which flies to its place before it counts as landed.
+    var heartAge = 10_000
+    static let heartLanding = 84
 
     /// Shrine fight in progress.
     var activeShrine: Int?
@@ -120,6 +123,8 @@ public final class Game {
         pressed = input.held.subtracting(previousHeld)
         previousHeld = input.held
         banner.age += 1
+        heartAge += 1
+        if heartAge == Self.heartLanding { play(.heal) }
 
         switch phase {
         case .title:
@@ -178,6 +183,13 @@ public final class Game {
     func play(_ s: Sound) { if soundQueue.count < 32 { soundQueue.append(s) } }
     public func drainSounds() -> [Sound] { defer { soundQueue.removeAll() }; return soundQueue }
     func showBanner(_ t: String, _ sub: String) { banner = (t, sub, 0) }
+
+    /// One more heart for good, and all of them full.
+    func gainHeart() {
+        player.maxHP += 2
+        player.hp = player.maxHP
+        heartAge = 0
+    }
 
     public var mood: Mood {
         switch phase {

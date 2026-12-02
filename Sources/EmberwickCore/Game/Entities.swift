@@ -144,4 +144,6 @@ struct Dialogue: Sendable {
     var shown = 0
     /// If set, the last page asks a yes/no question.
     var offer: Offer?
+    /// A banner to show once the box is closed, when there is room for it.
+    var news: (text: String, sub: String)?
 }

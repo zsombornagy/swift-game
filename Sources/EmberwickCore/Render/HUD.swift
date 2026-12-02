@@ -18,7 +18,9 @@ extension Game {
     private func dim(_ amount: Float) { worldDim = amount }
 
     func drawHUD() {
-        for k in 0..<(player.maxHP / 2) {
+        // A new heart is not in the row until it lands there.
+        let arriving = heartAge < Self.heartLanding
+        for k in 0..<(player.maxHP / 2 - (arriving ? 1 : 0)) {
             let v = player.hp - k * 2
             let pulse = player.hp <= 2 && k == 0 && (tick / 12) & 1 == 0 ? 1 : 0
             ui.blit(v >= 2 ? ItemArt.heartFull : v == 1 ? ItemArt.heartHalf : ItemArt.heartEmpty, 6 + (k % 10) * 10, 6 + k / 10 * 10 - pulse)
@@ -39,12 +41,48 @@ extension Game {
             ui.rect(x, y, fill, 5, Pal.index("v"))
             ui.rect(x, y, fill, 2, Pal.index("V"))
         }
-        if banner.age < 170 && phase == .playing {
+        drawNewHeart()
+        if banner.age >= 0 && banner.age < 170 && phase == .playing {
             // It settles in from above and leaves the same way.
             let arriving = 1 - smoothstep(0, 18, Float(banner.age)), leaving = smoothstep(145, 170, Float(banner.age))
             let slide = Int(arriving * 12 + leaving * 70)
             ui.text(banner.text, Game.width / 2, 36 - slide, Self.gold, align: .center, scale: 2)
             if !banner.sub.isEmpty { ui.text(banner.sub, Game.width / 2, 56 - slide, Pal.ramp("S"), align: .center) }
+        }
+    }
+
+    /// It swells above the player, waits a moment, flies to the end of the row and lands with a burst.
+    private func drawNewHeart() {
+        let age = Float(heartAge), landing = Float(Self.heartLanding), s = ItemArt.heartFull
+        guard age < landing + 26 else { return }
+        let k = player.maxHP / 2 - 1
+        let slot = Vec2(Float(6 + k % 10 * 10 + s.width / 2), Float(6 + k / 10 * 10 + s.height / 2))
+        let gold = Pal.ramp("YyO")
+        func sparks(_ c: Vec2, _ n: Int, _ radius: Float, _ turn: Float, _ size: Int) {
+            for i in 0..<n {
+                let p = c + Vec2(angle: turn + Float(i) / Float(n) * 2 * .pi, length: radius)
+                let x = Int(p.x.rounded()) - size / 2, y = Int(p.y.rounded()) - size / 2
+                // Outlined, or gold would vanish against a sandy path.
+                ui.rect(x - 1, y, size + 2, size, Pal.ink)
+                ui.rect(x, y - 1, size, size + 2, Pal.ink)
+                ui.rect(x, y, size, size, gold[i % 3])
+            }
+        }
+        if age >= landing {
+            let t = (age - landing) / 26
+            return sparks(slot, 10, 5 + 14 * t * (2 - t), 0.3, t < 0.5 ? 2 : 1)
+        }
+        let grown = smoothstep(0, 16, age), settled = smoothstep(16, 26, age), flown = smoothstep(52, landing, age)
+        let center = Vec2(Float(Game.width / 2), 50)
+        let at = center + (slot - center) * flown
+        let scale = lerp(grown * 4.8 - settled * 0.8, 1, flown)
+        if flown == 0 { sparks(at, 10, 8 + 22 * grown, age * 0.03, 3) } else { sparks(at, 10, 30 * (1 - flown), age * 0.03, 2) }
+        let w = Int(Float(s.width) * scale), h = Int(Float(s.height) * scale)
+        for y in 0..<h {
+            for x in 0..<w {
+                let c = s[x * s.width / w, y * s.height / h]
+                if c != 0 { ui.set(Int(at.x) - w / 2 + x, Int(at.y) - h / 2 + y, c) }
+            }
         }
     }
 

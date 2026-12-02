@@ -86,6 +86,24 @@ final class GameTests: XCTestCase {
         XCTAssertLessThan(g.player.pos.distance(to: g.world.village.center), 48)
     }
 
+    func testANewHeartIsAnnouncedAfterTheDialogue() {
+        let g = started()
+        g.player.coins = 25
+        g.player.hp = 1
+        g.say("Bryn", ["Buy?"], offer: .heartCake)
+        for _ in 0..<10 { g.update(Input()) }
+        g.update(Input(held: .interact))
+        XCTAssertEqual(g.player.maxHP, 10)
+        XCTAssertEqual(g.player.hp, 10)
+        XCTAssertNotEqual(g.banner.text, "+1 heart")
+        // One press shows the whole page, the next closes it.
+        for held in [Buttons.interact, [], .interact] { g.update(Input()); g.update(Input(held: held)) }
+        XCTAssertEqual(g.phase, .playing)
+        XCTAssertEqual(g.banner.text, "+1 heart")
+        // The banner waits for the heart to land.
+        XCTAssertLessThan(g.banner.age, 0)
+    }
+
     func testShopRefusesThePoorAndChargesTheRich() {
         for (coins, damage, left) in [(0, 1, 0), (45, 2, 5)] {
             let g = started()

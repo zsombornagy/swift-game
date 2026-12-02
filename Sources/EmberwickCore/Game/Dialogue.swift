@@ -4,10 +4,12 @@ extension Game {
     /// The second cake costs twice the first.
     var cakePrice: Int { 25 * (player.cakes + 1) }
 
-    func say(_ speaker: String, _ pages: [String], offer: Dialogue.Offer? = nil) {
-        dialogue = Dialogue(speaker: speaker, pages: pages, offer: offer)
+    func say(_ speaker: String, _ pages: [String], offer: Dialogue.Offer? = nil, news: (text: String, sub: String)? = nil) {
+        dialogue = Dialogue(speaker: speaker, pages: pages, offer: offer, news: news)
         enter(.dialogue)
     }
+
+    var heartNews: (text: String, sub: String) { ("+1 heart", "You now have \(player.maxHP / 2)") }
 
     func updateDialogue() {
         guard var d = dialogue else { return enter(.playing) }
@@ -29,6 +31,11 @@ extension Game {
                 enter(.playing)
                 // The press that closed the box must not also swing the sword.
                 player.attackBuffer = 0
+                if let news = d.news {
+                    showBanner(news.text, news.sub)
+                    // A heart still on its way goes first.
+                    banner.age = min(0, heartAge - Self.heartLanding)
+                }
                 if let offer = d.offer, yes { accept(offer) }
                 return
             }
@@ -43,15 +50,14 @@ extension Game {
             player.coins -= Self.whetstonePrice
             player.damage = 2
             play(.fanfare)
-            say("Toll the Smith", ["There. It'll cut moonlight now."])
+            say("Toll the Smith", ["There. It'll cut moonlight now."], news: ("Sword sharpened", "It does double damage"))
         case .heartCake:
             guard player.coins >= cakePrice else { return say("Bryn", ["Oh, love. You can't afford the flour."]) }
             player.coins -= cakePrice
             player.cakes += 1
-            player.maxHP += 2
-            player.hp = player.maxHP
+            gainHeart()
             play(.fanfare)
-            say("Bryn", ["Eat up. You'll feel twice as brave."])
+            say("Bryn", ["Eat up. You'll feel twice as brave."], news: heartNews)
         case .lightLantern:
             beginBoss()
         }
@@ -81,12 +87,12 @@ extension Game {
                 say(n.name, ["That edge will outlive us both. Swat their bolts out of the air with it, if you're quick."])
             } else {
                 say(n.name, ["A blunt sword is just a rude stick. I can put a proper edge on it.",
-                             "Hone your blade for \(Self.whetstonePrice) glimmers? You have \(player.coins)."], offer: .whetstone)
+                             "Double your sword's damage for \(Self.whetstonePrice) glimmers? You have \(player.coins)."], offer: .whetstone)
             }
         case .baker:
             if player.cakes >= Self.cakeLimit { return say(n.name, ["You've cleaned me out, love! Go and save the world on a full stomach."]) }
             say(n.name, ["Ember cake! Puts heart in you. I mean that literally.",
-                         "One ember cake for \(cakePrice) glimmers? You have \(player.coins)."], offer: .heartCake)
+                         "One more heart, for good, for \(cakePrice) glimmers? You have \(player.coins)."], offer: .heartCake)
         case .child:
             let lines = ["Stone golems can't turn when they charge. I saw one run into a wall! It just sat there!",
                          "If you roll at just the right time nothing can touch you. I practise on the chickens.",

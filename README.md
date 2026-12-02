@@ -1,12 +1,16 @@
 # Emberwick
 
-**A pixel-art fantasy adventure in pure Swift, built entirely with AI.**
+**A pixel-art fantasy adventure in pure Swift, directed by me and written by AI.**
 
-I had the idea and set the direction. [Claude Code](https://claude.com/claude-code), running Claude Opus 5.5, wrote
-everything in this repository: the engine, the game, every pixel, every note of music, the tests and this README.
+**[Play it in your browser](https://zsombornagy.github.io/swift-game/)** ·
+**[How it works, an illustrated PDF](docs/how-it-works.pdf)**
+
+I did not write one prompt and walk away. I played the game as it grew, said what bothered me and what I wanted next,
+and kept steering it [round after round](#how-we-made-it). [Claude Code](https://claude.com/claude-code), running Claude
+Opus 5.5, wrote the code, the art, the music, the tests and this README.
 
 There are no asset files. No PNGs, no WAVs, no fonts and no game engine. The images in `docs/` are
-screenshots. It runs as a native Mac app and [in the browser](#play-it-in-a-browser).
+screenshots. It runs as a native Mac app and in the browser.
 
 ![Gameplay: autumn woods, a bridge at dusk, snowfield and boss fight](docs/gameplay.gif)
 
@@ -18,13 +22,33 @@ three embers from three shrines, and relight it before the Hollow King stops you
 | ![Title screen](docs/title.png) | ![The Cinderwood](docs/cinderwood.png) |
 | ![Rimefell at night](docs/rimefell.png) | ![The Hollow King](docs/boss.png) |
 
+## How we made it
+
+The first version was playable, but it was not yet the game I wanted. Most of what it is now came from playing it and
+asking for changes. Some of them:
+
+| What I said | What changed |
+|---|---|
+| The shadows flicker a lot | Dithering went away, and light became smooth and fixed to the world |
+| The screen shakes disturb me, and the camera should be smoother | No more shaking, and a camera that glides between pixels |
+| Can this run on the web? | The WebAssembly version |
+| More variation, dynamic lights, better water, a sun that moves from east to west, torches, fog | A new lighting system, living water, mist, and many more plants and props |
+| Nicer grass, then better boulders | Both redrawn, with different kinds in every land |
+| I don't want flickering text or a blinking player | Nothing in the game blinks, and a test checks the player and the prompts |
+| I keep getting stuck in forests and at torches | Smaller obstacles, and you slip around their edges |
+| Different houses, maybe related to the villagers' professions | A forge, a bakery and three more homes |
+| It's not clear when I get extra hearts, or what the smith does | Clear offers, and a new heart that flies to its place |
+| A visual pass on the projectiles | Fireballs, dark orbs and the flame wave redrawn |
+| Some big effect when the final boss is defeated | The sun he drank bursts out of him and brings back the morning |
+
+What I learned to insist on is written down in [AGENTS.md](AGENTS.md), so it holds for every later change.
+
 ## Play it in a browser
 
-The same Swift code also compiles to WebAssembly. Everything, art and music included, is a download of about 220 KB
-compressed.
+**[zsombornagy.github.io/swift-game](https://zsombornagy.github.io/swift-game/)**
 
-The playable page is in `docs/`. To publish it on GitHub Pages, open the repository's **Settings → Pages**, choose
-**Deploy from a branch**, and pick `main` and `/docs`. To try it locally:
+The same Swift code also compiles to WebAssembly. Everything, art and music included, is a download of about 255 KB
+compressed. The page is in `docs/`, and GitHub Pages serves it from there. To try it locally:
 
 ```sh
 python3 -m http.server 8000 --directory docs
@@ -33,7 +57,7 @@ python3 -m http.server 8000 --directory docs
 
 Opening `index.html` directly does not work in most browsers, which refuse to load the game from a local file.
 
-Add `?demo` to the address to watch the autopilot, or `?seed=1234` for a particular island. You need a keyboard or a
+Add [`?demo`](https://zsombornagy.github.io/swift-game/?demo) to the address to watch the autopilot, or `?seed=1234` for a particular island. You need a keyboard or a
 gamepad; on a phone the page shows the autopilot playing.
 
 <details>
@@ -59,7 +83,7 @@ You need macOS 13 or later and Swift 6, which comes with Xcode 16 or later.
 
 ```sh
 brew install sdl2 pkg-config
-git clone <this repository> emberwick
+git clone https://github.com/zsombornagy/swift-game.git emberwick
 cd emberwick
 swift run -c release Emberwick
 ```
@@ -98,7 +122,9 @@ swift run -c release Emberwick --seed 1234  # a particular island
 
 Every game starts on a new random island. Its number is on the title screen, so you can come back to it or share it.
 
-## What the AI built
+## What is in it
+
+The [illustrated PDF](docs/how-it-works.pdf) explains all of this with pictures taken from the engine itself.
 
 **A software renderer.** The game draws a 384x216 view as palette indices, then lights every pixel on the CPU. There is
 no GPU code. The world, the player and the interface are separate layers, so the camera can glide between game pixels at
@@ -142,7 +168,7 @@ clears the shrines and beats the boss.
 
 ## How the AI checked its own work
 
-The whole game ran headless in a Linux sandbox, so Claude could play it and look at it while building it.
+The whole game ran headless in a Linux sandbox, so Claude could play it and look at it between my rounds of feedback.
 
 - **It looked at screenshots.** `--capture` writes frames to disk. Reading them turned up map markers that did not line
   up with the shrines, a pause menu that was too hard to read, and a boss who could hide behind a house.
@@ -169,7 +195,7 @@ Sources/
     Audio/          Synthesizer and music
   Emberwick/        SDL2 shell: window, input, audio queue, main loop
   EmberwickWeb/     WebAssembly shell: the functions the web page calls
-docs/               The web page, the compiled game, and screenshots
+docs/               The web page, the compiled game, screenshots and the PDF
 scripts/            Web build
 Tests/
 ```

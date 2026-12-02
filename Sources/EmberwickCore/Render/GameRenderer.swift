@@ -6,8 +6,8 @@ extension Game {
     public func render() {
         ui.clear()
         worldDim = 0
-        let cx = Int(camera.x.rounded(.down)) - Game.width / 2 - Game.margin
-        let cy = Int(camera.y.rounded(.down)) - Game.height / 2 - Game.margin
+        let cx = Int(camera.x.rounded(.down)) - viewWidth / 2 - Game.margin
+        let cy = Int(camera.y.rounded(.down)) - viewHeight / 2 - Game.margin
         layerOrigin = (cx, cy)
         playerPixel = (Int(player.pos.x.rounded()), Int(player.pos.y.rounded()))
 
@@ -44,7 +44,7 @@ extension Game {
             if phase == .paused { drawPause() }
             if phase == .dead { drawDeath() }
         }
-        if let fps { ui.text("\(fps) fps", Game.width - 5, Game.height - 9, Pal.ramp("s"), align: .right) }
+        if let fps { ui.text("\(fps) fps", viewWidth - 5, viewHeight - 9, Pal.ramp("s"), align: .right) }
 
         for l in lights { lighting.add(l, occluders: occluders) }
         lighting.finish()
@@ -74,8 +74,8 @@ extension Game {
     /// returns everything that stands up, from back to front.
     private func collectScene(_ cx: Int, _ cy: Int) -> [Drawable] {
         var list: [(y: Float, what: Drawable)] = []
-        let x0 = cx / tileSize - 5, x1 = (cx + Game.layerWidth) / tileSize + 2
-        let y0 = cy / tileSize - 2, y1 = (cy + Game.layerHeight) / tileSize + 4
+        let x0 = cx / tileSize - 5, x1 = (cx + canvas.width) / tileSize + 2
+        let y0 = cy / tileSize - 2, y1 = (cy + canvas.height) / tileSize + 4
         // Lamps and tall things far outside the view still throw light and shadow into it.
         let reach = 13
         for y in (y0 - 8)...(y1 + 8) {
@@ -155,7 +155,7 @@ extension Game {
     }
 
     func mirror(_ s: Sprite, _ left: Int, _ base: Int, flip: Bool = false, remap: Remap? = nil, _ cx: Int, _ cy: Int) {
-        guard base < Game.layerHeight, base + s.height > 0, nearWater(left + s.width / 2 + cx, base + cy) else { return }
+        guard base < canvas.height, base + s.height > 0, nearWater(left + s.width / 2 + cx, base + cy) else { return }
         mirrorCanvas.mirror(s, left, base, flip: flip, remap: remap, tick: tick, worldY: base + cy)
     }
 }

@@ -2,6 +2,10 @@
 extension Game {
     private static let gold = Pal.ramp("YyyOO")
 
+    /// Where full-screen texts laid out for the smallest view begin in this one.
+    private var left: Int { (viewWidth - Game.width) / 2 }
+    private var top: Int { (viewHeight - Game.height) / 2 }
+
     private func panel(_ x: Int, _ y: Int, _ w: Int, _ h: Int) {
         ui.rect(x + 1, y, w - 2, h, Pal.ink)
         ui.rect(x, y + 1, w, h - 2, Pal.ink)
@@ -29,11 +33,11 @@ extension Game {
         ui.text("\(player.coins)", 17, 18)
         for (k, b) in [Biome.autumn, .fen, .snow].enumerated() {
             let has = player.embers.contains(b)
-            ui.blit(has ? ItemArt.ember : ItemArt.emberEmpty, Game.width - 48 + k * 14, 5, remap: has ? ItemArt.emberTints[b] : nil)
+            ui.blit(has ? ItemArt.ember : ItemArt.emberEmpty, viewWidth - 48 + k * 14, 5, remap: has ? ItemArt.emberTints[b] : nil)
         }
         if let king = enemies.first(where: { $0.kind == .king }) {
-            let w = 220, x = (Game.width - w) / 2, y = Game.height - 16
-            ui.text("The Hollow King", Game.width / 2, y - 11, Pal.ramp("WSV"), align: .center)
+            let w = 220, x = (viewWidth - w) / 2, y = viewHeight - 16
+            ui.text("The Hollow King", viewWidth / 2, y - 11, Pal.ramp("WSV"), align: .center)
             ui.rect(x - 2, y - 2, w + 4, 9, Pal.ink)
             ui.rect(x - 1, y - 1, w + 2, 7, Pal.index("n"))
             ui.rect(x, y, w, 5, Pal.ink)
@@ -46,8 +50,8 @@ extension Game {
             // It settles in from above and leaves the same way.
             let arriving = 1 - smoothstep(0, 18, Float(banner.age)), leaving = smoothstep(145, 170, Float(banner.age))
             let slide = Int(arriving * 12 + leaving * 70)
-            ui.text(banner.text, Game.width / 2, 36 - slide, Self.gold, align: .center, scale: 2)
-            if !banner.sub.isEmpty { ui.text(banner.sub, Game.width / 2, 56 - slide, Pal.ramp("S"), align: .center) }
+            ui.text(banner.text, viewWidth / 2, 36 - slide, Self.gold, align: .center, scale: 2)
+            if !banner.sub.isEmpty { ui.text(banner.sub, viewWidth / 2, 56 - slide, Pal.ramp("S"), align: .center) }
         }
     }
 
@@ -73,7 +77,7 @@ extension Game {
             return sparks(slot, 10, 5 + 14 * t * (2 - t), 0.3, t < 0.5 ? 2 : 1)
         }
         let grown = smoothstep(0, 16, age), settled = smoothstep(16, 26, age), flown = smoothstep(52, landing, age)
-        let center = Vec2(Float(Game.width / 2), 50)
+        let center = Vec2(Float(viewWidth / 2), Float(top + 50))
         let at = center + (slot - center) * flown
         let scale = lerp(grown * 4.8 - settled * 0.8, 1, flown)
         if flown == 0 { sparks(at, 10, 8 + 22 * grown, age * 0.03, 3) } else { sparks(at, 10, 30 * (1 - flown), age * 0.03, 2) }
@@ -133,7 +137,7 @@ extension Game {
 
     func drawDialogue() {
         guard let d = dialogue else { return }
-        let w = 320, h = 60, x = (Game.width - w) / 2, y = Game.height - h - 8
+        let w = 320, h = 60, x = (viewWidth - w) / 2, y = viewHeight - h - 8
         panel(x, y, w, h)
         let nw = Font.width(d.speaker) + 14
         panel(x + 8, y - 9, nw, 16)
@@ -153,54 +157,54 @@ extension Game {
     }
 
     func drawTitle() {
-        ui.text("EMBERWICK", Game.width / 2 + 2, 35, [Pal.index("r")], align: .center, scale: 5)
-        ui.text("EMBERWICK", Game.width / 2, 32, Pal.ramp("WYyyOOoR"), align: .center, scale: 5)
-        ui.text("The nights are getting longer", Game.width / 2, 76, Pal.ramp("S"), align: .center)
-        ui.text("Press Enter", Game.width / 2, 162, Pal.ramp("YyO"), align: .center)
-        ui.text("WASD move   J sword   K roll   E talk   M map", Game.width / 2, 186, Pal.ramp("s"), align: .center)
-        ui.text("Island \(seed)", Game.width / 2, 200, Pal.ramp("N"), align: .center)
+        ui.text("EMBERWICK", viewWidth / 2 + 2, top + 35, [Pal.index("r")], align: .center, scale: 5)
+        ui.text("EMBERWICK", viewWidth / 2, top + 32, Pal.ramp("WYyyOOoR"), align: .center, scale: 5)
+        ui.text("The nights are getting longer", viewWidth / 2, top + 76, Pal.ramp("S"), align: .center)
+        ui.text("Press Enter", viewWidth / 2, top + 162, Pal.ramp("YyO"), align: .center)
+        ui.text("WASD move   J sword   K roll   E talk   M map", viewWidth / 2, top + 186, Pal.ramp("s"), align: .center)
+        ui.text("Island \(seed)", viewWidth / 2, top + 200, Pal.ramp("N"), align: .center)
     }
 
     func drawPause() {
         dim(0.6)
-        ui.text("Paused", Game.width / 2, 40, Self.gold, align: .center, scale: 3)
+        ui.text("Paused", viewWidth / 2, top + 40, Self.gold, align: .center, scale: 3)
         var rows = [("WASD / Arrows", "Move"), ("J / Space", "Swing sword"), ("K / Shift", "Roll, brief invulnerability"),
                     ("E", "Talk, read, open"), ("M / Tab", "Map"), ("F / N", "Fullscreen / Mute"), ("Esc", "Resume")]
         if showsQuitKey { rows.append(("Cmd+Q", "Quit")) }
         // Two columns when there are cheats to list as well.
-        let middle = showsCheats ? 84 : 176
+        let middle = left + (showsCheats ? 84 : 176)
         for (k, r) in rows.enumerated() {
-            ui.text(r.0, middle, 80 + k * 13, Pal.ramp("y"), align: .right)
-            ui.text(r.1, middle + 14, 80 + k * 13)
+            ui.text(r.0, middle, top + 80 + k * 13, Pal.ramp("y"), align: .right)
+            ui.text(r.1, middle + 14, top + 80 + k * 13)
         }
         guard showsCheats else { return }
         for (k, c) in (Cheat.allCases.dropFirst() + [.invincible]).enumerated() {
-            ui.text("\(c.rawValue)", 252, 80 + k * 13, Pal.ramp("V"), align: .right)
-            ui.text(c.label, 260, 80 + k * 13)
+            ui.text("\(c.rawValue)", left + 252, top + 80 + k * 13, Pal.ramp("V"), align: .right)
+            ui.text(c.label, left + 260, top + 80 + k * 13)
         }
     }
 
     func drawDeath() {
         dim(min(0.85, Float(phaseTicks) / 70))
         guard phaseTicks > 30 else { return }
-        ui.text("Your light went out", Game.width / 2, 80, Pal.ramp("WPR"), align: .center, scale: 2)
-        if phaseTicks > 70 { ui.text("Press Enter to rekindle it", Game.width / 2, 116, Pal.ramp("S"), align: .center) }
+        ui.text("Your light went out", viewWidth / 2, top + 80, Pal.ramp("WPR"), align: .center, scale: 2)
+        if phaseTicks > 70 { ui.text("Press Enter to rekindle it", viewWidth / 2, top + 116, Pal.ramp("S"), align: .center) }
     }
 
     func drawVictory() {
         guard phaseTicks > 120 else { return }
-        ui.text("Dawn returns", Game.width / 2, 24, Pal.ramp("WYyO"), align: .center, scale: 3)
+        ui.text("Dawn returns", viewWidth / 2, top + 24, Pal.ramp("WYyO"), align: .center, scale: 3)
         guard phaseTicks > 200 else { return }
         let s = stats.ticks / 60
         let rows = [("Time", "\(s / 60)m \(s % 60)s"), ("Foes felled", "\(stats.kills)"), ("Lights out", "\(stats.deaths)"),
                     ("Chests", "\(stats.chests) of \(world.props.count { $0.kind == .chest })"), ("Grass cut", "\(stats.grassCut)")]
-        panel(118, 132, 148, 76)
+        panel(left + 118, top + 132, 148, 76)
         for (k, r) in rows.enumerated() {
-            ui.text(r.0, 130, 142 + k * 12, Pal.ramp("y"), outline: nil)
-            ui.text(r.1, 254, 142 + k * 12, [Pal.white], outline: nil, align: .right)
+            ui.text(r.0, left + 130, top + 142 + k * 12, Pal.ramp("y"), outline: nil)
+            ui.text(r.1, left + 254, top + 142 + k * 12, [Pal.white], outline: nil, align: .right)
         }
         if phaseTicks > 260 {
-            ui.text("Press Enter to keep exploring", Game.width / 2, 120, Pal.ramp("YyO"), align: .center)
+            ui.text("Press Enter to keep exploring", viewWidth / 2, top + 120, Pal.ramp("YyO"), align: .center)
         }
     }
 
@@ -208,7 +212,7 @@ extension Game {
 
     func drawMap() {
         dim(0.8)
-        let size = 184, x0 = (Game.width - size) / 2 - 50, y0 = (Game.height - size) / 2
+        let size = 184, x0 = (viewWidth - size) / 2 - 50, y0 = (viewHeight - size) / 2
         let image: Sprite
         if let mapImage { image = mapImage } else { image = makeMap(size); mapImage = image }
         ui.rect(x0 - 5, y0 - 5, size + 10, size + 10, Pal.ink)

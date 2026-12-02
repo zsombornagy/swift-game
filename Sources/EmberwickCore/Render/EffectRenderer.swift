@@ -108,9 +108,11 @@ extension Game {
             let m = v.truncatingRemainder(dividingBy: Float(n))
             return Int(m < 0 ? m + Float(n) : m)
         }
-        for i in 0..<(biome == .snow ? 110 : biome == .autumn ? 26 : night ? 16 : 0) {
+        // A larger view gets more of them, not thinner weather.
+        let count = biome == .snow ? 110 : biome == .autumn ? 26 : night ? 16 : 0
+        for i in 0..<(count * viewWidth * viewHeight / (Game.width * Game.height)) {
             let a = noise.cell(i, 1), b = noise.cell(i, 2), s = noise.cell(i, 3)
-            let w = Game.layerWidth + 20, h = Game.layerHeight + 20
+            let w = canvas.width + 20, h = canvas.height + 20
             switch biome {
             case .snow:
                 let x = wrap(a * Float(w) + sin(t * 0.02 + s * 9) * 8 - t * (0.25 + s * 0.3) - Float(cx), w) - 10

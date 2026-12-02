@@ -14,7 +14,7 @@ if let dir = options.headlessDir {
         if i % options.every == 0 {
             game.render()
             let name = String(format: "%@/frame%06d.bmp", dir, i)
-            try Data(encodeBMP(game.snapshot(), width: Game.width, height: Game.height)).write(to: URL(fileURLWithPath: name))
+            try Data(encodeBMP(game.snapshot(), width: game.layers.width, height: game.layers.height)).write(to: URL(fileURLWithPath: name))
         }
     }
     exit(0)
@@ -45,7 +45,7 @@ do {
             stepped = true
         }
         platform.pumpAudio(game.drainSounds(), mood: game.mood)
-        if stepped {
+        if try platform.fit(game) || stepped {
             game.render()
             platform.upload(game.layers)
         }

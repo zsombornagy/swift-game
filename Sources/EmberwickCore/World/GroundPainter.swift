@@ -18,7 +18,7 @@ struct GroundPainter {
     mutating func draw(_ world: World, into canvas: inout Canvas, camX: Int, camY: Int) {
         // Beyond the edge of the map there is only open sea.
         let sea = UInt8(Water.maxDepth)
-        if depth.isEmpty { depth = [UInt8](repeating: sea, count: canvas.pixels.count) }
+        if depth.count != canvas.pixels.count { depth = [UInt8](repeating: sea, count: canvas.pixels.count) }
         depth.withUnsafeMutableBufferPointer { $0.update(repeating: sea) }
         let s = Self.chunk
         let cx0 = Int((Float(camX) / Float(s)).rounded(.down)), cx1 = (camX + canvas.width - 1) / s

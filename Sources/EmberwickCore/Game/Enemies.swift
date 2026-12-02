@@ -13,8 +13,10 @@ extension Game {
         guard tick % 12 == 0 else { return }
         if activeShrine == nil && !bossActive {
             for i in world.spawns.indices where !world.spawns[i].alive && world.spawns[i].readyAt <= tick {
-                let s = world.spawns[i], d = s.tile.center.distance(to: player.pos)
-                if d > 215 && d < 330 {
+                let s = world.spawns[i], to = s.tile.center - player.pos
+                // Out of sight even in the largest view, whatever the window is.
+                let hidden = abs(to.x) > Float(Game.maxWidth / 2 + 30) || abs(to.y) > Float(Game.maxHeight / 2 + 30)
+                if hidden && to.length < 390 {
                     let e = spawn(s.kind, biome: s.biome, at: s.tile.center)
                     enemies[e].spawn = i
                     world.spawns[i].alive = true

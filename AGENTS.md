@@ -13,6 +13,8 @@ to get wrong.
 - Anything that follows something in the world, such as the "E Talk" sign, goes on a world layer. The interface layer
   moves in whole pixels, so it would visibly shake there.
 - The player has a layer of their own, and their shadow belongs on it, so both glide together.
+- The view grows with the window (`Game.fit`), from `Game.width` x `Game.height` up to `maxWidth` x `maxHeight`. Drawing
+  code uses `viewWidth` and `viewHeight`; the simulation must not.
 
 ## Hard rules
 

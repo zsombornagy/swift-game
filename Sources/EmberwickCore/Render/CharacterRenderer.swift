@@ -104,7 +104,7 @@ extension Game {
 
     func drawEnemy(_ e: Enemy, _ cx: Int, _ cy: Int) {
         let x = Int(e.pos.x.rounded()) - cx, y = Int(e.pos.y.rounded()) - cy, lift = Int(e.z.rounded())
-        guard x > -40, x < Game.layerWidth + 40, y > -40, y < Game.layerHeight + 60 else { return }
+        guard x > -40, x < canvas.width + 40, y > -40, y < canvas.height + 60 else { return }
         let spot = [6, 5, 6, 10, 14][e.kind.rawValue]
         canvas.stand(at: y)
         defer { canvas.foot = Canvas.flat }

@@ -12,11 +12,11 @@ public struct Stats: Sendable {
 /// The whole simulation. Advances in fixed 1/60 s steps and is deterministic:
 /// the same seed and inputs always produce the same game.
 public final class Game {
+    /// The smallest view, in game pixels. Bigger windows may show more; see `fit`.
     public static let width = 384
     public static let height = 216
-    static let margin = 8
-    public static let layerWidth = width + 2 * margin
-    public static let layerHeight = height + 2 * margin
+    /// How far the layers reach past the view on every side.
+    public static let margin = 8
 
     public internal(set) var phase = Phase.title
     public internal(set) var stats = Stats()
@@ -84,14 +84,15 @@ public final class Game {
     // The world is drawn a little larger than the view, in three layers (behind
     // the player, the player, in front), so each can be shifted by a fraction
     // of a pixel when shown.
-    var canvas = Canvas(width: Game.layerWidth, height: Game.layerHeight)
-    var playerCanvas = Canvas(width: Game.layerWidth, height: Game.layerHeight)
-    var frontCanvas = Canvas(width: Game.layerWidth, height: Game.layerHeight)
-    var ui = Canvas(width: Game.width, height: Game.height)
+    public internal(set) var layers = Layers(width: Game.width, height: Game.height)
+    var canvas = Canvas(width: 0, height: 0)
+    var playerCanvas = Canvas(width: 0, height: 0)
+    var frontCanvas = Canvas(width: 0, height: 0)
+    var ui = Canvas(width: 0, height: 0)
     /// What the water reflects. Never shown by itself.
-    var mirrorCanvas = Canvas(width: Game.layerWidth, height: Game.layerHeight)
-    var lighting = Lighting(width: Game.layerWidth, height: Game.layerHeight)
-    var atmosphere = Atmosphere(width: Game.layerWidth, height: Game.layerHeight)
+    var mirrorCanvas = Canvas(width: 0, height: 0)
+    var lighting = Lighting(width: 0, height: 0)
+    var atmosphere = Atmosphere(width: 0, height: 0)
     var compositor = Compositor()
     var sky = Sky(clock: 0.5, ambient: RGB(1, 1, 1), gloom: 0)
     var lights: [Light] = []
@@ -102,7 +103,6 @@ public final class Game {
     var painter: GroundPainter
     var mapImage: Sprite?
     var worldDim: Float = 0
-    public internal(set) var layers = Layers()
 
     public init(seed: UInt64) {
         self.seed = seed
@@ -116,6 +116,7 @@ public final class Game {
         previousCamera = camera
         previousPlayerPos = player.pos
         npcs = world.npcTiles.enumerated().map { NPC(role: NPC.Role(rawValue: $0.offset)!, pos: $0.element.center + Vec2(0, 5)) }
+        makeCanvases()
     }
 
     var villageRespawn: Vec2 { world.village.center + Vec2(0, 30) }

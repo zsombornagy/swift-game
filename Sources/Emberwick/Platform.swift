@@ -12,7 +12,10 @@ final class Platform {
     private let window: OpaquePointer
     private let renderer: OpaquePointer
     /// Back, player, front, interface.
-    private let textures: [OpaquePointer]
+    /// One for each layer, made anew when the view changes size.
+    private var textures: [OpaquePointer] = []
+    private var view = (width: 0, height: 0)
+    private var scale = 1
     private var audio: SDL_AudioDeviceID = 0
     private var pad: OpaquePointer?
     private var synth = Synth()
@@ -33,13 +36,6 @@ final class Platform {
         }
         guard let r = SDL_CreateRenderer(w, -1, SDL_RENDERER_PRESENTVSYNC.rawValue) ?? SDL_CreateRenderer(w, -1, 0) else {
             throw SDLError("SDL_CreateRenderer")
-        }
-        textures = try (0..<4).map { i in
-            let (tw, th) = i < 3 ? (Game.layerWidth, Game.layerHeight) : (Game.width, Game.height)
-            guard let t = SDL_CreateTexture(r, UInt32(SDL_PIXELFORMAT_ARGB8888.rawValue), Int32(SDL_TEXTUREACCESS_STREAMING.rawValue),
-                                            Int32(tw), Int32(th)) else { throw SDLError("SDL_CreateTexture") }
-            SDL_SetTextureBlendMode(t, i == 0 ? SDL_BLENDMODE_NONE : SDL_BLENDMODE_BLEND)
-            return t
         }
         (window, renderer) = (w, r)
         SDL_SetWindowMinimumSize(w, Int32(Game.width), Int32(Game.height))
@@ -129,9 +125,29 @@ final class Platform {
 
     // MARK: - Output
 
+    /// Fits the game to the window. Returns whether it has to be drawn again.
+    func fit(_ game: Game) throws -> Bool {
+        var w: Int32 = 0, h: Int32 = 0
+        SDL_GetRendererOutputSize(renderer, &w, &h)
+        scale = game.fit(width: Int(w), height: Int(h))
+        let l = game.layers
+        guard view != (l.width, l.height) else { return false }
+        view = (l.width, l.height)
+        for t in textures { SDL_DestroyTexture(t) }
+        textures = []
+        for i in 0..<4 {
+            let (tw, th) = i < 3 ? (l.layerWidth, l.layerHeight) : view
+            guard let t = SDL_CreateTexture(renderer, UInt32(SDL_PIXELFORMAT_ARGB8888.rawValue), Int32(SDL_TEXTUREACCESS_STREAMING.rawValue),
+                                            Int32(tw), Int32(th)) else { throw SDLError("SDL_CreateTexture") }
+            SDL_SetTextureBlendMode(t, i == 0 ? SDL_BLENDMODE_NONE : SDL_BLENDMODE_BLEND)
+            textures.append(t)
+        }
+        return true
+    }
+
     func upload(_ layers: Layers) {
         for (i, pixels) in [layers.back, layers.player, layers.front, layers.ui].enumerated() {
-            let pitch = Int32((i < 3 ? Game.layerWidth : Game.width) * 4)
+            let pitch = Int32((i < 3 ? layers.layerWidth : layers.width) * 4)
             pixels.withUnsafeBytes { _ = SDL_UpdateTexture(textures[i], nil, $0.baseAddress, pitch) }
         }
     }
@@ -139,20 +155,18 @@ final class Platform {
     /// Offsets are in game pixels but land on screen pixels, so scrolling is
     /// several times finer than the art itself.
     func present(_ offsets: (world: Vec2, player: Vec2)) {
-        // Largest whole-number scale that fits; fractional scaling smears pixels.
         var w: Int32 = 0, h: Int32 = 0
         SDL_GetRendererOutputSize(renderer, &w, &h)
-        let s = max(1, min(w / Int32(Game.width), h / Int32(Game.height)))
-        var view = SDL_Rect(x: (w - Int32(Game.width) * s) / 2, y: (h - Int32(Game.height) * s) / 2,
-                            w: Int32(Game.width) * s, h: Int32(Game.height) * s)
+        let s = Int32(scale), vw = Int32(view.width) * s, vh = Int32(view.height) * s
+        var frame = SDL_Rect(x: (w - vw) / 2, y: (h - vh) / 2, w: vw, h: vh)
         SDL_RenderSetClipRect(renderer, nil)
         SDL_SetRenderDrawColor(renderer, 0x1A, 0x14, 0x23, 255)
         SDL_RenderClear(renderer)
-        SDL_RenderSetClipRect(renderer, &view)
+        SDL_RenderSetClipRect(renderer, &frame)
         for (i, offset) in [offsets.world, offsets.player, offsets.world, .zero].enumerated() {
-            let (lw, lh) = i < 3 ? (Game.layerWidth, Game.layerHeight) : (Game.width, Game.height)
-            var dst = SDL_Rect(x: view.x + Int32((offset.x * Float(s)).rounded()), y: view.y + Int32((offset.y * Float(s)).rounded()),
-                               w: Int32(lw) * s, h: Int32(lh) * s)
+            let overhang = i < 3 ? Int32(Game.margin) * 2 * s : 0
+            var dst = SDL_Rect(x: frame.x + Int32((offset.x * Float(s)).rounded()), y: frame.y + Int32((offset.y * Float(s)).rounded()),
+                               w: vw + overhang, h: vh + overhang)
             SDL_RenderCopy(renderer, textures[i], nil, &dst)
         }
         SDL_RenderPresent(renderer)

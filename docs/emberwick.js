@@ -9,6 +9,8 @@ const STEP = 1 / 60;
 const SAMPLE_RATE = 44100;
 const AUDIO_CHUNK = 1024;
 const AUDIO_LEAD = 0.08;
+// The smallest view, as in Game.swift.
+const MIN_WIDTH = 384, MIN_HEIGHT = 216;
 
 const canvas = document.getElementById("game");
 const screen = canvas.getContext("2d", { alpha: false });
@@ -163,20 +165,27 @@ function upload(game, layers) {
   }
 }
 
-function present(game, layers, blend) {
-  const { width, height } = layers[3];
-  // Whole-number scale in physical pixels; fractional scaling smears pixels.
+/** The window in physical pixels. */
+function windowSize() {
   const ratio = devicePixelRatio || 1;
-  const fit = Math.min((innerWidth * ratio) / width, (innerHeight * ratio) / height);
-  const scale = Math.max(1, Math.floor(fit + 0.001));
-  if (canvas.width !== width * scale || canvas.height !== height * scale) {
-    canvas.width = width * scale;
-    canvas.height = height * scale;
+  return [Math.round(innerWidth * ratio), Math.round(innerHeight * ratio)];
+}
+
+function present(game, layers, scale, blend) {
+  const { width, height } = layers[3];
+  const ratio = devicePixelRatio || 1;
+  const [windowWidth, windowHeight] = windowSize();
+  // A window smaller than the game shrinks it to fit. Otherwise the last game
+  // pixel may reach past the edge of the window, and is cut off there.
+  const shrink = Math.min(1, windowWidth / MIN_WIDTH, windowHeight / MIN_HEIGHT);
+  const w = shrink < 1 ? width * scale : Math.min(width * scale, windowWidth);
+  const h = shrink < 1 ? height * scale : Math.min(height * scale, windowHeight);
+  if (canvas.width !== w || canvas.height !== h) {
+    canvas.width = w;
+    canvas.height = h;
   }
-  // A window smaller than the game shrinks it to fit.
-  const shown = scale * Math.min(1, fit / scale);
-  canvas.style.width = `${(width * shown) / ratio}px`;
-  canvas.style.height = `${(height * shown) / ratio}px`;
+  canvas.style.width = `${(w * shrink) / ratio}px`;
+  canvas.style.height = `${(h * shrink) / ratio}px`;
 
   const [worldX, worldY, playerX, playerY] = new Float32Array(game.memory.buffer, game.offsets(blend), 4);
   const places = [[worldX, worldY], [playerX, playerY], [worldX, worldY], [0, 0]];
@@ -212,7 +221,7 @@ try {
     });
   }
 
-  const layers = makeLayers(game);
+  let layers, scale, fitted = "";
   let last = performance.now(), accumulator = STEP;
   let shown = 0, countedFrom = last;
   const frame = (now) => {
@@ -227,8 +236,15 @@ try {
         stepped = true;
       }
       pumpAudio(game);
-      if (stepped) upload(game, layers);
-      present(game, layers, accumulator / STEP);
+      const size = windowSize();
+      const resized = fitted !== size.join();
+      if (resized) {
+        fitted = size.join();
+        scale = game.fit(...size);
+        layers = makeLayers(game);
+      }
+      if (stepped || resized) upload(game, layers);
+      present(game, layers, scale, accumulator / STEP);
       shown++;
       if (now - countedFrom >= 500) {
         game.setFPS(Math.round((shown * 1000) / (now - countedFrom)));

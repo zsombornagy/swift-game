@@ -54,6 +54,28 @@ final class PresentationTests: XCTestCase {
         }
     }
 
+    func testTheViewFillsTheWindow() {
+        let g = Game(seed: 7)
+        g.enter(.playing)
+        for (w, h) in [(1152, 648), (1920, 1080), (2560, 1440), (1920, 947), (3024, 1890), (3456, 2234), (3440, 1440), (2880, 1800), (1153, 649)] {
+            let scale = g.fit(width: w, height: h)
+            XCTAssertGreaterThanOrEqual(g.layers.width * scale, w, "border at the sides of \(w)x\(h)")
+            XCTAssertGreaterThanOrEqual(g.layers.height * scale, h, "border above and below \(w)x\(h)")
+            g.render()
+            XCTAssertEqual(g.snapshot().count, g.layers.width * g.layers.height)
+        }
+        // The view must not leak into the simulation.
+        let small = Game(seed: 7)
+        small.enter(.playing)
+        for _ in 0..<200 {
+            for game in [g, small] { game.update(Input(move: Vec2(1, 0.3))) }
+            g.render()
+        }
+        XCTAssertEqual(g.player.pos, small.player.pos)
+        XCTAssertEqual(g.camera, small.camera)
+        XCTAssertEqual(g.rng.next(), small.rng.next())
+    }
+
     /// Light, shadow and ground must be glued to the world. Anything glued to
     /// the screen flickers as the camera scrolls.
     func testScrollingDoesNotFlicker() {

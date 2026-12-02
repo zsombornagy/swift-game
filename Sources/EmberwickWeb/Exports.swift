@@ -16,9 +16,9 @@ private final class Session {
     static let maxSamples = 4096
     nonisolated(unsafe) static let samples = UnsafeMutablePointer<Float>.allocate(capacity: maxSamples)
     nonisolated(unsafe) static let offsets = UnsafeMutablePointer<Float>.allocate(capacity: 4)
-    static let layerPixels = Game.layerWidth * Game.layerHeight
+    private static let maxLayer = (Game.maxWidth + 2 * Game.margin) * (Game.maxHeight + 2 * Game.margin)
     /// Back, player and front layers, then the interface, as RGBA bytes.
-    nonisolated(unsafe) static let pixels = UnsafeMutablePointer<UInt32>.allocate(capacity: layerPixels * 3 + Game.width * Game.height)
+    nonisolated(unsafe) static let pixels = UnsafeMutablePointer<UInt32>.allocate(capacity: maxLayer * 3 + Game.maxWidth * Game.maxHeight)
 
     init(seed: UInt64, demo: Bool) {
         game = Game(seed: seed)
@@ -101,7 +101,14 @@ func audio(count: Int32) -> UnsafeMutablePointer<Float> {
     return Session.samples
 }
 
-@_expose(wasm, "viewWidth") @_cdecl("viewWidth") func viewWidth() -> Int32 { Int32(Game.width) }
-@_expose(wasm, "viewHeight") @_cdecl("viewHeight") func viewHeight() -> Int32 { Int32(Game.height) }
-@_expose(wasm, "layerWidth") @_cdecl("layerWidth") func layerWidth() -> Int32 { Int32(Game.layerWidth) }
-@_expose(wasm, "layerHeight") @_cdecl("layerHeight") func layerHeight() -> Int32 { Int32(Game.layerHeight) }
+/// Takes the window in screen pixels and returns how many of them a game pixel covers.
+/// Afterwards, the sizes below may have changed.
+@_expose(wasm, "fit") @_cdecl("fit")
+func fit(width: Int32, height: Int32) -> Int32 {
+    Int32(Session.current.game.fit(width: Int(width), height: Int(height)))
+}
+
+@_expose(wasm, "viewWidth") @_cdecl("viewWidth") func viewWidth() -> Int32 { Int32(Session.current.game.layers.width) }
+@_expose(wasm, "viewHeight") @_cdecl("viewHeight") func viewHeight() -> Int32 { Int32(Session.current.game.layers.height) }
+@_expose(wasm, "layerWidth") @_cdecl("layerWidth") func layerWidth() -> Int32 { Int32(Session.current.game.layers.layerWidth) }
+@_expose(wasm, "layerHeight") @_cdecl("layerHeight") func layerHeight() -> Int32 { Int32(Session.current.game.layers.layerHeight) }

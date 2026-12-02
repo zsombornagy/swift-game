@@ -27,7 +27,7 @@ three embers from three shrines, and relight it before the Hollow King stops you
 
 **[zsombornagy.github.io/swift-game](https://zsombornagy.github.io/swift-game/)**
 
-The same Swift code also compiles to WebAssembly. Everything, art and music included, is a download of about 260 KB
+The same Swift code also compiles to WebAssembly. Everything, art and music included, is a download of about 265 KB
 compressed. The page is in `docs/`, and GitHub Pages serves it from there. To try it locally:
 
 ```sh
@@ -109,9 +109,10 @@ Every game starts on a new random island. Its number is on the title screen, so 
 
 The [illustrated PDF](docs/how-it-works.pdf) explains all of this with pictures taken from the engine itself.
 
-**A software renderer.** The game draws a 384x216 view as palette indices, then lights every pixel on the CPU. There is
-no GPU code. The world, the player and the interface are separate layers, so the camera can glide between game pixels at
-any refresh rate. Drawing a frame takes about 4 ms on one core.
+**A software renderer.** The game draws a view of 384x216 pixels, or somewhat more to fill the window, as palette
+indices, then lights every pixel on the CPU. There is no GPU code. The world, the player and the interface are separate
+layers, so the camera can glide between game pixels at any refresh rate. Drawing a frame takes about 4 to 5 ms on one
+core.
 
 - **Sun and moon.** Everything casts a shadow in its own shape. Shadows point west at sunrise, shrink toward noon and
   stretch east by evening. Clouds drift over the land, and the moon casts fainter shadows.

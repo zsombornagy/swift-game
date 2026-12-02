@@ -189,7 +189,8 @@ extension Game {
             let spot = switch p.kind {
             case .pedestal: 11
             case .tree: 10
-            case .rock, .bush, .stump, .chest, .clutter, .ruin: 8
+            case .rock: 11
+            case .bush, .stump, .chest, .clutter, .ruin: 8
             case .tallGrass, .ember: 6
             case .sign, .lamp, .torch: 4
             default: 0

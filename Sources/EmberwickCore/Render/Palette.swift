@@ -30,6 +30,8 @@ enum Pal {
         ("a", 0x9C6536), ("A", 0xBB8040), ("e", 0xD3A250),
         // Sand
         ("j", 0xDDBB7C), ("J", 0xEFD59A),
+        // Stone: warm in the Cinderwood, slate in the fen, blue in the snow
+        ("7", 0x654C4A), ("8", 0x917A6E), ("9", 0xBDA792), ("z", 0x43545A), ("D", 0x6A7C78), ("E", 0x5C6C94),
         // In-between ground tones: meadow, autumn, fen, snow, path
         ("2", 0x5A9247), ("3", 0xAC733A), ("4", 0x54643E), ("5", 0xD6E4EE), ("6", 0xC08C52),
         // Deep water's edge, and open water. "0" is a marker: the renderer

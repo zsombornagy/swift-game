@@ -25,8 +25,9 @@ extension Game {
         drawScene(cx, cy)
         // Everything from here on belongs to the front layer.
         swap(&canvas, &frontCanvas)
-        drawProjectiles(cx, cy)
+        // Trails lie behind whatever leaves them.
         drawParticles(cx, cy)
+        drawProjectiles(cx, cy)
         drawWeather(cx, cy)
         drawPrompt(cx, cy)
         swap(&canvas, &frontCanvas)

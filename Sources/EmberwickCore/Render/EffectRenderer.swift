@@ -22,24 +22,22 @@ extension Game {
             // They fly at chest height.
             let under = p.pos + Vec2(0, 8)
             let x = Int(p.pos.x) - cx, y = Int(p.pos.y) - cy
+            let angle = p.vel.angle
+            let sprite: Sprite, light: Light
             switch p.kind {
             case .ember:
-                canvas.blit(ItemArt.bolt, x - 3, y - 3)
-                lights.append(Light(pos: under, radius: 46, color: Light.fire, strength: 1.2))
+                sprite = ProjectileArt.fireball(angle: angle, age: p.life)
+                light = Light(pos: under, radius: 46, color: Light.fire, strength: 1.2)
             case .dark:
-                canvas.blit(ItemArt.darkBolt, x - 4, y - 4)
-                lights.append(Light(pos: under, radius: 36, color: Light.violet, strength: 1.2))
+                sprite = ProjectileArt.darkOrb(angle: angle, age: p.life)
+                light = Light(pos: under, radius: 36, color: Light.violet, strength: 1.2)
             case .flameWave:
-                let a = p.vel.angle
-                for k in -8...8 {
-                    let t = Float(k) / 8
-                    for (d, c) in [(Float(0), "Y"), (-2, "y"), (-4, "O"), (-6, "o")] as [(Float, Character)] {
-                        let q = Vec2(angle: a + t * 0.95, length: 11 + d * (1 - abs(t)) * Float(min(p.life, 12)) / 12)
-                        canvas.set(x + Int(q.x - cos(a) * 8), y + Int(q.y - sin(a) * 8), Pal.index(c))
-                    }
-                }
-                lights.append(Light(pos: under, radius: 62, color: Light.fire, strength: 1.4))
+                sprite = ProjectileArt.flameWave(angle: angle, age: p.life, strength: min(1, Float(p.life) / 12))
+                light = Light(pos: under, radius: 62, color: Light.fire, strength: 1.4)
             }
+            canvas.blit(sprite, x - sprite.width / 2, y - sprite.height / 2)
+            lights.append(light)
+            lighting.contact(x, y + 10, p.kind == .flameWave ? 7 : 4, 1)
         }
     }
 

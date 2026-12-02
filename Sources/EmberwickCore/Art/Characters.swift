@@ -471,22 +471,4 @@ enum ItemArt {
     KOyOK
     .KKK.
     """)
-    static let bolt = Sprite("""
-    .KKKK.
-    KoOOoK
-    KOYWOK
-    KOWYOK
-    KoOOoK
-    .KKKK.
-    """)
-    static let darkBolt = Sprite("""
-    ..KKKK..
-    .KvVVvK.
-    KvVWWVvK
-    KVWWWWVK
-    KVWWWWVK
-    KvVWWVvK
-    .KvVVvK.
-    ..KKKK..
-    """)
 }

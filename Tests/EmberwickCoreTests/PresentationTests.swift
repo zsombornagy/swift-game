@@ -5,8 +5,8 @@ final class PresentationTests: XCTestCase {
     /// Sprites are text and validated on first use, so touch them all.
     func testAllArtParses() {
         var sprites: [Sprite] = [CharacterArt.heroCast, CharacterArt.elder, CharacterArt.smith, CharacterArt.baker, CharacterArt.child,
-                       MonsterArt.golem, MonsterArt.king, ItemArt.heartHalf, ItemArt.coin, ItemArt.ember, ItemArt.bolt,
-                       ItemArt.darkBolt, ItemArt.lantern, Scenery.gate, Scenery.greatLantern, Scenery.pedestal, Scenery.chest,
+                       MonsterArt.golem, MonsterArt.king, ItemArt.heartHalf, ItemArt.coin, ItemArt.ember,
+                       ItemArt.lantern, Scenery.gate, Scenery.greatLantern, Scenery.pedestal, Scenery.chest,
                        Scenery.chestOpen, Scenery.sign, Scenery.torch, Scenery.stump, Scenery.mushrooms, Scenery.lamp]
         for set in [MonsterArt.slime, MonsterArt.bat, MonsterArt.husk, Scenery.houses.map(\.sprite), Scenery.walls, Scenery.flowers, Scenery.clutter,
                     Scenery.ruins, Scenery.reeds, Scenery.lilies, Scenery.floes] {
@@ -18,6 +18,20 @@ final class PresentationTests: XCTestCase {
             XCTAssertNotNil(Scenery.embers[b])
             XCTAssertNotNil(Scenery.stubble[b])
             XCTAssertEqual(Scenery.tallGrass[b]?.count, Scenery.grassSpecies * Scenery.grassDrawings)
+        }
+    }
+
+    /// Whatever way they fly and however they flutter, they must fit their drawing.
+    func testProjectilesFitTheirDrawings() {
+        for k in 0..<64 {
+            let a = Float(k) / 64 * 2 * .pi
+            for s in [ProjectileArt.fireball(angle: a, age: k), ProjectileArt.darkOrb(angle: a, age: k),
+                      ProjectileArt.flameWave(angle: a, age: k, strength: 1)] {
+                XCTAssertGreaterThan(s.pixels.count { $0 != 0 }, 60)
+                for i in 0..<s.width {
+                    XCTAssertEqual([s[i, 0], s[i, s.height - 1], s[0, i], s[s.width - 1, i]], [0, 0, 0, 0], "cut off at angle \(a)")
+                }
+            }
         }
     }
 

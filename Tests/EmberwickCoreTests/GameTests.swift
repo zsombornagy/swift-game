@@ -26,6 +26,22 @@ final class GameTests: XCTestCase {
         XCTAssertEqual(g.phase, .victory, "embers \(g.player.embers), deaths \(g.stats.deaths), at \(Tile(g.player.pos))")
     }
 
+    /// It stands for a person, who does not react the moment a monster shows up.
+    func testAutopilotTakesAMomentToNotice() {
+        let g = started()
+        var bot = Autopilot()
+        let i = g.spawn(.slime, biome: .meadow, at: g.player.pos + Vec2(16, 0))
+        g.enemies[i].state = .idle
+        var drew: Int?
+        for step in 0..<Autopilot.noticing.upperBound + 10 where drew == nil {
+            // It only stands there, so nothing but looking gives it away.
+            g.tick += 1
+            if bot.input(for: g).held.contains(.attack) { drew = step }
+        }
+        XCTAssertGreaterThanOrEqual(drew ?? 0, Autopilot.noticing.lowerBound)
+        XCTAssertNotNil(drew, "it never noticed")
+    }
+
     func testReplayIsDeterministic() {
         func run(rendering: Bool) -> (Vec2, Int, Int, UInt64) {
             let g = Game(seed: 11, size: smallIsland)

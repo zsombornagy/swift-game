@@ -10,6 +10,10 @@ public struct Autopilot {
     private var shove = 0
     private var shoveDir = Vec2.zero
     private var rng = RNG(seed: 99)
+    /// Monsters close enough to matter, and the step at which each is noticed.
+    private var watched: [(id: Int, from: Int)] = []
+    /// How long that takes, in steps. A person has to spot a monster too, and then decide what to do about it.
+    static let noticing = 30..<75
 
     public init() {}
 
@@ -30,8 +34,21 @@ public struct Autopilot {
 
     // MARK: - Combat
 
+    /// The monsters within `range` that it has noticed. It loses sight of them only a good deal further away.
+    private mutating func notice(_ g: Game, within range: Float) -> [Enemy] {
+        let p = g.player
+        watched.removeAll { w in !g.enemies.contains { $0.id == w.id && $0.body.distance(to: p.body) < range + 80 } }
+        let near = g.enemies.filter { $0.state != .spawning && $0.body.distance(to: p.body) < range }
+        for e in near where !watched.contains(where: { $0.id == e.id }) { watched.append((e.id, g.tick + rng.int(Self.noticing))) }
+        // Nobody overlooks what has just hit them.
+        if p.hurtFlash > 0 { for k in watched.indices { watched[k].from = min(watched[k].from, g.tick) } }
+        return near.filter { e in watched.contains { $0.id == e.id && $0.from <= g.tick } }
+    }
+
     private mutating func fight(_ g: Game) -> Input? {
         let p = g.player
+        let range: Float = g.activeShrine != nil || g.bossActive ? 500 : 80
+        let live = notice(g, within: range)
         let ready = p.rollCooldown == 0 && p.invulnerable == 0
         if p.drinking == 0, p.potions > 0, p.hp <= 5, !g.enemies.contains(where: { $0.body.distance(to: p.body) < 55 }) {
             return Input(held: g.tick % 2 == 0 ? .drink : [])
@@ -44,13 +61,11 @@ public struct Autopilot {
                 let miss = abs(to.x * s.vel.y - to.y * s.vel.x) / max(0.1, s.vel.length)
                 if closing > 0 && closing < 24 && miss < 9 { return dodge(g, s.vel) }
             }
-            for e in g.enemies where e.state == .acting && (e.kind == .golem || e.kind == .bat || (e.kind == .king && e.move == 1)) {
+            for e in live where e.state == .acting && (e.kind == .golem || e.kind == .bat || (e.kind == .king && e.move == 1)) {
                 let to = p.body - e.body
                 if to.length < (e.kind == .bat ? 26 : 48), to.x * e.vel.x + to.y * e.vel.y > 0 { return dodge(g, e.vel) }
             }
         }
-        let range: Float = g.activeShrine != nil || g.bossActive ? 500 : 80
-        let live = g.enemies.filter { $0.state != .spawning && $0.body.distance(to: p.body) < range }
         guard let e = live.min(by: { $0.body.distance(to: p.body) < $1.body.distance(to: p.body) }) else { return nil }
         // Out of reach across water or walls: leave it alone while travelling.
         let to = e.body - p.body

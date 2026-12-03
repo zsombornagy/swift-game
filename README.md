@@ -187,7 +187,7 @@ The map shows only what you have seen.
 ![The in-game map of one generated island, half explored](docs/map.png)
 
 **A bot that finishes the game.** The autopilot sends the same `Input` a player does. It explores, shops, dodges,
-clears the shrines and beats the boss.
+clears the shrines and beats the boss. Like a person, it needs a moment to notice each monster.
 
 ## How the AI checked its own work
 

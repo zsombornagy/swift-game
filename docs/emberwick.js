@@ -42,7 +42,7 @@ const PAD = { 0: INTERACT, 1: ROLL, 2: ATTACK, 3: DRINK, 8: MAP, 9: PAUSE };
 const down = new Set();
 let tapped = 0; // presses since the last step, so that a quick tap is never lost
 let muted = false;
-let lowPoly = false;
+let swaps = false; // the key that changes the look went down
 
 addEventListener("keydown", (e) => {
   startAudio();
@@ -52,7 +52,7 @@ addEventListener("keydown", (e) => {
   down.add(e.code);
   tapped |= KEYS[e.code] ?? 0;
   if (e.code === "KeyN") { muted = !muted; if (volume) volume.gain.value = muted ? 0 : 1; }
-  if (e.code === "KeyV") lowPoly = !lowPoly;
+  if (e.code === "KeyV") swaps = !swaps;
   if (e.code === "KeyF") {
     if (document.fullscreenElement) document.exitFullscreen();
     else document.documentElement.requestFullscreen?.().catch(() => {});
@@ -114,6 +114,9 @@ function pumpAudio(game) {
 
 // MARK: Drawing
 
+/** What `looks` of the game says to draw, added up. */
+const PIXELS = 1, TRIANGLES = 2;
+
 function makeLayers(game) {
   const view = [game.viewWidth(), game.viewHeight()], layer = [game.layerWidth(), game.layerHeight()];
   return [layer, layer, layer, view].map(([width, height]) => {
@@ -161,21 +164,27 @@ function uploadInterface(game, layers) {
   context.putImageData(new ImageData(new Uint8ClampedArray(game.memory.buffer, pointer, width * height * 4), width, height), 0, 0);
 }
 
-function presentScene(scene, layers, scale, blend) {
+/** Whatever there is to see: one look or the other, or both with a seam between them, and the interface on top. */
+function present(game, scene, layers, scale, blend) {
   fitCanvas(layers, scale);
-  screen.drawImage(scene.draw(blend, canvas.width, canvas.height, scale), 0, 0);
-  const { surface, width, height } = layers[3];
-  screen.drawImage(surface, 0, 0, width * scale, height * scale);
-}
-
-function present(game, layers, scale, blend) {
-  fitCanvas(layers, scale);
-  const [worldX, worldY, playerX, playerY] = new Float32Array(game.memory.buffer, game.offsets(blend, scale), 4);
-  const places = [[worldX, worldY], [playerX, playerY], [worldX, worldY], [0, 0]];
-  layers.forEach((l, i) => {
-    const [x, y] = places[i];
-    screen.drawImage(l.surface, x, y, l.width * scale, l.height * scale);
-  });
+  const looks = game.looks(), view = layers[3], height = view.height * scale;
+  if (looks & TRIANGLES) screen.drawImage(scene.draw(blend, canvas.width, canvas.height, scale), 0, 0);
+  if (looks & PIXELS) {
+    const [worldX, worldY, playerX, playerY] = new Float32Array(game.memory.buffer, game.offsets(blend, scale), 4);
+    const places = [[worldX, worldY], [playerX, playerY], [worldX, worldY]];
+    screen.save();
+    if (looks & TRIANGLES) {
+      screen.beginPath();
+      for (const [x, y] of [[0, 0], [game.seamTop() * scale, 0], [game.seamBottom() * scale, height], [0, height]]) screen.lineTo(x, y);
+      screen.clip();
+    }
+    places.forEach(([x, y], i) => {
+      const l = layers[i];
+      screen.drawImage(l.surface, x, y, l.width * scale, l.height * scale);
+    });
+    screen.restore();
+  }
+  screen.drawImage(view.surface, 0, 0, view.width * scale, height);
 }
 
 // MARK: Saving
@@ -186,10 +195,25 @@ function readSave() {
   try { return localStorage.getItem(SAVE) ?? ""; } catch { return ""; }
 }
 
+/** Some browsers refuse, such as in private windows. */
+function canSave() {
+  try {
+    localStorage.setItem(`${SAVE}-test`, "1");
+    localStorage.removeItem(`${SAVE}-test`);
+    return true;
+  } catch { return false; }
+}
+
 function writeSave(game, now) {
   const text = textAt(game, game.save(now ? 1 : 0));
   if (!text) return;
-  try { localStorage.setItem(SAVE, text); } catch (error) { console.warn("Cannot save the game.", error); }
+  try {
+    localStorage.setItem(SAVE, text);
+    game.savesItself(1);
+  } catch (error) {
+    console.warn("Cannot save the game.", error);
+    game.savesItself(0);
+  }
 }
 
 // MARK: Main loop
@@ -227,8 +251,9 @@ try {
   // Closing the tab or switching to another app may be the last that is heard of the player.
   if (!demo) document.addEventListener("visibilitychange", () => { if (document.hidden) writeSave(game, true); });
 
-  lowPoly = options.has("3d");
-  let layers, scale, fitted = "", scene, shown = false;
+  game.savesItself(!demo && canSave() ? 1 : 0);
+  game.offerLooks(options.has("3d") ? 1 : 0);
+  let layers, scale, fitted = "", scene, shown = 0;
   let last = performance.now(), accumulator = STEP;
   const frame = (now) => {
     try {
@@ -257,22 +282,22 @@ try {
         scale = game.fit(...size);
         layers = makeLayers(game);
       }
-      if (lowPoly) scene ??= openScene(game);
+      if (swaps) game.changeLook();
+      swaps = false;
+      if (game.looks() & TRIANGLES) scene ??= openScene(game);
       // Without WebGL 2, or after the browser has taken it away, there is still the pixel art.
-      if (lowPoly && !scene?.works()) {
-        lowPoly = false;
+      if (game.looks() & TRIANGLES && !scene?.works()) {
+        game.onlyPixels();
         scene = undefined;
         game.closeScene();
       }
-      const fresh = stepped || resized || shown !== lowPoly;
-      shown = lowPoly;
-      if (lowPoly) {
-        if (fresh) uploadInterface(game, layers);
-        presentScene(scene, layers, scale, accumulator / STEP);
-      } else {
-        if (fresh) upload(game, layers);
-        present(game, layers, scale, accumulator / STEP);
+      const looks = game.looks();
+      if (stepped || resized || shown !== looks) {
+        if (looks & PIXELS) upload(game, layers);
+        else uploadInterface(game, layers);
       }
+      shown = looks;
+      present(game, scene, layers, scale, accumulator / STEP);
       requestAnimationFrame(frame);
     } catch (error) {
       fail(error);

@@ -189,9 +189,14 @@ public enum Shaders {
     """
     public static let pictureFragment = """
     uniform sampler2D picture;
+    // Nothing is drawn to the right of x + y * (rows from the bottom).
+    uniform vec2 seam;
     in vec2 uv;
     out vec4 result;
-    void main() { vec4 c = texture(picture, uv); result = vec4(c.rgb * c.a, c.a); }
+    void main() {
+        if (gl_FragCoord.x > seam.x + seam.y * gl_FragCoord.y) discard;
+        vec4 c = texture(picture, uv); result = vec4(c.rgb * c.a, c.a);
+    }
     """
 }
 

@@ -29,6 +29,7 @@ struct OpenGL {
     let uniformLocation: @convention(c) (UInt32, UnsafePointer<CChar>?) -> Int32
     let uniform1i: @convention(c) (Int32, Int32) -> Void
     let uniform1f: @convention(c) (Int32, Float) -> Void
+    let uniform2f: @convention(c) (Int32, Float, Float) -> Void
     let uniform4f: @convention(c) (Int32, Float, Float, Float, Float) -> Void
     let uniform4fv: @convention(c) (Int32, Int32, UnsafePointer<Float>?) -> Void
 
@@ -76,7 +77,7 @@ struct OpenGL {
         getShader = try find("GetShaderiv"); shaderLog = try find("GetShaderInfoLog"); createProgram = try find("CreateProgram")
         attachShader = try find("AttachShader"); linkProgram = try find("LinkProgram"); getProgram = try find("GetProgramiv")
         useProgram = try find("UseProgram"); uniformLocation = try find("GetUniformLocation"); uniform1i = try find("Uniform1i")
-        uniform1f = try find("Uniform1f"); uniform4f = try find("Uniform4f"); uniform4fv = try find("Uniform4fv")
+        uniform1f = try find("Uniform1f"); uniform2f = try find("Uniform2f"); uniform4f = try find("Uniform4f"); uniform4fv = try find("Uniform4fv")
         genBuffers = try find("GenBuffers"); deleteBuffers = try find("DeleteBuffers"); bindBuffer = try find("BindBuffer"); bufferData = try find("BufferData")
         genVertexArrays = try find("GenVertexArrays"); deleteVertexArrays = try find("DeleteVertexArrays"); bindVertexArray = try find("BindVertexArray")
         enableAttribute = try find("EnableVertexAttribArray"); attribute = try find("VertexAttribPointer"); drawArrays = try find("DrawArrays")

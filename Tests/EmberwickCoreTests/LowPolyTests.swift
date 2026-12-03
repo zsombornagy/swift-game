@@ -72,6 +72,42 @@ final class LowPolyTests: XCTestCase {
         XCTAssertEqual(waters.color(.fen, sea: true, deep: 0), waters.color(.meadow, sea: false, deep: 0), "the sea is clear everywhere")
     }
 
+    /// The title screen shows both looks, and the game only the chosen one.
+    func testTheTitleScreenShowsBothLooks() {
+        let g = Game(seed: 3, size: smallIsland), view = PixelRenderer(g)
+        func wait(_ steps: Int) { for _ in 0..<steps { g.update(Input()); view.interface.looks.step(g.phase) } }
+        wait(30)
+        XCTAssertFalse(view.interface.looks.shows.triangles, "nobody said that triangles can be drawn")
+        view.interface.looks.change(g.phase)
+        XCTAssertFalse(view.interface.looks.lowPoly)
+
+        view.interface.looks.offer(lowPoly: false, g.phase)
+        view.render()
+        let before = view.interface.seam
+        XCTAssertTrue(view.interface.looks.shows == (true, true))
+        XCTAssertTrue((0..<Game.width).contains(before.top) && (0..<Game.width).contains(before.bottom))
+        view.interface.looks.change(g.phase)
+        wait(90)
+        view.render()
+        XCTAssertLessThan(view.interface.seam.top, before.top, "the chosen look has more room")
+        XCTAssertTrue(view.interface.looks.shows == (true, true))
+
+        g.begin()
+        var steps = 0
+        while view.interface.looks.shows.pixels && steps < 200 { wait(1); steps += 1 }
+        XCTAssertLessThan(steps, 60, "the seam should be out of the way within a second")
+        view.interface.looks.change(g.phase)
+        XCTAssertTrue(view.interface.looks.shows == (true, false), "in the game it changes at once")
+
+        // Another journey in the same window looks the same.
+        let next = PixelRenderer(Game(seed: 4, size: smallIsland))
+        view.interface.looks.change(g.phase)
+        next.interface.carryOn(from: view.interface)
+        XCTAssertTrue(next.interface.looks.lowPoly)
+        next.interface.looks.onlyPixels()
+        XCTAssertTrue(next.interface.looks.shows == (true, false))
+    }
+
     /// The platforms read vertices by these offsets.
     func testVertexLayout() {
         XCTAssertEqual(MemoryLayout<Vertex>.stride, 32)

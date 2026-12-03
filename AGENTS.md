@@ -21,6 +21,8 @@ to get wrong.
 - `Game` never draws. `PixelRenderer` and `LowPolyRenderer` both read it through `GameReader`, and V changes between them at any moment.
   A new thing in the game needs a drawing in both. Switch over its kind without a `default`, so that the compiler asks for it.
   `LowPolyTests` checks that drawing leaves the game as it was.
+- The title screen shows both at once. `Looks` decides what is shown and `Interface` where the seam is. `Graphics.swift` and
+  `docs/emberwick.js` cut the pixel art off there. Without WebGL 2, there is only pixel art and no mention of the other.
 - The 3D world uses game pixels as units: x is east, y is up, and z is the game's y. Hills are only for show and stay out of the simulation.
 - `LowPolyRenderer` decides everything, shaders included. `Graphics.swift` (OpenGL) and `docs/lowpoly.js` (WebGL 2) only carry it out, so
   a new pass or vertex field has to go into both. The shaders have to compile as GLSL 3.30 and as GLSL ES 3.00.
@@ -57,6 +59,7 @@ to get wrong.
 - `Save.swift` writes the journey as text, and the desktop and the browser store it. Whatever should last belongs in it, with a check in `SaveTests`.
 - Read it defensively, like a theme. `layout` notices when a new version builds another island from the same seed; then only what is
   carried along survives. Keep old saves readable: add lines, and do not change what existing ones mean.
+- The title and the pause screen promise that the journey is saved. `Interface.savesItself` has to be false whenever that is not true.
 - Saving must not change the simulation. Demo and `--capture` never touch the player's save.
 
 ## Themes and the studio

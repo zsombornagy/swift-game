@@ -7,7 +7,7 @@ import EmberwickCore
 final class Graphics {
     private let gl: OpenGL
     private let pictures: UInt32, scene: UInt32, shadows: UInt32
-    private let place: Int32, sceneUniforms: Int32, scenePass: Int32, shadowUniforms: Int32
+    private let place: Int32, seam: Int32, sceneUniforms: Int32, scenePass: Int32, shadowUniforms: Int32
     private let shadowMap: UInt32, shadowBuffer: UInt32
     /// Pictures need no vertices, but OpenGL insists on having somewhere to keep them.
     private let nothing: UInt32
@@ -21,6 +21,7 @@ final class Graphics {
         scene = try gl.program(Shaders.vertex, Shaders.fragment)
         shadows = try gl.program(Shaders.shadowVertex, Shaders.shadowFragment)
         place = gl.uniformLocation(pictures, "place")
+        seam = gl.uniformLocation(pictures, "seam")
         sceneUniforms = gl.uniformLocation(scene, "u")
         scenePass = gl.uniformLocation(scene, "pass")
         shadowUniforms = gl.uniformLocation(shadows, "u")
@@ -69,11 +70,22 @@ final class Graphics {
         }
     }
 
-    func upload(_ l: Layers) {
+    private func upload(_ l: Layers) {
         for (k, pixels) in [l.back, l.player, l.front].enumerated() { upload(pixels, k, l.layerWidth, l.layerHeight) }
         uploadInterface(l)
     }
-    func uploadInterface(_ l: Layers) {
+    /// What `draw` needs of it, after the game has changed.
+    func refresh(_ view: PixelRenderer) {
+        if view.interface.looks.shows.pixels {
+            view.render()
+            upload(view.layers)
+        } else {
+            view.renderInterface()
+            uploadInterface(view.layers)
+        }
+    }
+
+    private func uploadInterface(_ l: Layers) {
         while layers.count < 3 { upload([0], layers.count, 1, 1) }
         upload(l.ui, 3, l.width, l.height)
     }
@@ -81,9 +93,14 @@ final class Graphics {
     /// Where the view of the pixel art goes in the window. It may be cut off, or leave a border around it.
     private struct Frame { var x: Int32, y: Int32, w: Int32, h: Int32 }
 
-    private func show(_ which: [(layer: Int, at: Vec2)], _ view: Layers, scale: Int, width: Int32, height: Int32) {
-        let s = Int32(scale), vw = Int32(view.width) * s, vh = Int32(view.height) * s
-        let f = Frame(x: (width - vw) / 2, y: (height - vh) / 2, w: vw, h: vh)
+    private func frame(_ view: Layers, scale: Int, width: Int32, height: Int32) -> Frame {
+        let w = Int32(view.width * scale), h = Int32(view.height * scale)
+        return Frame(x: (width - w) / 2, y: (height - h) / 2, w: w, h: h)
+    }
+
+    /// `cut` is where the pictures end, in game pixels at the top and at the bottom.
+    private func show(_ which: [(layer: Int, at: Vec2)], _ view: Layers, cut: (top: Int, bottom: Int)? = nil, scale: Int, width: Int32, height: Int32) {
+        let s = Int32(scale), f = frame(view, scale: scale, width: width, height: height)
         gl.viewport(0, 0, width, height)
         gl.disable(GL.depthTest)
         gl.enable(GL.blend)
@@ -92,6 +109,10 @@ final class Graphics {
         gl.scissor(f.x, height - f.y - f.h, f.w, f.h)
         gl.useProgram(pictures)
         gl.bindVertexArray(nothing)
+        if let cut {
+            let slope = Float(cut.top - cut.bottom) * Float(scale) / Float(f.h)
+            gl.uniform2f(seam, Float(f.x) + Float(cut.bottom * scale) - slope * Float(height - f.y - f.h), slope)
+        } else { gl.uniform2f(seam, 1e9, 0) }
         for (k, at) in which {
             let x = Float(f.x) + at.x, y = Float(f.y) + at.y
             let w = Float(layers[k].width * s), h = Float(layers[k].height * s)
@@ -102,12 +123,36 @@ final class Graphics {
         gl.disable(GL.scissorTest)
     }
 
-    /// Layers land on screen pixels, not game pixels, so scrolling is several times finer than the art itself.
-    func drawPixels(_ view: PixelRenderer, blend: Float, scale: Int, width: Int32, height: Int32) {
+    private func clear(_ x: Int32, _ y: Int32, _ w: Int32, _ h: Int32) {
+        guard w > 0, h > 0 else { return }
+        gl.enable(GL.scissorTest)
+        gl.scissor(x, y, w, h)
         gl.clearColor(0x1A / 255, 0x14 / 255, 0x23 / 255, 1)
         gl.clear(GL.colorBit)
-        let o = view.placement(blend: blend, scale: scale)
-        show([(0, o.world), (1, o.player), (2, o.world), (3, .zero)], view.layers, scale: scale, width: width, height: height)
+        gl.disable(GL.scissorTest)
+    }
+
+    /// Whatever there is to see: one look or the other, or both with a seam between them, and the interface on top. `frame` of
+    /// the low-poly renderer comes first. Draws into whatever `target` is, 0 being the window.
+    func draw(_ view: PixelRenderer, _ world: LowPolyRenderer?, blend: Float, scale: Int, width: Int32, height: Int32, target: UInt32 = 0) {
+        let shows = view.interface.looks.shows
+        if shows.triangles, let world { drawScene(world, width: width, height: height, target: target) }
+        gl.bindFramebuffer(GL.framebuffer, target)
+        if !shows.triangles { clear(0, 0, width, height) }
+        if shows.pixels {
+            // Layers land on screen pixels, not game pixels, so scrolling is several times finer than the art itself.
+            let o = view.placement(blend: blend, scale: scale)
+            show([(0, o.world), (1, o.player), (2, o.world)], view.layers, cut: shows.triangles ? view.interface.seam : nil, scale: scale, width: width, height: height)
+            if shows.triangles {
+                // In a window of an odd shape, both have the border that the pixel art needs.
+                let f = frame(view.layers, scale: scale, width: width, height: height)
+                clear(0, 0, f.x, height)
+                clear(f.x + f.w, 0, width - f.x - f.w, height)
+                clear(0, 0, width, height - f.y - f.h)
+                clear(0, height - f.y, width, f.y)
+            }
+        }
+        show([(3, .zero)], view.layers, scale: scale, width: width, height: height)
     }
 
     // MARK: - Triangles
@@ -146,8 +191,7 @@ final class Graphics {
         slots = [:]
     }
 
-    /// `frame` of the renderer comes first. Draws into whatever `target` is, 0 being the window.
-    func drawScene(_ world: LowPolyRenderer, _ view: PixelRenderer, scale: Int, width: Int32, height: Int32, target: UInt32 = 0) {
+    private func drawScene(_ world: LowPolyRenderer, width: Int32, height: Int32, target: UInt32) {
         take(world)
         gl.enable(GL.depthTest)
         gl.disable(GL.blend)
@@ -184,7 +228,6 @@ final class Graphics {
             gl.drawArrays(GL.triangles, Int32(d.first), Int32(d.count))
         }
         gl.depthMask(1)
-        show([(3, .zero)], view.layers, scale: scale, width: width, height: height)
     }
 
     // MARK: - Captures
@@ -192,7 +235,7 @@ final class Graphics {
     /// Somewhere to draw that is not a window, and its pixels.
     private var canvas: (smooth: UInt32, plain: UInt32, width: Int32, height: Int32)?
 
-    func capture(_ world: LowPolyRenderer, _ view: PixelRenderer, scale: Int, width: Int32, height: Int32) -> [UInt32] {
+    func capture(_ view: PixelRenderer, _ world: LowPolyRenderer, scale: Int, width: Int32, height: Int32) -> [UInt32] {
         if canvas == nil {
             let buffers = (gl.make(gl.genFramebuffers), gl.make(gl.genFramebuffers))
             for (buffer, samples) in [(buffers.0, Int32(4)), (buffers.1, 0)] {
@@ -207,7 +250,7 @@ final class Graphics {
             canvas = (buffers.0, buffers.1, width, height)
         }
         let c = canvas!
-        drawScene(world, view, scale: scale, width: width, height: height, target: c.smooth)
+        draw(view, world, blend: 1, scale: scale, width: width, height: height, target: c.smooth)
         gl.bindFramebuffer(GL.readFramebuffer, c.smooth)
         gl.bindFramebuffer(GL.drawFramebuffer, c.plain)
         gl.blitFramebuffer(0, 0, width, height, 0, 0, width, height, GL.colorBit, UInt32(GL.nearest))

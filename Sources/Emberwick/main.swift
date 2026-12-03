@@ -33,19 +33,22 @@ var autopilot = Autopilot()
 if let dir = options.headlessDir {
     try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
     let platform = options.lowPoly ? try Platform(title: "Emberwick", muted: true, hidden: true) : nil
-    if platform != nil { world = LowPolyRenderer(game) }
+    if platform != nil {
+        world = LowPolyRenderer(game)
+        view.interface.looks.offer(lowPoly: true, game.phase)
+    }
     for i in 0..<options.frames {
         game.update(autopilot.input(for: game))
         _ = game.drainSounds()
         world?.step()
+        view.interface.looks.step(game.phase)
         if i % options.every == 0 {
             let name = String(format: "%@/frame%06d.bmp", dir, i)
             if let platform, let world {
                 let zoom = 3, w = Game.width * zoom, h = Game.height * zoom
-                view.renderInterface()
-                platform.graphics.uploadInterface(view.layers)
+                platform.graphics.refresh(view)
                 world.frame(blend: 1, width: w, height: h, zoom: zoom, dim: view.interface.worldDim)
-                let pixels = platform.graphics.capture(world, view, scale: zoom, width: Int32(w), height: Int32(h))
+                let pixels = platform.graphics.capture(view, world, scale: zoom, width: Int32(w), height: Int32(h))
                 try Data(encodeBMP(pixels, width: w, height: h)).write(to: URL(fileURLWithPath: name))
                 continue
             }
@@ -65,7 +68,9 @@ do {
     var presented = last
 
     game.showsCheats = options.cheats
-    var lowPoly = options.lowPoly, shown = !lowPoly
+    view.interface.looks.offer(lowPoly: options.lowPoly, game.phase)
+    view.interface.savesItself = store != nil
+    var shown = (pixels: false, triangles: false)
 
     while !platform.quit {
         platform.pumpEvents()
@@ -75,45 +80,34 @@ do {
         accumulator = min(accumulator + Double(now - last) / ticksPerSecond, step * 5)
         last = now
 
-        if platform.drainSwap() { lowPoly.toggle() }
-        if lowPoly && world == nil { world = LowPolyRenderer(game) }
+        if platform.drainSwap() { view.interface.looks.change(game.phase) }
+        if view.interface.looks.shows.triangles && world == nil { world = LowPolyRenderer(game) }
         var stepped = false
         while accumulator >= step {
             accumulator -= step
             game.update(options.demo ? autopilot.input(for: game) : platform.input())
             // It keeps up even while it is not shown, so that it is in the right place when it is.
             world?.step()
+            view.interface.looks.step(game.phase)
             stepped = true
             if game.wantsNewGame {
                 game = Game(seed: options.seed, size: options.size)
                 game.showsCheats = options.cheats
                 game.begin()
-                let meter = view.interface.meter
+                let old = view.interface
                 view = PixelRenderer(game)
-                view.interface.meter = meter
-                world = lowPoly ? LowPolyRenderer(game) : nil
+                view.interface.carryOn(from: old)
+                world = old.looks.shows.triangles ? LowPolyRenderer(game) : nil
                 platform.graphics.forgetScene()
             }
         }
-        if let store, let journey = game.saveIfDue() { store.write(journey) }
+        if let store, let journey = game.saveIfDue() { view.interface.savesItself = store.write(journey) }
         platform.pumpAudio(game.drainSounds(), mood: game.mood)
-        let fresh = platform.fit(view) || stepped || shown != lowPoly
-        shown = lowPoly
+        let shows = view.interface.looks.shows
+        if platform.fit(view) || stepped || shown != shows { platform.graphics.refresh(view) }
+        shown = shows
         // Present on every refresh, blending between the last two steps.
-        let blend = Float(accumulator / step)
-        if lowPoly, let world {
-            if fresh {
-                view.renderInterface()
-                platform.graphics.uploadInterface(view.layers)
-            }
-            platform.present(world, view, blend: blend)
-        } else {
-            if fresh {
-                view.render()
-                platform.graphics.upload(view.layers)
-            }
-            platform.present(view, blend: blend)
-        }
+        platform.present(view, world, blend: Float(accumulator / step))
         let done = SDL_GetPerformanceCounter()
         view.interface.meter.add(milliseconds: Float(Double(done - presented) / ticksPerSecond * 1000))
         presented = done

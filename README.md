@@ -26,8 +26,8 @@ three embers from three shrines, and relight it before the Hollow King stops you
 | ![Title screen](docs/title.png) | ![The Cinderwood](docs/cinderwood.png) |
 | ![The shrine in Rimefell](docs/rimefell.png) | ![The Hollow King](docs/boss.png) |
 
-**Press V, and the same game goes on in low-poly 3D.** Press it again to go back. Only the drawing changes: the monsters, the hit
-boxes and the fight you are in stay as they are. These two are the same moment.
+**Press V, and the same game goes on in low-poly 3D.** Press it again to go back. The title screen shows both side by
+side. Only the drawing changes: the monsters, the hit boxes and the fight you are in stay as they are. These two are the same moment.
 
 | | |
 |---|---|
@@ -118,7 +118,7 @@ swift run -c release Emberwick --cheats     # number keys jump to shrines, the b
 
 With cheats on, the pause screen lists the keys. In the browser, add `?cheats` to the address.
 
-The game saves by itself every few seconds, and the title screen offers to continue. A new game replaces the old one, so it asks
+The game saves by itself every few seconds, so you can close it at any time, and the title screen offers to continue. A new game replaces the old one, so it asks
 first. A fight that was cut short starts over. The save is in `Application Support/Emberwick` on a Mac, and in the browser's own storage on the web.
 
 The two small numbers in the corner are frames a second: the worst of the last three seconds, orange after a hitch, and the current rate.

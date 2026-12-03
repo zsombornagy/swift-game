@@ -50,7 +50,9 @@ private final class Session {
 /// `size` is the width of the map in tiles, or 0 for the usual one.
 @_expose(wasm, "start") @_cdecl("start")
 func start(seed: UInt32, size: Int32, demo: Int32) {
+    let old = Session.current.view.interface
     Session.current = Session(Game(seed: UInt64(seed), size: size > 0 ? Int(size) : nil), demo: demo != 0)
+    Session.current.view.interface.carryOn(from: old)
 }
 
 /// Advances one sixtieth of a second. `held` uses the raw values of `Buttons`.
@@ -61,6 +63,7 @@ func step(moveX: Float, moveY: Float, held: Int32) {
         : Input(move: Vec2(moveX, moveY), held: Buttons(rawValue: UInt16(truncatingIfNeeded: held)))
     s.game.update(input)
     s.world?.step()
+    s.view.interface.looks.step(s.game.phase)
 }
 
 @_expose(wasm, "render") @_cdecl("render")
@@ -69,6 +72,24 @@ func render() -> UnsafeMutablePointer<UInt32> {
     Session.current.export()
     return Session.pixels
 }
+
+// MARK: - The two looks
+
+/// The page can draw both, and starts with this one.
+@_expose(wasm, "offerLooks") @_cdecl("offerLooks")
+func offerLooks(lowPoly: Int32) { Session.current.view.interface.looks.offer(lowPoly: lowPoly != 0, Session.current.game.phase) }
+/// The page cannot draw triangles, or not any more.
+@_expose(wasm, "onlyPixels") @_cdecl("onlyPixels") func onlyPixels() { Session.current.view.interface.looks.onlyPixels() }
+@_expose(wasm, "changeLook") @_cdecl("changeLook") func changeLook() { Session.current.view.interface.looks.change(Session.current.game.phase) }
+/// What to draw: 1 for the pixel art, 2 for the triangles, 3 for both, with the seam between them.
+@_expose(wasm, "looks") @_cdecl("looks")
+func looks() -> Int32 {
+    let shows = Session.current.view.interface.looks.shows
+    return (shows.pixels ? 1 : 0) + (shows.triangles ? 2 : 0)
+}
+/// Where the pixel art ends, in game pixels.
+@_expose(wasm, "seamTop") @_cdecl("seamTop") func seamTop() -> Int32 { Int32(Session.current.view.interface.seam.top) }
+@_expose(wasm, "seamBottom") @_cdecl("seamBottom") func seamBottom() -> Int32 { Int32(Session.current.view.interface.seam.bottom) }
 
 // MARK: - Low poly
 
@@ -271,6 +292,9 @@ func useTheme(count: Int32) -> UnsafeMutablePointer<UInt8> {
 func themeTemplate() -> UnsafeMutablePointer<UInt8> { Exchange.write(Theme.template()) }
 
 // MARK: - Saving
+
+/// Whether the page can keep the journey. The game only promises it if so.
+@_expose(wasm, "savesItself") @_cdecl("savesItself") func savesItself(_ yes: Int32) { Session.current.view.interface.savesItself = yes != 0 }
 
 /// Instead of `start`, with a save in the text buffer. Returns 0 if it cannot be read.
 @_expose(wasm, "resume") @_cdecl("resume")

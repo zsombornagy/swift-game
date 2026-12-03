@@ -4,6 +4,11 @@ public final class Interface: GameReader {
     public let game: Game
     /// Fed by whoever shows the frames. It is hidden until then.
     public var meter = FrameMeter()
+    public var looks = Looks()
+    /// Where the pixel art ends, at the top and at the bottom of the view, in game pixels.
+    public private(set) var seam: (top: Int, bottom: Int) = (0, 0)
+    /// Whether the journey really is kept. Not every browser allows it.
+    public var savesItself = true
     var ui = Canvas(width: 0, height: 0)
     /// How far the world is darkened behind a menu, 0 to 1.
     public private(set) var worldDim: Float = 0
@@ -18,11 +23,19 @@ public final class Interface: GameReader {
         painter = GroundPainter(seed: game.seed)
     }
 
+    /// What belongs to the window and not to the journey, for when another one begins.
+    public func carryOn(from old: Interface) {
+        meter = old.meter
+        looks = old.looks
+        savesItself = old.savesItself
+    }
+
     func resize(width: Int, height: Int) { ui = Canvas(width: width, height: height) }
 
     func draw() {
         ui.clear()
         worldDim = 0
+        drawSeam()
         switch phase {
         case .title: drawTitle()
         case .kingFalls: break
@@ -197,19 +210,49 @@ public final class Interface: GameReader {
         }
     }
 
+    /// The line between the two looks.
+    private func drawSeam() {
+        let lean = viewHeight / 4, out = Float(lean / 2 + 4)
+        let middle = Int(lerp(-out, Float(viewWidth) + out, looks.share).rounded())
+        seam = (middle + lean / 2, middle - lean / 2)
+        guard looks.shows.pixels, looks.shows.triangles else { return }
+        for y in 0..<viewHeight {
+            let x = seamAt(y)
+            ui.rect(x - 2, y, 4, 1, Pal.ink)
+            ui.rect(x - 1, y, 2, 1, Pal.index("T"))
+        }
+    }
+    private func seamAt(_ y: Int) -> Int { seam.top + (seam.bottom - seam.top) * y / max(1, viewHeight) }
+
+    /// Their names on both sides of the seam, and between them the key that changes it.
+    private func drawLooks() {
+        guard looks.both else { return }
+        let y = top + 110, x = seamAt(y)
+        Self.key(&ui, "V", x - 5, y - 3)
+        ui.text("Pixel art", x - 11, y, Pal.ramp(looks.lowPoly ? "s" : "YyO"), align: .right)
+        ui.text("Low-poly 3D", x + 12, y, Pal.ramp(looks.lowPoly ? "YyO" : "s"))
+    }
+
     func drawTitle() {
         ui.text("EMBERWICK", viewWidth / 2 + 2, top + 35, [Pal.index("r")], align: .center, scale: 5)
         ui.text("EMBERWICK", viewWidth / 2, top + 32, Pal.ramp("WYyyOOoR"), align: .center, scale: 5)
         ui.text("The nights are getting longer", viewWidth / 2, top + 76, Pal.ramp("S"), align: .center)
         if hasSave { drawTitleMenu() } else { ui.text("Press Enter", viewWidth / 2, top + 162, Pal.ramp("YyO"), align: .center) }
-        ui.text("WASD move   J sword   K roll   Q potion   E talk   M map   V 3D", viewWidth / 2, top + 186, Pal.ramp("s"), align: .center)
+        drawLooks()
+        ui.text("WASD move   J sword   K roll   Q potion   E talk   M map", viewWidth / 2, top + 181, Pal.ramp("s"), align: .center)
+        if savesItself {
+            ui.text("Your journey saves itself. Close the \(place) whenever you like.", viewWidth / 2, top + 205, Pal.ramp("l"), align: .center)
+        }
         let journey = hasSave ? ", \(player.embers.count) of 3 embers, \(Self.time(stats.ticks))" : ""
-        ui.text("Island \(seed)" + journey, viewWidth / 2, top + 200, Pal.ramp(hasSave ? "s" : "N"), align: .center)
+        ui.text("Island \(seed)" + journey, viewWidth / 2, top + 191, Pal.ramp(hasSave ? "s" : "N"), align: .center)
         let theme = Theme.current
         if !theme.name.isEmpty {
             ui.text(theme.name + (theme.author.isEmpty ? "" : " by " + theme.author), viewWidth / 2, top + 90, Pal.ramp("y"), align: .center)
         }
     }
+
+    /// What there is to close.
+    private var place: String { showsQuitKey ? "game" : "page" }
 
     private func drawTitleMenu() {
         if titleMenu.asking { ui.text("This gives up your journey on island \(seed) for good.", viewWidth / 2, top + 136, align: .center) }
@@ -222,7 +265,7 @@ public final class Interface: GameReader {
 
     func drawPause() {
         dim(0.6)
-        ui.text("Paused", viewWidth / 2, top + 40, Self.gold, align: .center, scale: 3)
+        ui.text("Paused", viewWidth / 2, top + 32, Self.gold, align: .center, scale: 3)
         var rows = [("WASD / Arrows", "Move"), ("J / Space", "Swing sword"), ("K / Shift", "Roll, brief invulnerability"),
                     ("Q", "Drink a potion"), ("E", "Talk, read, open"), ("M / Tab", "Map"), ("F / N", "Fullscreen / Mute"), ("V", "Pixel art / Low poly"), ("Esc", "Resume")]
         if showsQuitKey { rows.append(("Cmd+Q", "Quit")) }
@@ -231,6 +274,12 @@ public final class Interface: GameReader {
         for (k, r) in rows.enumerated() {
             ui.text(r.0, middle, top + 80 + k * 13, Pal.ramp("y"), align: .right)
             ui.text(r.1, middle + 14, top + 80 + k * 13)
+        }
+        if savesItself {
+            // Nobody wakes in the middle of a fight; see `Save.swift`.
+            let fighting = activeShrine != nil || bossActive
+            ui.text(fighting ? "Your journey is saved, but this fight would start over." : "Your journey is saved. You can close the \(place) and continue later.",
+                    viewWidth / 2, top + 62, Pal.ramp("l"), align: .center)
         }
         guard showsCheats else { return }
         for (k, c) in (Cheat.allCases.dropFirst() + [.invincible]).enumerated() {

@@ -160,16 +160,10 @@ final class Platform {
         return true
     }
 
-    func present(_ view: PixelRenderer, blend: Float) {
+    func present(_ view: PixelRenderer, _ world: LowPolyRenderer?, blend: Float) {
         let (w, h) = size
-        graphics.drawPixels(view, blend: blend, scale: scale, width: w, height: h)
-        SDL_GL_SwapWindow(window)
-    }
-
-    func present(_ world: LowPolyRenderer, _ view: PixelRenderer, blend: Float) {
-        let (w, h) = size
-        world.frame(blend: blend, width: Int(w), height: Int(h), zoom: scale, dim: view.interface.worldDim)
-        graphics.drawScene(world, view, scale: scale, width: w, height: h)
+        if view.interface.looks.shows.triangles { world?.frame(blend: blend, width: Int(w), height: Int(h), zoom: scale, dim: view.interface.worldDim) }
+        graphics.draw(view, world, blend: blend, scale: scale, width: w, height: h)
         SDL_GL_SwapWindow(window)
     }
 

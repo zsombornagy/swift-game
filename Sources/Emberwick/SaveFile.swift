@@ -12,15 +12,19 @@ final class SaveFile {
 
     func read() -> [UInt8]? { url.flatMap { try? Data(contentsOf: $0) }.map { Array($0) } }
 
-    func write(_ text: [UInt8]) {
-        guard let url else { return }
+    /// Returns whether it worked.
+    @discardableResult
+    func write(_ text: [UInt8]) -> Bool {
+        guard let url else { return false }
         do {
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             // A crash halfway must not cost the old one.
             try Data(text).write(to: url, options: .atomic)
+            return true
         } catch {
             if !complained { FileHandle.standardError.write(Data("Cannot save the game. \(error.localizedDescription)\n".utf8)) }
             complained = true
+            return false
         }
     }
 }

@@ -132,17 +132,26 @@ extension GameReader {
         }
     }
 
+    /// A box without its corner pixels.
+    private static func box(_ c: inout Canvas, _ x: Int, _ y: Int, _ w: Int, _ h: Int, _ color: UInt8) {
+        c.rect(x + 1, y, w - 2, h, color)
+        c.rect(x, y + 1, w, h - 2, color)
+    }
+
+    /// A key of the keyboard, seen a little from above. It is 11 pixels wide and 13 high.
+    static func key(_ c: inout Canvas, _ letter: String, _ x: Int, _ y: Int) {
+        box(&c, x, y, 11, 13, Pal.ink)
+        box(&c, x + 1, y + 1, 9, 11, Pal.index("N"))
+        box(&c, x + 1, y + 1, 9, 9, Pal.white)
+        c.text(letter, x + 3, y + 2, [Pal.ink], outline: nil)
+    }
+
     /// It glows, so it can be read at night.
     private static func sign(_ label: String) -> Sprite {
         let w = Font.width(label) + 25, h = 17
         let x = 0, y = 0
         var canvas = Canvas(width: w, height: h + 3)
         let rim = Pal.index("t"), face = Pal.index("k"), middle = x + w / 2
-        /// A box without its corner pixels.
-        func box(_ c: inout Canvas, _ x: Int, _ y: Int, _ w: Int, _ h: Int, _ color: UInt8) {
-            c.rect(x + 1, y, w - 2, h, color)
-            c.rect(x, y + 1, w, h - 2, color)
-        }
         canvas.glowing { c in
             box(&c, x, y, w, h, Pal.ink)
             box(&c, x + 1, y + 1, w - 2, h - 2, rim)
@@ -153,11 +162,7 @@ extension GameReader {
                 if k < 3 { c.rect(middle - 3 + k, y + h - 2 + k, 7 - 2 * k, 1, rim) }
                 if k < 2 { c.rect(middle - 2 + k, y + h - 3 + k, 5 - 2 * k, 1, face) }
             }
-            // A key, seen a little from above.
-            box(&c, x + 4, y + 2, 11, 13, Pal.ink)
-            box(&c, x + 5, y + 3, 9, 11, Pal.index("N"))
-            box(&c, x + 5, y + 3, 9, 9, Pal.white)
-            c.text("E", x + 7, y + 4, [Pal.ink], outline: nil)
+            key(&c, "E", x + 4, y + 2)
             c.text(label, x + 19, y + 5, Pal.ramp("WWWJJT"), outline: nil)
         }
         return Sprite(width: canvas.width, height: canvas.height, pixels: canvas.pixels)

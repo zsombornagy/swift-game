@@ -440,16 +440,49 @@ extension LowPolyRenderer {
         for h in hazards where near(h.pos) {
             switch h.kind {
             case .frost: frost(h)
+            case .embers: embers(h)
             }
         }
         sparks.pose = Pose()
+    }
+
+    /// A patch of coals with small flames.
+    private func embers(_ h: Hazard) {
+        let power = h.strength, heat = h.heat, noise = Noise(seed: 718), x = Int(h.pos.x), y = Int(h.pos.y)
+        guard power > 0.02 else { return }
+        // Scorched ground, a little above the real one.
+        sparks.pose = Pose()
+        func rim(_ k: Int) -> V3 {
+            let a = Float(k % 14) / 14 * 2 * .pi
+            return spot(h.pos + Vec2(angle: a, length: h.radius * power * (1.1 + noise.cell(x + k % 14, y + 5) * 0.4)), 0.5)
+        }
+        let middle = spot(h.pos, 0.8)
+        for k in 0..<14 { sparks.triangle(middle, rim(k + 1), rim(k), Paint("K").mixed(Paint("d"), 0.5)) }
+        for k in 0..<17 {
+            let a = Float(k) * 2.4, out = h.radius * ((Float(k) + 0.5) / 17).squareRoot() * 0.95, lump = noise.cell(x + k, y)
+            let breath = 0.8 + sin(now * 0.05 + lump * 6.28) * 0.2
+            sparks.pose = at(spot(h.pos + Vec2(angle: a, length: out))).turned(lump * 6)
+            sparks.glow = heat * breath * 0.6
+            let size = (2 + lump * 1.5) * power
+            sparks.block(V3(0, size * 0.3, 0), V3(size, size * 0.6, size * 0.8), Paint("d").mixed(Paint(k % 4 == 0 ? "O" : k % 2 == 0 ? "o" : "R"), heat * breath), taper: size * 0.35)
+        }
+        sparks.glow = 1
+        for k in 0..<5 where heat > 0.05 {
+            let a = Float(k) * 2.5 + noise.cell(x, y + k) * 2, tall = (5 + sin(now * 0.16 + Float(k) * 1.9) * 1.6 + (k == 0 ? 3 : 0)) * heat
+            sparks.pose = at(spot(h.pos + Vec2(angle: a, length: k == 0 ? 0 : 6.5)))
+            let lean = V3(sin(now * 0.11 + Float(k)) * 1.2, tall, 0)
+            sparks.beam(V3(0, 0, 0), lean, 1.7 * heat, 0.05, sides: 5, Paint("o"))
+            sparks.beam(V3(0, 0.2, 0.9), lean * 0.62 + V3(0, 0, 0.9), 1.1 * heat, 0.05, sides: 5, Paint("O"))
+        }
+        sparks.glow = 0
+        shine(spot(h.pos, 10), 36, Light.fire, heat * 0.45)
+        halo(spot(h.pos, 2), h.radius * 1.7, Light.fire, 0.12 * heat)
     }
 
     /// Splinters of ice break out of the ground in a ring that widens.
     private func frost(_ h: Hazard) {
         let power = h.strength, r = h.radius - 1.7 * (1 - blend), n = 56, noise = Noise(seed: 717)
         guard power > 0.02 else { return }
-        roll(h.pos, radius: r, width: 15, color: Light.ice, strength: 0.6 * power)
         // Blue enough to stand out from snow.
         sparks.glow = 0.3
         for k in 0..<n {
@@ -463,7 +496,7 @@ extension LowPolyRenderer {
         glows.material = .light
         for k in 0..<n {
             func rim(_ k: Int, _ r: Float) -> V3 { spot(h.pos + Vec2(angle: Float(k) / Float(n) * 2 * .pi, length: max(0, r)), 1.2) }
-            let cold = Paint("C"), on = 0.22 * power
+            let cold = Paint("C"), on = 0.4 * power
             glows.corner(rim(k, r), cold, alpha: on)
             glows.corner(rim(k + 1, r), cold, alpha: on)
             glows.corner(rim(k, r - 16), cold, alpha: 0)

@@ -222,6 +222,11 @@ public final class Catalog {
             h.age = step + 3
             g.drawFrost(h, 0, 0)
         }
+        live("Embers on the ground", "PixelRenderer.drawEmbers", width: 34, height: 40, below: 14, steps: 120) { g, foot, _, step in
+            var h = Hazard.embers(foot)
+            h.age = step + 30
+            g.drawEmbers(h, 0, 0)
+        }
         live("The sun", "ProjectileArt.sun", width: 44, height: 44, below: 22, steps: 120) { g, foot, _, step in
             let s = ProjectileArt.sun(radius: 14, age: step)
             g.canvas.blit(s, Int(foot.x) - s.width / 2, Int(foot.y) - s.height / 2)

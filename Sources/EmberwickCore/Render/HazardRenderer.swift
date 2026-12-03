@@ -4,7 +4,35 @@ extension PixelRenderer {
         for h in hazards {
             switch h.kind {
             case .frost: drawFrost(h, cx, cy)
+            case .embers: drawEmbers(h, cx, cy)
             }
+        }
+    }
+
+    /// A patch of coals on scorched ground, with small flames.
+    func drawEmbers(_ h: Hazard, _ cx: Int, _ cy: Int) {
+        let x0 = Int(h.pos.x.rounded()), y0 = Int(h.pos.y.rounded()), power = h.strength, heat = h.heat
+        guard power > 0.02 else { return }
+        lights.append(Light(pos: h.pos, radius: 34, color: Light.fire, strength: heat, casts: false))
+        let noise = Noise(seed: 718), coals = Pal.ramp("KdRoOy"), r = h.radius * (0.4 + 0.6 * power)
+        for dy in -12...12 {
+            for dx in -14...14 {
+                let x = x0 + dx, y = y0 + dy
+                // Each coal breathes at its own time.
+                let rim = (Float(dx * dx) / 1.25 + Float(dy * dy) * 1.15).squareRoot() / r + (noise.value(Float(x) * 0.28, Float(y) * 0.28) - 0.5) * 0.6
+                guard rim < 1 else { continue }
+                let lump = noise.cell(x >> 1, y >> 1), breath = sin(Float(tick) * 0.05 + lump * 6.28) * 0.12
+                let hot = (1 - rim) * 0.7 + lump * 0.65 - 0.25 + breath
+                let k = Int(clamp(hot * heat * 6, 0, 5))
+                canvas.glow = k > 1 ? Pal.glowBit : 0
+                canvas.set(x - cx, y - cy, coals[k])
+            }
+        }
+        canvas.glow = 0
+        guard heat > 0.3 else { return }
+        for k in 0..<3 {
+            let a = noise.cell(x0 + k, y0) * 2 + Float(k) * 2.1, x = x0 - cx + Int(cos(a) * 6), y = y0 - cy + Int(sin(a) * 4)
+            flame(x, y, heat > 0.8 && k == 0 ? 1 : 0, seed: x0 + k * 7)
         }
     }
 

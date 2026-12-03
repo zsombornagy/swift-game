@@ -208,6 +208,35 @@ final class GameTests: XCTestCase {
         for _ in 0..<80 { elsewhere.update(Input()); XCTAssertTrue(elsewhere.hazards.isEmpty) }
     }
 
+    func testEmbersBurnWhoStandsInThemAndASwingPutsThemOut() {
+        let g = started()
+        g.hazards = [.embers(g.player.pos)]
+        for _ in 0..<20 { g.enemies = []; g.update(Input()) }
+        XCTAssertEqual(g.player.hp, g.player.maxHP, "no warning")
+        for _ in 0..<10 { g.enemies = []; g.update(Input()) }
+        XCTAssertEqual(g.player.hp, g.player.maxHP - 1)
+        g.hazards = [.embers(g.player.pos + g.player.aim * 20)]
+        let hp = g.player.hp
+        for k in 0..<60 { g.enemies = []; g.update(Input(held: k == 0 ? .attack : [])) }
+        XCTAssertTrue(g.hazards.isEmpty)
+        XCTAssertEqual(g.player.hp, hp)
+    }
+
+    func testOnlySlimesOfTheCinderwoodLeaveEmbers() {
+        for b in Biome.allCases {
+            let g = started()
+            g.invincible = true
+            g.spawn(.slime, biome: b, at: g.player.pos + Vec2(60, 0))
+            var burned = false
+            for _ in 0..<300 {
+                g.enemies = g.enemies.filter { $0.kind == .slime && $0.biome == b }
+                g.update(Input())
+                burned = burned || g.hazards.contains { $0.kind == .embers }
+            }
+            XCTAssertEqual(burned, b == .autumn, "\(b)")
+        }
+    }
+
     func testADazedGolemTakesTwiceTheDamage() {
         let g = started()
         g.player.aim = Vec2(1, 0)

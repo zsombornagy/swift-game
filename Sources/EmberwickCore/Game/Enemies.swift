@@ -119,6 +119,8 @@ extension Game {
                 e.state = .idle
                 e.timer = sees ? 14 + rng.int(0..<16) : 60 + rng.int(0..<90)
                 dust(e.pos)
+                // In the Cinderwood they are hot enough to leave something behind.
+                if e.biome == .autumn, sees, rng.chance(0.6) { hazards.append(.embers(e.pos)) }
             }
         default:
             if e.timer == 0 {

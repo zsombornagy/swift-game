@@ -148,6 +148,10 @@ extension Game {
             hurt(enemy: i, damage: player.blow, from: player.body, swing: player.swingID)
         }
         for k in [Float(10), 20, 28] { cutGrass(at: player.pos + Vec2(angle: swingAngle, length: k)) }
+        quench { p in
+            let d = p - player.pos
+            return d.length < player.reach + 6 && (d.length < 12 || inArc(d))
+        }
         // Swatting a projectile out of the air always feels good. Waiting for it and then swinging sends it back.
         for i in projectiles.indices where !projectiles[i].friendly {
             let d = projectiles[i].pos - player.body

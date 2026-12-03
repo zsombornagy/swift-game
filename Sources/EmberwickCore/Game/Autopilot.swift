@@ -34,7 +34,7 @@ public struct Autopilot {
         return mind(g, spin(g) ?? fight(g) ?? travel(g))
     }
 
-    /// The same, but rolls through rings of ice, most of the time.
+    /// The same, but rolls through rings of ice, and puts out embers or walks around them, most of the time.
     private func mind(_ g: Game, _ input: Input) -> Input {
         let p = g.player
         for h in g.hazards where h.hurts {
@@ -44,6 +44,12 @@ public struct Autopilot {
                 if gap > 0, gap < 11, p.rollCooldown == 0, p.roll == 0, p.invulnerable == 0, g.tick / 60 % 4 != 0 {
                     return Input(move: (h.pos - p.pos).normalized.perpendicular, held: g.tick % 2 == 0 ? input.held.union(.roll) : input.held.subtracting(.roll))
                 }
+            case .embers:
+                let to = h.pos - p.pos, ahead = to.x * input.move.x + to.y * input.move.y
+                guard to.length < h.radius + 9, ahead > 0 || to.length < h.radius, p.roll == 0, g.tick / 60 % 3 != 0 else { continue }
+                if p.charge == 0, p.drinking == 0, p.swing == 0 { return Input(move: to.normalized, held: g.tick % 2 == 0 ? .attack : []) }
+                let side = to.normalized.perpendicular, sign: Float = side.x * input.move.x + side.y * input.move.y < 0 ? -1 : 1
+                return Input(move: to.normalized * -0.8 + side * sign, held: input.held)
             }
         }
         return input

@@ -2,7 +2,7 @@ public enum Sound: CaseIterable, Sendable {
     // The player. Steps depend on the ground.
     case swing, charged, spin, hurt, roll, stepSoft, stepWet, stepSnow, stepWood, stepStone, cut, drink, heal, heartbeat, death
     // Monsters, which fall apart in different ways.
-    case hit, splat, flutter, rattle, crumble, squeak, shoot, dark, charge, thud, clink, crack, returned, slam
+    case hit, splat, flutter, rattle, crumble, squeak, shoot, dark, charge, thud, clink, crack, returned, slam, quench
     // Finds and talk.
     case coin, chest, flask, talk, blip, confirm
     // Shrines and the king.
@@ -114,6 +114,7 @@ extension Sound {
         case .thud: return [v(.triangle, 125, 32, 320, 0.8), wind(700, 140, 280, 0.6)]
         case .clink: return bell(a5 * 2, 280, 0.24) + bell(1245 * 2, 200, 0.12)
         case .crack: return [v(.triangle, 330, 60, 150, 0.4), wind(2200, 500, 90, 0.5), wind(1300, 350, 160, 0.45, at: 55)]
+        case .quench: return [wind(5200, 1400, 260, 0.35), v(.triangle, 260, 90, 90, 0.2)]
         case .slam: return [v(.triangle, 120, 30, 360, 0.75), wind(600, 130, 300, 0.5)] + bell(e5 * 2, 500, 0.08, at: 40) + [wind(3200, 1500, 620, 0.3, at: 40, attack: 60)]
         case .returned: return [wind(900, 3200, 170, 0.35, attack: 20)] + bell(b5, 420, 0.2) + bell(e5 * 2, 520, 0.2, at: 45)
         case .coin: return bell(a5, 320, 0.17)

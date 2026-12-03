@@ -142,7 +142,7 @@ public enum Shaders {
         if (pass == 2.0) {
             vec3 back = normalize(u[\(Uniforms.eye)].xyz), up = vec3(0.0, back.z, -back.y);
             float turn = float(gl_InstanceID) * 2.0 * PI / \(Float(LowPolyRenderer.outlineCopies));
-            p += (vec3(cos(turn), 0.0, 0.0) + up * sin(turn)) * extra.w * 0.55;
+            p += (vec3(cos(turn), 0.0, 0.0) + up * sin(turn)) * extra.w * 0.30;
             gl_Position = view * vec4(p, 1.0);
             // Only its depth moves away. Moving all of it would also pull it toward the middle of the view.
             vec4 behind = view * vec4(p - back * 2.5, 1.0);
@@ -209,7 +209,8 @@ public enum Shaders {
 
         vec3 shade = u[\(Uniforms.shade)].rgb, light = u[\(Uniforms.light)].rgb;
         if (pass == 2.0) {
-            result = vec4(mix(shade * 0.35, mist.rgb, mist.a) * filterColor, 1.0);
+            // A dark shade of their own color, not ink.
+            result = vec4(mix(mix(shade * 0.35, paint.rgb * 0.30, 0.5), mist.rgb, mist.a * 0.75) * filterColor, 1.0);
             return;
         }
         vec3 toEye = normalize(u[\(Uniforms.eye)].xyz + u[\(Uniforms.origin)].xyz - at);
@@ -264,7 +265,7 @@ public enum Shaders {
             vec3 own = albedo * (mix(shade * 2.2 + 0.05, light * 1.14, clamp(0.10 * open + lit * 0.80, 0.0, 1.1)));
             col = mix(two, own, figure ? 0.90 : 0.68);
             float rim = pow(1.0 - clamp(dot(n, toEye), 0.0, 1.0), 2.5);
-            if (!ground) col += light * rim * (0.08 + 0.26 * lit);
+            if (!ground) col += light * rim * (figure ? 0.22 + 0.34 * lit : 0.08 + 0.26 * lit);
         }
         col += albedo * lamps * u[\(Uniforms.shade)].w * (figure ? 0.62 : 1.0);
         col = mix(col, max(col, albedo * 1.12), glow);

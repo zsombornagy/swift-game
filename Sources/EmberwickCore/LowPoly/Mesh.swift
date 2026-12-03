@@ -149,7 +149,7 @@ struct Mesh {
 
     mutating func soft(_ a: Soft, _ b: Soft, _ c: Soft) {
         for v in [a, b, c] {
-            vertices.append(Vertex(x: v.at.x, y: v.at.y, z: v.at.z, nx: v.normal.x, ny: v.normal.y, nz: v.normal.z, color: packed(v.paint), extra: extra(v.at.y, 0)))
+            vertices.append(Vertex(x: v.at.x, y: v.at.y, z: v.at.z, nx: v.normal.x, ny: v.normal.y, nz: v.normal.z, color: packed(v.paint), extra: extra(v.at.y, outline)))
         }
     }
 

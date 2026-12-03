@@ -286,8 +286,8 @@ extension LowPolyRenderer {
         figures.person(outfit, s)
         // The end of the scarf trails behind.
         let wave = sin(now * 0.12) * 0.7, blow: Float = p.moving ? 3 : 0
-        figures.triangle(V3(-1.6, 11.6, -2.4), V3(1.6, 11.6, -2.4), V3(wave, 7 + blow, -5 - blow), Paint("o"))
-        figures.triangle(V3(0.4, 11.6, -2.6), V3(2.4, 11.2, -2.2), V3(1.6 - wave, 8 + blow * 0.8, -4.4 - blow * 0.8), Paint("O"))
+        figures.piece(V3(-0.8, 11.8, -2.8), V3(wave, -5.4 + blow, -3.4 - blow * 1.3), V3(1.2, 0, 0), V3(0, 0.6, -0.8).unit, Paint("o"), Paint("O"))
+        figures.piece(V3(1.3, 11.6, -2.8), V3(0.6 - wave, -4 + blow * 0.8, -2.8 - blow), V3(1, 0, 0), V3(0, 0.6, -0.8).unit, Paint("O"), Paint("y").mixed(Paint("O"), 0.5))
         // The lantern swings from the belt.
         let hung = body.moved(-4.4, 6, 1.4).pitched(sin(s.step) * 0.35)
         figures.pose = hung

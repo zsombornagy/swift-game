@@ -14,6 +14,8 @@ public struct Autopilot {
     private var watched: [(id: Int, from: Int)] = []
     /// How long that takes, in steps. A person has to spot a monster too, and then decide what to do about it.
     static let noticing = 30..<75
+    /// Where money lies that it found no way to. It goes from tile to tile, and cannot squeeze past a tree as a person can.
+    private var givenUp: [Vec2] = []
 
     public init() {}
 
@@ -97,7 +99,8 @@ public struct Autopilot {
     }
 
     private func clear(_ g: Game, _ a: Vec2, _ b: Vec2) -> Bool {
-        let n = max(1, Int(a.distance(to: b) / 6))
+        // Fine enough that no corner fits in between, or it would walk into one for good.
+        let n = max(1, Int(a.distance(to: b) / 2))
         for k in 0...n where g.world.blocked(a + (b - a) * (Float(k) / Float(n)), half: Player.half, flying: false) { return false }
         return true
     }
@@ -114,7 +117,11 @@ public struct Autopilot {
         }
         if g.activeShrine != nil || g.bossActive { return Input() }
 
-        if let purse = g.pickups.first(where: { $0.lasts }) { return follow(g, Tile(purse.pos), refresh: 60, finish: purse.pos) }
+        if let purse = g.pickups.first(where: { $0.lasts && !givenUp.contains($0.pos) }) {
+            let way = follow(g, Tile(purse.pos), refresh: 60, finish: purse.pos), here = Tile(p.pos)
+            if ([here] + here.neighbors).allSatisfy({ !field.contains($0) || field[$0] < 0 }) { givenUp.append(purse.pos) }
+            return way
+        }
         // Potions come after the sword.
         if p.potions == 0, p.damage > 1, p.coins >= g.potionPrice * 3, 
            let trader = g.npcs.filter({ $0.role == .trader }).min(by: { $0.pos.distance(to: p.pos) < $1.pos.distance(to: p.pos) }) {

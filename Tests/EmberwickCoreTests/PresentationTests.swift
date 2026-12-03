@@ -264,6 +264,45 @@ final class PresentationTests: XCTestCase {
         }
     }
 
+    /// Red closes in and the heart can be heard, until there is more than one again. It swells, and never flashes.
+    func testTheLastHeartBeats() {
+        let g = Game(seed: 7, size: smallIsland)
+        let view = PixelRenderer(g)
+        g.enter(.playing)
+        var red = 0
+        func run(_ steps: Int) -> (beats: Int, most: Int) {
+            var beats = 0, most = 0
+            for _ in 0..<steps {
+                g.enemies = []
+                g.update(Input())
+                beats += g.drainSounds().count { $0 == .heartbeat }
+                view.renderInterface()
+                let corner = Int(view.layers.ui.last! >> 24)
+                XCTAssertLessThan(abs(corner - red), 24, "it flashed")
+                red = corner
+                most = max(most, corner)
+            }
+            return (beats, most)
+        }
+        g.player.hp = 3
+        XCTAssertTrue(run(200) == (0, 0))
+        g.player.hp = 2
+        let whole = run(600)
+        XCTAssertTrue((8...10).contains(whole.beats), "\(whole.beats)")
+        XCTAssertTrue((100...230).contains(whole.most), "\(whole.most)")
+        XCTAssertEqual(view.layers.ui[view.viewHeight / 2 * view.viewWidth + view.viewWidth / 2], 0, "the middle stays clear")
+        g.player.hp = 1
+        XCTAssertGreaterThan(run(600).beats, whole.beats)
+        // It waits while the game does, but the red stays.
+        g.enter(.paused)
+        XCTAssertEqual(run(200).beats, 0)
+        XCTAssertGreaterThan(red, 0)
+        g.enter(.playing)
+        g.player.hp = 4
+        XCTAssertEqual(run(60).beats, 0)
+        XCTAssertEqual(red, 0)
+    }
+
     /// The ending is bright, but it must swell and fade. Nothing may flash.
     func testTheKingFallsWithoutFlashing() {
         let g = Game(seed: 7, size: smallIsland)

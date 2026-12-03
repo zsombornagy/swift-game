@@ -1,9 +1,9 @@
 /// What people have made and left standing around. Everything stands at the origin of the mesh's pose.
 extension Mesh {
     mutating func lamp() {
-        post(0, 0, from: -2, to: 2, 2.8, 2, sides: 6, Paint("n"))
-        post(0, 0, from: 2, to: 20, 1.3, 1.1, sides: 6, Paint("b"))
-        post(0, 0, from: 19, to: 23, 1.4, 2.8, sides: 6, Paint("n"), top: Paint("K"))
+        post(0, 0, from: -2, to: 2, 2.8, 2, sides: 9, Paint("n"))
+        post(0, 0, from: 2, to: 20, 1.3, 1.1, sides: 9, Paint("b"))
+        post(0, 0, from: 19, to: 23, 1.4, 2.8, sides: 9, Paint("n"), top: Paint("K"))
         for k in 0..<3 {
             let a = Float(k) * 2.1 + 0.4
             beam(V3(sin(a) * 2.4, 22, cos(a) * 2.4), V3(sin(a) * 3.3, 26, cos(a) * 3.3), 0.5, 0.35, sides: 3, Paint("n"))
@@ -15,12 +15,12 @@ extension Mesh {
             let a = Float(k) * 2.1
             beam(V3(sin(a) * 5.5, -1, cos(a) * 5.5), V3(sin(a + 2.6) * 2.6, 8, cos(a + 2.6) * 2.6), 0.8, 0.8, Paint("n"))
         }
-        post(0, 0, from: 6, to: 10.5, 4, 6.8, sides: 8, Paint("N"), top: Paint("d"))
-        post(0, 0, from: 10, to: 11, 5.2, 4, sides: 8, Paint("o"), top: Paint("O"))
+        post(0, 0, from: 6, to: 10.5, 4, 6.8, sides: 12, Paint("N"), top: Paint("d"))
+        post(0, 0, from: 10, to: 11, 5.2, 4, sides: 12, Paint("o"), top: Paint("O"))
     }
 
     mutating func signpost() {
-        post(0, 0, from: -2, to: 10, 1.2, 1, sides: 5, Paint("b"))
+        post(0, 0, from: -2, to: 10, 1.2, 1, sides: 8, Paint("b"))
         box(V3(-7.5, 7, -0.2), V3(7.5, 14, 1.4), Paint("B"), top: Paint("t"))
         for y in [Float(9), 11.6] { box(V3(-5, y, 1.3), V3(4 - (y - 9), y + 0.9, 1.6), Paint("d")) }
     }
@@ -53,20 +53,20 @@ extension Mesh {
         pose = pose.turned(Float(p.look >> 4 & 15) * 0.05 - 0.4)
         switch p.clutter {
         case .barrel, .blueBarrel:
-            post(0, 0, from: -1, to: 6, 4.4, 5.6, sides: 9, Paint("B"))
-            post(0, 0, from: 6, to: 12.5, 5.6, 4.6, sides: 9, Paint("B"), top: Paint(p.clutter == .barrel ? "t" : "c"))
-            for y in [Float(2.4), 9.4] { post(0, 0, from: y, to: y + 1.2, 5.5, 5.6, sides: 9, Paint("n")) }
+            post(0, 0, from: -1, to: 6, 4.4, 5.6, sides: 14, Paint("B"))
+            post(0, 0, from: 6, to: 12.5, 5.6, 4.6, sides: 14, Paint("B"), top: Paint(p.clutter == .barrel ? "t" : "c"))
+            for y in [Float(2.4), 9.4] { post(0, 0, from: y, to: y + 1.2, 5.5, 5.6, sides: 14, Paint("n")) }
         case .crate, .crates:
             crate(V3(0, 4, 0), 5)
             if p.clutter == .crates { pose = pose.turned(0.5); crate(V3(0, 12.5, 0), 3.6) }
         case .hay:
-            beam(V3(-6, 5, 0), V3(6, 5, 0), 5.6, 5.6, sides: 9, Paint("e"))
-            for x in [Float(-3), 3] { beam(V3(x - 0.4, 5, 0), V3(x + 0.4, 5, 0), 5.9, 5.9, sides: 9, Paint("a")) }
+            beam(V3(-6, 5, 0), V3(6, 5, 0), 5.6, 5.6, sides: 14, Paint("e"))
+            for x in [Float(-3), 3] { beam(V3(x - 0.4, 5, 0), V3(x + 0.4, 5, 0), 5.9, 5.9, sides: 14, Paint("a")) }
         case .jars:
             for (x, z, k) in [(Float(-3), Float(0), Float(1)), (4, 2, 0.75), (2, -4, 0.8)] {
-                post(x, z, from: -1, to: 4 * k, 2.6 * k, 3.8 * k, sides: 7, Paint("A"))
-                post(x, z, from: 4 * k, to: 8 * k, 3.8 * k, 1.7 * k, sides: 7, Paint("3"))
-                post(x, z, from: 8 * k, to: 9.4 * k, 1.8 * k, 2.2 * k, sides: 7, Paint("e"), top: Paint("d"))
+                post(x, z, from: -1, to: 4 * k, 2.6 * k, 3.8 * k, sides: 10, Paint("A"))
+                post(x, z, from: 4 * k, to: 8 * k, 3.8 * k, 1.7 * k, sides: 10, Paint("3"))
+                post(x, z, from: 8 * k, to: 9.4 * k, 1.8 * k, 2.2 * k, sides: 10, Paint("e"), top: Paint("d"))
             }
         }
         pose = was
@@ -89,7 +89,7 @@ extension Mesh {
         if v < 4 {
             let high: Float = [34, 22, 12, 27][v]
             box(V3(-7, -1, -5.5), V3(7, 3, 5.5), Paint("N"), top: Paint("s"))
-            post(0, 0, from: 3, to: high, 4.8, 4.4, sides: 8, Paint("s"), top: Paint("N"))
+            post(0, 0, from: 3, to: high, 4.8, 4.4, sides: 12, Paint("s"), top: Paint("N"))
             // Broken off at a slant.
             for k in 0..<3 { let a = Float(k) * 2.1 + Float(v); block(V3(sin(a) * 2.5, high + 0.8, cos(a) * 2.5), V3(1.5, 1.4 + Float(k), 1.5), Paint("S")) }
             block(V3(8, 1, 5), V3(2.6, 2, 2), Paint("N"))
@@ -100,7 +100,7 @@ extension Mesh {
             box(V3(-0.6, 4, 2), V3(0.6, 11, 2.9), Paint("n"))
         }
         // Moss.
-        blob(V3(-5, 2, 4), V3(3, 1.6, 2.2), Paint.ramp(p.biome == .snow ? "XW" : "hw"), seed: v, lumps: 0.25, fine: false)
+        blob(V3(-5, 2, 4), V3(3, 1.6, 2.2), Paint.ramp(p.biome == .snow ? "XW" : "hw"), seed: v, lumps: 0.25, detail: 2)
         pose = was
     }
 
@@ -173,8 +173,8 @@ extension Mesh {
         for z in [Float(-0.6), wide + 0.6] {
             for i in 0...posts {
                 let px = Float(i) * bay, wet = i > 0 && i < posts
-                post(px, z, from: wet ? -30 : -4, to: 11, 2, 1.8, sides: 6, wood.2)
-                post(px, z, from: 10.5, to: 13, 2.5, 2.2, sides: 6, wood.1, top: b.land == .snow ? Paint("W") : wood.1)
+                post(px, z, from: wet ? -30 : -4, to: 11, 2, 1.8, sides: 9, wood.2)
+                post(px, z, from: 10.5, to: 13, 2.5, 2.2, sides: 9, wood.1, top: b.land == .snow ? Paint("W") : wood.1)
                 guard i < posts else { continue }
                 for y in [Float(5), 9.5] {
                     if b.land == .autumn {
@@ -237,7 +237,7 @@ extension Mesh {
             }
             r += 14
         }
-        post(0, 0, from: 0, to: 2, 27, 25.5, sides: 24, floor[1], top: floor[3])
+        post(0, 0, from: 0, to: 2, 27, 25.5, sides: 36, floor[1], top: floor[3])
 
         glassy = true
         // Blocks of the wall. Some have crumbled, as in the pixel art.
@@ -256,13 +256,13 @@ extension Mesh {
             let m = Vec2(angle: a + each / 2, length: Shrine.wallMiddle)
             guard !Shrine.inGap(m, gate: s.gate), noise.value(Float(k) * 0.4, 3) > 0.45 else { continue }
             let cover = Paint.ramp(s.biome == .snow ? "XW" : s.biome == .fen ? "Mq" : "oO")
-            blob(V3(m.x, high + 0.3, m.y), V3(9.6, 2.4, 9.2), cover, seed: k, lumps: 0.25, fine: false)
+            blob(V3(m.x, high + 0.3, m.y), V3(9.6, 2.4, 9.2), cover, seed: k, lumps: 0.25, detail: 2)
         }
         for (k, p) in ShrineArt.pillars(s.gate).enumerated() {
             let high = Float(ShrineArt.pillarHeight(k)), r = ShrineArt.pillarRadius
-            post(p.x, p.y, from: -2, to: 4, r + 1, r + 1, sides: 10, top[2], top: top[3])
-            post(p.x, p.y, from: 4, to: high - 4, r - 1.2, r - 1.8, sides: 10, top[2])
-            post(p.x, p.y, from: high - 4, to: high, r - 0.5, r + 0.6, sides: 10, top[3], top: s.biome == .snow ? Paint("W") : top[3])
+            post(p.x, p.y, from: -2, to: 4, r + 1, r + 1, sides: 16, top[2], top: top[3])
+            post(p.x, p.y, from: 4, to: high - 4, r - 1.2, r - 1.8, sides: 16, top[2])
+            post(p.x, p.y, from: high - 4, to: high, r - 0.5, r + 0.6, sides: 16, top[3], top: s.biome == .snow ? Paint("W") : top[3])
         }
     }
 

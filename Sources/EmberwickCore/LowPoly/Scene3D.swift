@@ -11,8 +11,8 @@ extension LowPolyRenderer {
             let r = (3.3 - Float(k) * 0.72) * size
             // Each is a little nearer to the viewer than the one around it, or only the outermost would be seen.
             let o = p + Self.back * (Float(k) * 1.5 * size), y = o.y - Float(k) * 0.7 * size
-            sparks.post(o.x + w * 0.4, o.z, from: y - 1.5 * size, to: y + r * 0.5, r * 0.5, r, sides: 6, c, spin: t * 0.3)
-            sparks.post(o.x + w * 0.4, o.z, from: y + r * 0.5, to: y + r * 3.2 * high, r, 0.05, sides: 6, c, spin: t * 0.3)
+            sparks.post(o.x + w * 0.4, o.z, from: y - 1.5 * size, to: y + r * 0.5, r * 0.5, r, sides: 9, c, spin: t * 0.3)
+            sparks.post(o.x + w * 0.4, o.z, from: y + r * 0.5, to: y + r * 3.2 * high, r, 0.05, sides: 9, c, spin: t * 0.3)
         }
         // One spark after the other.
         let age = (now * 0.02 + Float(seed % 17) * 0.13).truncatingRemainder(dividingBy: 1), s = 0.55 * size * (1 - age)
@@ -26,7 +26,7 @@ extension LowPolyRenderer {
             let raw = now * 0.0035 + Float(k) / 6 + Float(seed % 17) / 17, age = raw - raw.rounded(.down)
             let r = (2.4 + age * 6) * min(1, age * 7) * (1 - age * age) * size
             guard r > 0.2 else { continue }
-            sparks.blob(from + V3(age * age * 24 + sin(age * 7 + Float(k)) * 2, age * 34, 0) * size, r, Paint.ramp("NsS"), seed: k, lumps: 0.15, fine: false)
+            sparks.blob(from + V3(age * age * 24 + sin(age * 7 + Float(k)) * 2, age * 34, 0) * size, r, Paint.ramp("NsS"), seed: k, lumps: 0.15, detail: 2)
         }
     }
 
@@ -112,8 +112,8 @@ extension LowPolyRenderer {
         sparks.glow = 1
         for (j, r) in [Float(4.4), 3].enumerated() {
             let paint = c[j == 0 ? 1 : 3], z = p.z + Float(j) * 2.2
-            sparks.post(p.x, z, from: p.y - r * k, to: p.y, 0.1, r * k, sides: 7, j == 0 ? c[1] : c[2], spin: turn)
-            sparks.post(p.x, z, from: p.y, to: p.y + r * 2.1 * k, r * k, 0.05, sides: 7, paint, spin: turn)
+            sparks.post(p.x, z, from: p.y - r * k, to: p.y, 0.1, r * k, sides: 10, j == 0 ? c[1] : c[2], spin: turn)
+            sparks.post(p.x, z, from: p.y, to: p.y + r * 2.1 * k, r * k, 0.05, sides: 10, paint, spin: turn)
         }
         sparks.glow = 0
         halo(p, 24 * k, Self.emberLight(b), 0.38)
@@ -261,7 +261,7 @@ extension LowPolyRenderer {
             things.pose = hand
             let full = Float(p.drinking) / Float(Player.drinkFrames)
             things.blob(V3(0, 0, 0), V3(2.3, 2.5, 2.3), [Paint(full > 0.35 ? "R" : "X"), Paint(full > 0.7 ? "P" : "X")], seed: 1, lumps: 0)
-            things.post(0, 0, from: 2, to: 4.2, 0.9, 0.9, sides: 5, Paint("S"))
+            things.post(0, 0, from: 2, to: 4.2, 0.9, 0.9, sides: 8, Paint("S"))
             things.pose = Pose()
         } else if p.roll > 0 {
             let t = 1 - (Float(p.roll) - blend) / Float(Player.rollFrames)
@@ -347,7 +347,7 @@ extension LowPolyRenderer {
             switch p.kind {
             case .coin:
                 things.pose = at(f + V3(0, 4 - sunk, 0)).turned(turn)
-                things.beam(V3(0, 0, -0.7), V3(0, 0, 0.7), 3.2, 3.2, sides: 8, Paint("y"))
+                things.beam(V3(0, 0, -0.7), V3(0, 0, 0.7), 3.2, 3.2, sides: 12, Paint("y"))
                 things.beam(V3(0, 0, -0.9), V3(0, 0, 0.9), 1.6, 1.6, sides: 4, Paint("Y"))
             case .heart:
                 things.pose = at(f + V3(0, 5 - sunk, 0)).turned(sin(now * 0.04) * 0.6)
@@ -357,8 +357,8 @@ extension LowPolyRenderer {
             case .purse:
                 things.pose = at(f)
                 things.blob(V3(0, 4, 0), V3(5.4, 4.8, 4.8), Paint.ramp("bBt"), seed: 4, lumps: 0.07)
-                things.post(0, 0, from: 7.6, to: 11, 1.8, 3.4, sides: 7, Paint("B"), top: Paint("b"))
-                things.post(0, 0, from: 7.4, to: 8.8, 2.3, 2.3, sides: 7, Paint("y"))
+                things.post(0, 0, from: 7.6, to: 11, 1.8, 3.4, sides: 10, Paint("B"), top: Paint("b"))
+                things.post(0, 0, from: 7.4, to: 8.8, 2.3, 2.3, sides: 10, Paint("y"))
                 // It can be seen from afar, even at night.
                 shine(f + V3(0, 12, 8), 64, Light.lantern, 1.3)
                 halo(f + V3(0, 6, 0), 15, Light.lantern, 0.2)
@@ -381,7 +381,7 @@ extension LowPolyRenderer {
             case .ember, .dark:
                 let dark = p.kind == .dark, c1 = Paint.ramp(dark ? "pvV" : "oOy"), color = dark ? Light.violet : Light.fire
                 sparks.blob(V3(0, 0, 0), 4.2, [c1[1], c1[1], c1[2]], seed: Int(age / 4) & 7, lumps: 0.12)
-                sparks.blob(V3(0, 0.6, 2), 2.6, [dark ? Paint("K") : Paint("Y")], seed: 1, lumps: 0.05, fine: false)
+                sparks.blob(V3(0, 0.6, 2), 2.6, [dark ? Paint("K") : Paint("Y")], seed: 1, lumps: 0.05, detail: 2)
                 for k in 0..<3 {
                     let a = Float(k) * 2.1 + age * 0.3, long = 10 + sin(age * 0.6 + Float(k)) * 2
                     sparks.beam(V3(sin(a) * 2, cos(a) * 2, -1), V3(sin(a) * 1.2, cos(a) * 1.2, -long), 1.9, 0.1, sides: 4, c1[k % 2])

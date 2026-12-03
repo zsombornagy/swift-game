@@ -30,7 +30,8 @@ to get wrong.
   shape in `LowPolyRenderer.fills`.
 - `Int` has 32 bits in WebAssembly. `Int(someUInt32)` can stop the game there and never does on a desktop.
 - `--3d` works with `--capture` too, but needs a display with OpenGL. `xvfb-run` with Mesa is enough.
-- `frame` took about 1 ms in WebAssembly when this was written, without the work of the graphics card.
+- `frame` took about 1.3 ms in WebAssembly when this was written, and up to 8 ms when new land came into view, without the work of the
+  graphics card. That got 400,000 to 550,000 triangles at 1920 x 1080, and up to 800,000 in dense woods. Most are treetops, so look there first.
 
 ## Hard rules
 

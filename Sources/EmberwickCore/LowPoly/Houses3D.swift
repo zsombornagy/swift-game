@@ -39,7 +39,7 @@ extension Mesh {
     }
 
     /// Along x, with the ridge in the middle. Courses of shingles, each a little further out than the one above.
-    private mutating func roof(_ x0: Float, _ x1: Float, eaves: Float, ridge: Float, _ ramp: [Paint], front: Float = 5, hip: Float = 0, courses: Int = 5, gable: Paint? = nil) {
+    private mutating func roof(_ x0: Float, _ x1: Float, eaves: Float, ridge: Float, _ ramp: [Paint], front: Float = 5, hip: Float = 0, courses: Int = 7, gable: Paint? = nil) {
         let mid: Float = -15, reach: Float = mid * -1 + front
         if let gable { prism([V3(-30, eaves, 0), V3(0, eaves, 0), V3(mid, ridge - 2, 0)], turnedFrom: x0 + 5, to: x1 - 5, gable) }
         for side in [Float(1), -1] {
@@ -49,10 +49,14 @@ extension Mesh {
                 let yLow = lerp(eaves - 3, ridge, t0), yHigh = lerp(eaves - 3, ridge, t1) + 0.8
                 let a0 = x0 + hip * t0, b0 = x1 - hip * t0, a1 = x0 + hip * t1, b1 = x1 - hip * t1
                 // Tiles differ from one to the next.
-                let parts = 7
-                for j in 0..<parts {
-                    let u = Float(j) / Float(parts), v = Float(j + 1) / Float(parts)
-                    let paint = ramp[Mesh.scatter(k * 13 + j, Int(side) + 3) % 5 == 0 ? 2 : Mesh.scatter(j, k) % 4 == 0 ? 0 : 1]
+                let parts = 11
+                for j in 0...parts {
+                    // Every other course is half a tile further along.
+                    let shift: Float = k % 2 == 0 ? 0 : 0.5
+                    let u = max(0, (Float(j) - shift) / Float(parts)), v = min(1, (Float(j) + 1 - shift) / Float(parts))
+                    if v - u < 0.001 { continue }
+                    let plain = ramp[1], h = Mesh.scatter(k * 13 + j, Int(side) + 3) % 6
+                    let paint = h == 0 ? plain.mixed(ramp[2], 0.75) : h < 3 ? plain.mixed(ramp[0], 0.45) : plain
                     let p = V3(lerp(a0, b0, u), yLow, zLow), q = V3(lerp(a0, b0, v), yLow, zLow)
                     quad(p, q, V3(lerp(a1, b1, v), yHigh, zHigh), V3(lerp(a1, b1, u), yHigh, zHigh), paint)
                     quad(p - V3(0, 1.8, 0), q - V3(0, 1.8, 0), q, p, ramp[0])
@@ -116,7 +120,7 @@ extension Mesh {
         box(V3(-14, -2, -10), V3(14, 33, 4), Paint("T"))
         prism([V3(-14, 33, 0), V3(14, 33, 0), V3(0, 61, 0)], from: -14, to: 4, Paint("T"))
         for side in [Float(-1), 1] {
-            let parts = 6
+            let parts = 9
             for k in 0..<parts {
                 let a = Float(k) / Float(parts), b = Float(k + 1) / Float(parts)
                 let p = V3(side * lerp(18, 0, a), lerp(27, 64, a), 0), q = V3(side * lerp(18, 0, b), lerp(27, 64, b) + 0.6, 0)
@@ -185,12 +189,12 @@ extension Mesh {
     /// Thatch, a striped awning over a counter full of loaves, and an oven at the side.
     private mutating func bakery() {
         walls(-30, 22, 23, Paint("T"), timber: Paint("b"))
-        roof(-35, 27, eaves: 24, ridge: 52, Paint.ramp("tTT").map { $0.mixed(Paint("e"), 0.45) }, front: 6, hip: 7, courses: 4)
+        roof(-35, 27, eaves: 24, ridge: 52, Paint.ramp("tTT").map { $0.mixed(Paint("e"), 0.45) }, front: 6, hip: 7, courses: 6)
         box(V3(-27, 0, 0), V3(-1, 8, 6), Paint("B"), top: Paint("t"))
         glow = 0.9
         box(V3(-26, 9, -0.2), V3(-2, 19, 0.5), Paint("y"))
         glow = 0
-        for k in 0..<5 { blob(V3(-23 + Float(k) * 4.6, 9.4, 3), V3(2, 1.5, 1.6), Paint.ramp("BtT"), seed: k, lumps: 0.06, fine: false) }
+        for k in 0..<5 { blob(V3(-23 + Float(k) * 4.6, 9.4, 3), V3(2, 1.5, 1.6), Paint.ramp("BtT"), seed: k, lumps: 0.06, detail: 2) }
         for k in 0..<7 {
             let x = -28 + Float(k) * 4
             quad(V3(x, 21, 0.5), V3(x + 4, 21, 0.5), V3(x + 4, 16.4, 9), V3(x, 16.4, 9), Paint(k % 2 == 0 ? "R" : "W"))
@@ -220,7 +224,7 @@ extension Mesh {
         quad(V3(12, 20, -24), V3(33, 15, -24), V3(33, 13, 3), V3(12, 18, 3), Paint("U"))
         quad(V3(12, 16.6, 3), V3(33, 11.6, 3), V3(33, 13, 3), V3(12, 18, 3), Paint("u"))
         for row in 0..<4 {
-            for k in 0..<4 { beam(V3(16.5 + Float(k) * 3.7 + Float(row % 2) * 0.6, 1.4 + Float(row) * 2.7, -18), V3(16.5 + Float(k) * 3.7 + Float(row % 2) * 0.6, 1.4 + Float(row) * 2.7, -3), 1.5, 1.5, sides: 6, Paint((k + row) % 3 == 0 ? "t" : "B")) }
+            for k in 0..<4 { beam(V3(16.5 + Float(k) * 3.7 + Float(row % 2) * 0.6, 1.4 + Float(row) * 2.7, -18), V3(16.5 + Float(k) * 3.7 + Float(row % 2) * 0.6, 1.4 + Float(row) * 2.7, -3), 1.5, 1.5, sides: 9, Paint((k + row) % 3 == 0 ? "t" : "B")) }
         }
         let was = pose
         pose = pose.moved(12, 44, -4).rolled(0.5).pitched(-0.6)
@@ -272,13 +276,13 @@ extension Mesh {
         walls(-26, 26, 20, Paint("B"), timber: Paint("d"))
         for k in 0..<9 { box(V3(-25 + Float(k) * 5.8, 4, -0.1), V3(-24.3 + Float(k) * 5.8, 20, 0.5), Paint("b")) }
         // High and short in front, or it would hide the shelf from above.
-        blob(V3(0, 26, -16), V3(37, 20, 21), roof, seed: land.rawValue + 4, lumps: 0.05)
+        blob(V3(0, 26, -16), V3(37, 20, 21), roof, seed: land.rawValue + 4, lumps: 0.05, detail: 4)
         // Straw hangs over the edge.
-        let n = 40
+        let n = 64
         for k in 0..<n {
-            let a = Float(k) / Float(n) * 2 * .pi, b = a + 0.19, long: Float = 2 + Float(Mesh.scatter(k, 3) % 3)
+            let a = Float(k) / Float(n) * 2 * .pi, b = a + 0.12, long: Float = 2 + Float(Mesh.scatter(k, 3) % 3)
             func rim(_ t: Float, _ y: Float, _ r: Float) -> V3 { V3(sin(t) * 36 * r, y, -16 + cos(t) * 20.5 * r) }
-            triangle(rim(a, 27, 0.99), rim(b, 27, 0.99), rim(a + 0.09, 26 - long, 1.03), roof[k % 3])
+            triangle(rim(a, 27, 0.99), rim(b, 27, 0.99), rim(a + 0.06, 26 - long, 1.03), roof[k % 3])
         }
         chimney(17, -20, 30, 53, 3.6, "zDs")
         glow = 0.95
@@ -287,8 +291,8 @@ extension Mesh {
         box(V3(-21, 6.5, 0), V3(1, 8.5, 4), Paint("t"))
         for (k, c) in ["R", "h", "v", "c"].enumerated() {
             let x = -17 + Float(k) * 4.4
-            post(x, 2, from: 8.5, to: 12, 1.6, 1.4, sides: 6, Paint(Character(c)))
-            post(x, 2, from: 12, to: 14, 0.6, 0.6, sides: 5, Paint("S"))
+            post(x, 2, from: 8.5, to: 12, 1.6, 1.4, sides: 9, Paint(Character(c)))
+            post(x, 2, from: 12, to: 14, 0.6, 0.6, sides: 8, Paint("S"))
         }
         door(13, 11, 17)
         glow = 1

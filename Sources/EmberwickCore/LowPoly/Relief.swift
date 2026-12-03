@@ -77,7 +77,8 @@ struct Relief {
 struct GroundBuilder {
     /// In tiles, along each side.
     static let chunk = 16
-    private static let step: Float = 8
+    /// Triangles along each side of a tile.
+    private static let parts = 3, step = Float(tileSize) / Float(parts)
     static let waterLevel: Float = -6.5
 
     let world: World
@@ -98,20 +99,23 @@ struct GroundBuilder {
         return along > 0 && along < b.length - 1
     }
 
-    /// The corner `i`, `j` half tiles from the corner of the map. It only lies under water if everything around it does, so
+    /// The corner `i`, `j` thirds of a tile from the corner of the map. It only lies under water if everything around it does, so
     /// the ground ends exactly where the game says it does.
     private func corner(_ i: Int, _ j: Int) -> (at: V3, wet: Bool) {
         let x = Float(i) * Self.step, z = Float(j) * Self.step
-        let x0 = (i - 1) >> 1, x1 = i >> 1, y0 = (j - 1) >> 1, y1 = j >> 1
+        let x0 = Self.tile(i - 1), x1 = Self.tile(i), y0 = Self.tile(j - 1), y1 = Self.tile(j)
         let wet = wet(Tile(x0, y0)) && wet(Tile(x1, y0)) && wet(Tile(x0, y1)) && wet(Tile(x1, y1))
         // Off the grid, or every edge would run along it.
-        let jx = (noise.cell(i, j) - 0.5) * 5, jz = (noise.cell(i + 7000, j) - 0.5) * 5
+        let jx = (noise.cell(i, j) - 0.5) * 3.8, jz = (noise.cell(i + 7000, j) - 0.5) * 3.8
         if wet { return (V3(x + jx, -11 - 5 * min(4, relief.depth(x, z)) - noise.cell(i, j + 9000) * 2, z + jz), true) }
         return (V3(x + jx, relief.height(x + jx, z + jz), z + jz), false)
     }
 
+    /// Rounded down, also beyond the western and northern edge of the map.
+    private static func tile(_ corner: Int) -> Int { (corner + parts * 1024) / parts - 1024 }
+
     func build(_ cx: Int, _ cy: Int, ground: inout Mesh, water: inout Mesh) {
-        let n = Self.chunk * 2, i0 = cx * n, j0 = cy * n
+        let n = Self.chunk * Self.parts, i0 = cx * n, j0 = cy * n
         var corners: [(at: V3, wet: Bool)] = []
         corners.reserveCapacity((n + 1) * (n + 1))
         for j in 0...n { for i in 0...n { corners.append(corner(i0 + i, j0 + j)) } }
@@ -150,13 +154,13 @@ struct GroundBuilder {
     /// Shallow water is clear and pale, and deep water is dark.
     private func surface(_ i: Int, _ j: Int, _ water: inout Mesh) {
         water.material = .water
-        let land = world.biome(Tile(i >> 1, j >> 1))
-        let sea = world.contains(Tile(i >> 1, j >> 1)) ? world.sea[Tile(i >> 1, j >> 1)] : true
+        let tile = Tile(Self.tile(i), Self.tile(j)), land = world.biome(tile)
+        let sea = world.contains(tile) ? world.sea[tile] : true
         func put(_ di: Int, _ dj: Int) {
             let x = Float(i + di) * Self.step, z = Float(j + dj) * Self.step
             let d = relief.depth(x, z), t = smoothstep(0.4, 5, d)
             // Triangles with corners all over the place glint better than a grid does.
-            let jx = (noise.cell(i + di + 500, j + dj) - 0.5) * 4, jz = (noise.cell(i + di, j + dj + 500) - 0.5) * 4
+            let jx = (noise.cell(i + di + 500, j + dj) - 0.5) * 3, jz = (noise.cell(i + di, j + dj + 500) - 0.5) * 3
             water.corner(V3(x + jx, Self.waterLevel, z + jz), Self.waters.color(land, sea: sea, deep: t), alpha: lerp(0.62, 0.96, t), last: 1 - smoothstep(0.45, 2.4, d))
         }
         if (i + j) & 1 == 0 {

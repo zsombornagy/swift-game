@@ -113,7 +113,12 @@ struct Mesh {
 
     mutating func triangle(_ a: V3, _ b: V3, _ c: V3, _ paint: Paint) {
         let p = pose(a), q = pose(b), r = pose(c)
-        let n = (q - p).cross(r - p).unit
+        face((a, b, c), (p, q, r), (q - p).cross(r - p).unit, paint)
+    }
+
+    /// With the corners as given and where they end up.
+    private mutating func face(_ own: (V3, V3, V3), _ placed: (V3, V3, V3), _ n: V3, _ paint: Paint) {
+        let (a, b, c) = own, (p, q, r) = placed
         var tone: Float = 1
         if grain > 0 {
             let k = vertices.count / 3
@@ -167,7 +172,7 @@ struct Mesh {
     }
 
     /// A beam from one point to another.
-    mutating func beam(_ a: V3, _ b: V3, _ r0: Float, _ r1: Float, sides: Int = 4, _ paint: Paint) {
+    mutating func beam(_ a: V3, _ b: V3, _ r0: Float, _ r1: Float, sides: Int = 5, _ paint: Paint) {
         let along = (b - a).unit, side = (abs(along.y) > 0.9 ? V3(1, 0, 0) : V3(0, 1, 0)).cross(along).unit, up = along.cross(side)
         func ring(_ k: Int, _ r: Float, _ o: V3) -> V3 {
             let t = (Float(k) + 0.5) / Float(sides) * 2 * .pi
@@ -182,25 +187,57 @@ struct Mesh {
         }
     }
 
-    /// A lumpy ball: treetops, stones, heads. The ramp runs from the darkest, below, to the lightest, on top.
-    mutating func blob(_ c: V3, _ r: V3, _ ramp: [Paint], seed: Int = 0, lumps: Float = 0.15, fine: Bool = true) {
-        let ball = fine ? Self.fineBall : Self.ball
-        func place(_ d: V3) -> V3 {
-            let k = lumps == 0 ? 1 : 1 + (Self.noise.cell(Int(d.x * 97 + 300) + Int(d.y * 89 + 300) * 1000, Int(d.z * 83 + 300) + seed * 1000) - 0.5) * 2 * lumps
-            return c + d * r * k
+    /// Ellipsoids by their middle and how far they reach.
+    typealias Ball = (at: V3, reach: V3)
+
+    /// A lumpy ball: treetops, stones, heads. The ramp runs from the darkest, below, to the lightest, on top. `detail` is how many parts
+    /// every edge of the twenty triangles is cut into. Faces inside one of `others` are left out.
+    mutating func blob(_ c: V3, _ r: V3, _ ramp: [Paint], seed: Int = 0, lumps: Float = 0.15, detail: Int = 3, others: [Ball] = []) {
+        let ball = Self.spheres[detail - 1]
+        // Broad lumps from the twelve corners it is made of, and small ones on top.
+        var broad: [Float] = []
+        for k in 0..<12 { broad.append((Self.noise.cell(k, seed + 700) - 0.5) * 2 * lumps) }
+        var places: [V3] = [], placed: [V3] = [], buried: [Bool] = []
+        places.reserveCapacity(ball.points.count)
+        placed.reserveCapacity(ball.points.count)
+        for (k, p) in ball.points.enumerated() {
+            let fine = detail == 1 ? 0 : (Self.noise.cell(k, seed + 300) - 0.5) * lumps * 0.75
+            let a = broad[p.corners.0] * p.shares.x, b = broad[p.corners.1] * p.shares.y, d = broad[p.corners.2] * p.shares.z
+            let place: V3 = c + p.at * r * (1 + a + b + d + fine)
+            places.append(place)
+            placed.append(pose(place))
+            if !others.isEmpty {
+                buried.append(others.contains { o in
+                    let q: V3 = (place - o.at) / o.reach
+                    return q.dot(q) < 0.55
+                })
+            }
         }
         var i = 0
-        while i < ball.count {
-            let a = ball[i], b = ball[i + 1], d = ball[i + 2]
-            let up = (a.y + b.y + d.y) / 3, wobble = Self.noise.cell(i, seed) * 0.22 - 0.11
-            let t = clamp((up + 1) / 2 + wobble, 0, 0.999)
-            triangle(place(a), place(b), place(d), ramp[Int(t * Float(ramp.count))])
+        while i < ball.faces.count {
+            let a = ball.faces[i], b = ball.faces[i + 1], d = ball.faces[i + 2], k = i
             i += 3
+            if !others.isEmpty && buried[a] && buried[b] && buried[d] { continue }
+            // The viewer never turns, so they never see what faces down and away from them. The sun does not need it either.
+            let p = placed[a], q = placed[b], s = placed[d], n = (q - p).cross(s - p).unit
+            if n.y < -0.3 && n.dot(LowPolyRenderer.back) < -0.3 { continue }
+            let up = (ball.points[a].at.y + ball.points[b].at.y + ball.points[d].at.y) / 3, wobble = Self.noise.cell(k, seed) * 0.18 - 0.09
+            let t = clamp((up + 1) / 2 + wobble, 0, 0.999)
+            face((places[a], places[b], places[d]), (p, q, s), n, ramp[Int(t * Float(ramp.count))])
         }
     }
 
-    mutating func blob(_ c: V3, _ r: Float, _ ramp: [Paint], seed: Int = 0, lumps: Float = 0.15, fine: Bool = true) {
-        blob(c, V3(r, r, r), ramp, seed: seed, lumps: lumps, fine: fine)
+    mutating func blob(_ c: V3, _ r: Float, _ ramp: [Paint], seed: Int = 0, lumps: Float = 0.15, detail: Int = 3) {
+        blob(c, V3(r, r, r), ramp, seed: seed, lumps: lumps, detail: detail)
+    }
+
+    /// Several that grow into one another.
+    mutating func cluster(_ parts: [(Ball, [Paint])], seed: Int, lumps: Float, detail: Int = 3) {
+        for (k, p) in parts.enumerated() {
+            var others: [Ball] = []
+            for (j, o) in parts.enumerated() where j != k { others.append(o.0) }
+            blob(p.0.at, p.0.reach, p.1, seed: seed + k, lumps: lumps, detail: detail, others: others)
+        }
     }
 
     /// An outline in x and y, drawn out along z: gables and roofs. The outline runs counterclockwise and bulges outward.
@@ -215,7 +252,7 @@ struct Mesh {
 
     /// A soft glow that always faces the viewer. Belongs in a mesh of light.
     mutating func halo(_ c: V3, _ r: Float, _ paint: Paint, _ strength: Float, right: V3, up: V3) {
-        let before = material, n = 10
+        let before = material, n = 16
         material = .light
         for k in 0..<n {
             let a = Float(k) / Float(n) * 2 * .pi, b = Float(k + 1) / Float(n) * 2 * .pi
@@ -227,24 +264,42 @@ struct Mesh {
         material = before
     }
 
-    /// Twenty triangles around a ball, and the same cut into four each.
-    private static let ball: [V3] = {
-        let t: Float = 1.618034
-        let p = [V3(-1, t, 0), V3(1, t, 0), V3(-1, -t, 0), V3(1, -t, 0), V3(0, -1, t), V3(0, 1, t),
-                 V3(0, -1, -t), V3(0, 1, -t), V3(t, 0, -1), V3(t, 0, 1), V3(-t, 0, -1), V3(-t, 0, 1)].map { $0.unit }
-        let faces = [0, 11, 5, 0, 5, 1, 0, 1, 7, 0, 7, 10, 0, 10, 11, 1, 5, 9, 5, 11, 4, 11, 10, 2, 10, 7, 6, 7, 1, 8,
-                     3, 9, 4, 3, 4, 2, 3, 2, 6, 3, 6, 8, 3, 8, 9, 4, 9, 5, 2, 4, 11, 6, 2, 10, 8, 6, 7, 9, 8, 1]
-        return faces.map { p[$0] }
-    }()
-    private static let fineBall: [V3] = {
-        var out: [V3] = []
-        var i = 0
-        while i < ball.count {
-            let a = ball[i], b = ball[i + 1], c = ball[i + 2]
-            let ab = (a + b).unit, bc = (b + c).unit, ca = (c + a).unit
-            out += [a, ab, ca, ab, b, bc, ca, bc, c, ab, bc, ca]
-            i += 3
+    /// Twenty triangles around a ball, and the same with every edge cut into two, three and four.
+    private struct Sphere {
+        /// Each lies between three of the twelve corners.
+        var points: [(at: V3, corners: (Int, Int, Int), shares: V3)] = []
+        var faces: [Int] = []
+
+        init(_ n: Int) {
+            let t: Float = 1.618034
+            let corners = [V3(-1, t, 0), V3(1, t, 0), V3(-1, -t, 0), V3(1, -t, 0), V3(0, -1, t), V3(0, 1, t),
+                           V3(0, -1, -t), V3(0, 1, -t), V3(t, 0, -1), V3(t, 0, 1), V3(-t, 0, -1), V3(-t, 0, 1)].map { $0.unit }
+            let twenty = [0, 11, 5, 0, 5, 1, 0, 1, 7, 0, 7, 10, 0, 10, 11, 1, 5, 9, 5, 11, 4, 11, 10, 2, 10, 7, 6, 7, 1, 8,
+                          3, 9, 4, 3, 4, 2, 3, 2, 6, 3, 6, 8, 3, 8, 9, 4, 9, 5, 2, 4, 11, 6, 2, 10, 8, 6, 7, 9, 8, 1]
+            for f in 0..<20 {
+                let a = twenty[f * 3], b = twenty[f * 3 + 1], c = twenty[f * 3 + 2]
+                var rows: [[Int]] = []
+                for i in 0...n {
+                    var row: [Int] = []
+                    for j in 0...i {
+                        let shares = V3(Float(n - i), Float(i - j), Float(j)) * (1 / Float(n))
+                        let p: V3 = corners[a] * shares.x + corners[b] * shares.y + corners[c] * shares.z
+                        let at = p.unit
+                        // Neighbors share the points on their edge, or there would be cracks.
+                        if let same = points.firstIndex(where: { ($0.at - at).length < 0.01 }) { row.append(same); continue }
+                        row.append(points.count)
+                        points.append((at, (a, b, c), shares))
+                    }
+                    rows.append(row)
+                }
+                for i in 0..<n {
+                    for j in 0...i {
+                        faces += [rows[i][j], rows[i + 1][j], rows[i + 1][j + 1]]
+                        if j < i { faces += [rows[i][j], rows[i + 1][j + 1], rows[i][j + 1]] }
+                    }
+                }
+            }
         }
-        return out
-    }()
+    }
+    private static let spheres = [Sphere(1), Sphere(2), Sphere(3), Sphere(4)]
 }

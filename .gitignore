@@ -2,4 +2,7 @@
 .swiftpm/
 .DS_Store
 *.xcodeproj
+!/iOS/Emberwick.xcodeproj
+xcuserdata/
 *.bmp
+/iOS/Team.xcconfig

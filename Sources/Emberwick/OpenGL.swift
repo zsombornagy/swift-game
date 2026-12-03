@@ -1,8 +1,28 @@
+#if os(iOS)
+import Darwin
+#else
 import CSDL2
+#endif
 import EmberwickCore
 
-/// The few functions of OpenGL 3.3 this needs. SDL finds them, so there is nothing more to link.
+struct GraphicsError: Error, CustomStringConvertible {
+    let description: String
+    init(_ what: String) { description = what }
+}
+
+/// The few functions of OpenGL 3.3 this needs. All of them are in OpenGL ES 3.0 too, which is what an iPhone has.
 struct OpenGL {
+    #if os(iOS)
+    static let embedded = true
+    private static let header = "#version 300 es\nprecision highp float;\nprecision highp int;\nprecision highp sampler2D;\n"
+    /// The app is linked with OpenGL ES, so its functions are among its own.
+    private static func address(_ name: String) -> UnsafeMutableRawPointer? { dlsym(UnsafeMutableRawPointer(bitPattern: -2), name) }  // RTLD_DEFAULT
+    #else
+    static let embedded = false
+    private static let header = "#version 330 core\n"
+    /// SDL finds them, so there is nothing more to link.
+    private static func address(_ name: String) -> UnsafeMutableRawPointer? { SDL_GL_GetProcAddress(name) }
+    #endif
 
     let enable: @convention(c) (UInt32) -> Void
     let disable: @convention(c) (UInt32) -> Void
@@ -56,7 +76,7 @@ struct OpenGL {
     let genFramebuffers: @convention(c) (Int32, UnsafeMutablePointer<UInt32>?) -> Void
     let bindFramebuffer: @convention(c) (UInt32, UInt32) -> Void
     let framebufferTexture: @convention(c) (UInt32, UInt32, UInt32, UInt32, Int32) -> Void
-    let drawBuffer: @convention(c) (UInt32) -> Void
+    let drawBuffers: @convention(c) (Int32, UnsafePointer<UInt32>?) -> Void
     let readBuffer: @convention(c) (UInt32) -> Void
     let checkFramebuffer: @convention(c) (UInt32) -> UInt32
     let genRenderbuffers: @convention(c) (Int32, UnsafeMutablePointer<UInt32>?) -> Void
@@ -68,7 +88,7 @@ struct OpenGL {
     /// Needs a context.
     init() throws {
         func find<F>(_ name: String) throws -> F {
-            guard let p = SDL_GL_GetProcAddress("gl" + name) else { throw SDLError("OpenGL has no gl\(name)") }
+            guard let p = Self.address("gl" + name) else { throw GraphicsError("OpenGL has no gl\(name)") }
             return unsafeBitCast(p, to: F.self)
         }
         enable = try find("Enable"); disable = try find("Disable"); viewport = try find("Viewport"); scissor = try find("Scissor")
@@ -86,7 +106,7 @@ struct OpenGL {
         genTextures = try find("GenTextures"); deleteTextures = try find("DeleteTextures"); activeTexture = try find("ActiveTexture")
         bindTexture = try find("BindTexture"); texParameter = try find("TexParameteri"); texImage = try find("TexImage2D"); texSubImage = try find("TexSubImage2D")
         genFramebuffers = try find("GenFramebuffers"); bindFramebuffer = try find("BindFramebuffer"); framebufferTexture = try find("FramebufferTexture2D")
-        drawBuffer = try find("DrawBuffer"); readBuffer = try find("ReadBuffer"); checkFramebuffer = try find("CheckFramebufferStatus")
+        drawBuffers = try find("DrawBuffers"); readBuffer = try find("ReadBuffer"); checkFramebuffer = try find("CheckFramebufferStatus")
         genRenderbuffers = try find("GenRenderbuffers"); bindRenderbuffer = try find("BindRenderbuffer")
         renderbufferStorage = try find("RenderbufferStorageMultisample"); framebufferRenderbuffer = try find("FramebufferRenderbuffer")
         blitFramebuffer = try find("BlitFramebuffer")
@@ -96,7 +116,7 @@ struct OpenGL {
         let p = createProgram()
         for (kind, text) in [(GL.vertexShader, vertex), (GL.fragmentShader, fragment)] {
             let s = createShader(kind)
-            ("#version 330 core\n" + text).withCString { c in
+            (Self.header + text).withCString { c in
                 var source: UnsafePointer<CChar>? = c
                 shaderSource(s, 1, &source, nil)
             }
@@ -106,14 +126,14 @@ struct OpenGL {
             if fine == 0 {
                 var log = [CChar](repeating: 0, count: 2048)
                 shaderLog(s, 2047, nil, &log)
-                throw SDLError("A shader does not compile. " + log.withUnsafeBufferPointer { String(cString: $0.baseAddress!) })
+                throw GraphicsError("A shader does not compile. " + log.withUnsafeBufferPointer { String(cString: $0.baseAddress!) })
             }
             attachShader(p, s)
         }
         linkProgram(p)
         var fine: Int32 = 0
         getProgram(p, GL.linkStatus, &fine)
-        if fine == 0 { throw SDLError("The shaders do not fit together") }
+        if fine == 0 { throw GraphicsError("The shaders do not fit together") }
         return p
     }
 
@@ -137,7 +157,8 @@ enum GL {
     static let minFilter: UInt32 = 0x2801, magFilter: UInt32 = 0x2800, wrapS: UInt32 = 0x2802, wrapT: UInt32 = 0x2803
     static let nearest: Int32 = 0x2600, linear: Int32 = 0x2601, clampToEdge: Int32 = 0x812F
     static let compareMode: UInt32 = 0x884C, compareFunc: UInt32 = 0x884D, compareToTexture: Int32 = 0x884E
-    static let depthComponent: UInt32 = 0x1902, depthComponent24: UInt32 = 0x81A6, rgba8: UInt32 = 0x8058, bgra: UInt32 = 0x80E1
+    static let depthComponent: UInt32 = 0x1902, depthComponent24: UInt32 = 0x81A6, rgba8: UInt32 = 0x8058, rgba: UInt32 = 0x1908, bgra: UInt32 = 0x80E1
+    static let swizzleRed: UInt32 = 0x8E42, swizzleBlue: UInt32 = 0x8E44, red: Int32 = 0x1903, blue: Int32 = 0x1905
     static let framebuffer: UInt32 = 0x8D40, readFramebuffer: UInt32 = 0x8CA8, drawFramebuffer: UInt32 = 0x8CA9, renderbuffer: UInt32 = 0x8D41
     static let colorAttachment: UInt32 = 0x8CE0, depthAttachment: UInt32 = 0x8D00, framebufferComplete: UInt32 = 0x8CD5
 }

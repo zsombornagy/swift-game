@@ -32,6 +32,23 @@ final class GameTests: XCTestCase {
         XCTAssertEqual(Interface.time(60 * (3600 + 2 * 60 + 9)), "1:02:09")
     }
 
+    /// It goes from tile to tile, so a person can die in places that it finds no way to.
+    func testAutopilotGivesUpOnMoneyOutOfReach() {
+        let g = started(seed: 2)
+        g.pickups.append(Pickup(kind: .purse(50), pos: Tile(2, 2).center, vel: .zero))
+        var bot = Autopilot()
+        while g.phase != .victory && g.tick < 60 * 60 * 45 { g.update(bot.input(for: g)); _ = g.drainSounds() }
+        XCTAssertEqual(g.phase, .victory)
+    }
+
+    /// What the smith asks must not grow as fast as the island, or the sword comes too late to help.
+    func testTheSwordStaysAffordable() {
+        let small = started(), large = Game(seed: 7)
+        XCTAssertEqual(small.whetstonePrice, 40)
+        XCTAssertTrue((80...130).contains(large.whetstonePrice), "\(large.whetstonePrice)")
+        XCTAssertLessThan(large.potionPrice * 3, large.whetstonePrice)
+    }
+
     /// It stands for a person, who does not react the moment a monster shows up.
     func testAutopilotTakesAMomentToNotice() {
         let g = started()
@@ -76,15 +93,104 @@ final class GameTests: XCTestCase {
     }
 
     func testFlameWaveAndItsSwingHitOnce() {
-        for distance in [Float(16), 20, 26, 32] {
+        for (distance, sharp) in [(Float(16), 1), (20, 1), (26, 1), (32, 1), (16, 2), (26, 2)] {
             let g = started()
+            g.player.damage = sharp
             g.player.aim = Vec2(1, 0)
             g.player.embers = [.autumn]
             let i = g.spawn(.golem, biome: .snow, at: g.player.pos + Vec2(distance, 0))
             g.update(Input(held: .attack))
             for _ in 0..<40 { g.update(Input()) }
-            XCTAssertEqual(g.enemies[i].hp, EnemyKind.golem.maxHP - 1, "at \(distance)")
+            XCTAssertEqual(g.enemies[i].hp, EnemyKind.golem.maxHP - sharp, "at \(distance)")
         }
+    }
+
+    /// Held long enough and let go, the sword strikes everyone around, once and three times as hard.
+    func testHoldingTheSwordBackEndsInASpin() {
+        func hold(_ steps: Int, _ meanwhile: (Game, Int) -> Void = { _, _ in }) -> [Int] {
+            let g = started()
+            g.player.aim = Vec2(1, 0)
+            for k in 0..<steps { g.update(Input(held: .attack)); meanwhile(g, k) }
+            g.enemies = []
+            for k in 0..<4 { g.spawn(.golem, biome: .snow, at: g.player.pos + Vec2(angle: Float(k) * .pi / 2, length: 30)) }
+            let ids = g.enemies.map { $0.id }
+            for _ in 0..<(Player.spinFrames + 4) { g.update(Input()) }
+            return g.enemies.filter { ids.contains($0.id) }.map { $0.hp }
+        }
+        let long = Player.swingFrames + Player.chargeFrames + 2, whole = EnemyKind.golem.maxHP
+        XCTAssertEqual(hold(long), [Int](repeating: whole - 3, count: 4))
+        XCTAssertEqual(hold(long * 4), [Int](repeating: whole - 3, count: 4), "it waits to be let go")
+        XCTAssertEqual(hold(long - 8), [Int](repeating: whole, count: 4), "too short")
+        // A blow loses it, and so does a look at the map.
+        let hurt = hold(long) { g, k in if k == long - 3 { g.hurtPlayer(1, from: g.player.pos + Vec2(5, 0)) } }
+        XCTAssertEqual(hurt, [Int](repeating: whole, count: 4))
+        let g = started()
+        for _ in 0..<long { g.update(Input(held: .attack)) }
+        XCTAssertTrue(g.player.charged)
+        g.update(Input(held: [.attack, .map]))
+        for _ in 0..<3 { g.update(Input()) }
+        g.update(Input(held: .map))
+        g.update(Input())
+        XCTAssertEqual(g.phase, .playing)
+        XCTAssertEqual(g.player.swing, 0)
+        // A roll keeps it.
+        for _ in 0..<(long + 1) { g.update(Input(held: .attack)) }
+        g.update(Input(move: Vec2(0, 1), held: [.attack, .roll]))
+        for _ in 0..<(Player.rollFrames + 2) { g.update(Input()) }
+        XCTAssertTrue(g.player.spinning)
+    }
+
+    /// The blade must not jump from where it was held back to where the spin begins, nor at the end of it.
+    func testTheBladeNeverJumps() {
+        let g = started()
+        var last: Float?
+        for k in 0..<110 {
+            g.update(Input(held: k < 70 ? .attack : []))
+            guard g.player.swing > 0 || g.player.charge > 0 else { last = nil; continue }
+            let a = g.player.swing > 0 ? g.swingAngle : g.restAngle
+            if let last { XCTAssertLessThan(abs(angleDelta(a, last)), 0.75, "at \(k)") }
+            last = a
+        }
+    }
+
+    /// Waiting for a bolt sends it back. A blade that is already on its way only swats it.
+    func testBoltsFlyBackToWhoeverThrewThem() {
+        func meet(at distance: Float, first: Int) -> (g: Game, husk: Int) {
+            let g = started()
+            g.player.aim = Vec2(1, 0)
+            let i = g.spawn(.husk, biome: .meadow, at: g.player.pos + Vec2(90, 0))
+            g.enemies[i].cooldown = 500
+            for _ in 0..<first { g.update(Input(held: .attack)) }
+            g.projectiles.append(Projectile(kind: .ember, pos: g.player.body + Vec2(distance, 0), vel: Vec2(-2, 0), life: 120, from: g.enemies[i].id))
+            return (g, i)
+        }
+        let (g, i) = meet(at: 24, first: 0)
+        g.update(Input(held: .attack))
+        for _ in 0..<6 { g.update(Input()) }
+        XCTAssertEqual(g.projectiles.map { $0.kind }, [.returned])
+        for _ in 0..<60 { g.update(Input()) }
+        XCTAssertEqual(g.enemies[i].hp, EnemyKind.husk.maxHP - 3)
+        XCTAssertEqual(g.player.hp, g.player.maxHP)
+        let late = meet(at: 24, first: 10).g
+        for _ in 0..<3 { late.update(Input()) }
+        XCTAssertTrue(late.projectiles.isEmpty)
+        // Whoever threw it may be gone.
+        let gone = meet(at: 24, first: 0).g
+        gone.enemies = []
+        gone.update(Input(held: .attack))
+        for _ in 0..<200 { gone.update(Input()) }
+        XCTAssertTrue(gone.projectiles.isEmpty)
+    }
+
+    func testADazedGolemTakesTwiceTheDamage() {
+        let g = started()
+        g.player.aim = Vec2(1, 0)
+        let i = g.spawn(.golem, biome: .snow, at: g.player.pos + Vec2(20, 0))
+        g.enemies[i].state = .recovering
+        g.enemies[i].timer = 75
+        g.update(Input(held: .attack))
+        for _ in 0..<30 { g.update(Input()) }
+        XCTAssertEqual(g.enemies[i].hp, EnemyKind.golem.maxHP - 2)
     }
 
     /// However many blows land, most of every second has to move, and coins never stop.

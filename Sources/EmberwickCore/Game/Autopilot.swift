@@ -14,6 +14,8 @@ public struct Autopilot {
     private var watched: [(id: Int, from: Int)] = []
     /// How long that takes, in steps. A person has to spot a monster too, and then decide what to do about it.
     static let noticing = 30..<75
+    /// Where money lies that it found no way to. It goes from tile to tile, and cannot squeeze past a tree as a person can.
+    private var givenUp: [Vec2] = []
 
     public init() {}
 
@@ -29,7 +31,7 @@ public struct Autopilot {
         case .kingFalls, .victory: return Input()
         case .playing: break
         }
-        return fight(g) ?? travel(g)
+        return spin(g) ?? fight(g) ?? travel(g)
     }
 
     // MARK: - Combat
@@ -45,6 +47,23 @@ public struct Autopilot {
         return near.filter { e in watched.contains { $0.id == e.id && $0.from <= g.tick } }
     }
 
+    /// Surrounded in a shrine, it holds the sword back, keeps away from the nearest until the light is gathered, and then goes in.
+    private mutating func spin(_ g: Game) -> Input? {
+        let p = g.player
+        guard g.activeShrine != nil, p.roll == 0, p.drinking == 0 else { return nil }
+        let live = g.enemies.filter { $0.state != .spawning && $0.body.distance(to: p.body) < 110 }
+        guard live.count >= 3 || p.charge > 0 && !live.isEmpty, p.charge > 0 || p.swing > 0,
+              let near = live.min(by: { $0.body.distance(to: p.body) < $1.body.distance(to: p.body) }) else { return nil }
+        // Anything about to connect comes first.
+        if p.rollCooldown == 0, g.projectiles.contains(where: { !$0.friendly && $0.pos.distance(to: p.body) < 30 }) { return nil }
+        let to = near.body - p.body
+        // Too close to begin.
+        if p.charge == 0, to.length < 34 { return nil }
+        if p.charged { return Input(move: to.normalized, held: to.length < Game.swordReach + 4 + near.kind.radius ? [] : .attack) }
+        let away = to.normalized * -1 + to.normalized.perpendicular * 0.6
+        return Input(move: to.length < 70 ? away : .zero, held: .attack)
+    }
+
     private mutating func fight(_ g: Game) -> Input? {
         let p = g.player
         let range: Float = g.activeShrine != nil || g.bossActive ? 500 : 80
@@ -52,6 +71,11 @@ public struct Autopilot {
         let ready = p.rollCooldown == 0 && p.invulnerable == 0
         if p.drinking == 0, p.potions > 0, p.hp <= 5, !g.enemies.contains(where: { $0.body.distance(to: p.body) < 55 }) {
             return Input(held: g.tick % 2 == 0 ? .drink : [])
+        }
+        // Now and then it knocks a bolt back. A person does not manage that every time either.
+        if p.swing == 0, p.roll == 0, p.drinking == 0, g.tick / 40 % 2 == 0,
+           let s = g.projectiles.first(where: { !$0.friendly && $0.pos.distance(to: p.body) < Game.swordReach + 4 && ($0.pos - p.body).normalized.distance(to: $0.vel.normalized * -1) < 0.5 }) {
+            return Input(move: (s.pos - p.body).normalized, held: g.tick % 2 == 0 ? .attack : [])
         }
         // Roll across the path of anything about to connect.
         if ready {
@@ -97,7 +121,8 @@ public struct Autopilot {
     }
 
     private func clear(_ g: Game, _ a: Vec2, _ b: Vec2) -> Bool {
-        let n = max(1, Int(a.distance(to: b) / 6))
+        // Fine enough that no corner fits in between, or it would walk into one for good.
+        let n = max(1, Int(a.distance(to: b) / 2))
         for k in 0...n where g.world.blocked(a + (b - a) * (Float(k) / Float(n)), half: Player.half, flying: false) { return false }
         return true
     }
@@ -114,7 +139,11 @@ public struct Autopilot {
         }
         if g.activeShrine != nil || g.bossActive { return Input() }
 
-        if let purse = g.pickups.first(where: { $0.lasts }) { return follow(g, Tile(purse.pos), refresh: 60, finish: purse.pos) }
+        if let purse = g.pickups.first(where: { $0.lasts && !givenUp.contains($0.pos) }) {
+            let way = follow(g, Tile(purse.pos), refresh: 60, finish: purse.pos), here = Tile(p.pos)
+            if ([here] + here.neighbors).allSatisfy({ !field.contains($0) || field[$0] < 0 }) { givenUp.append(purse.pos) }
+            return way
+        }
         // Potions come after the sword.
         if p.potions == 0, p.damage > 1, p.coins >= g.potionPrice * 3, 
            let trader = g.npcs.filter({ $0.role == .trader }).min(by: { $0.pos.distance(to: p.pos) < $1.pos.distance(to: p.pos) }) {

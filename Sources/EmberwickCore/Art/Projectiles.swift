@@ -70,6 +70,10 @@ enum ProjectileArt {
         }
     }
 
+    /// Whatever it was before, the sword has turned it into cold light.
+    static func returned(angle: Float, age: Int) -> Sprite { Scenery.recolor(fireball(angle: angle, age: age), cold) }
+    private static let cold = Remap("roOyYW", "uUCiWW")
+
     static func darkOrb(angle: Float, age: Int) -> Sprite {
         let t = Float(age)
         return paint(34, angle, outline: "K") { along, across in

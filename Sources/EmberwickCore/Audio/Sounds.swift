@@ -1,8 +1,8 @@
 public enum Sound: CaseIterable, Sendable {
     // The player. Steps depend on the ground.
-    case swing, hurt, roll, stepSoft, stepWet, stepSnow, stepWood, stepStone, cut, drink, heal, death
+    case swing, charged, spin, hurt, roll, stepSoft, stepWet, stepSnow, stepWood, stepStone, cut, drink, heal, heartbeat, death
     // Monsters, which fall apart in different ways.
-    case hit, splat, flutter, rattle, crumble, squeak, shoot, dark, charge, thud, clink
+    case hit, splat, flutter, rattle, crumble, squeak, shoot, dark, charge, thud, clink, crack, returned
     // Finds and talk.
     case coin, chest, flask, talk, blip, confirm
     // Shrines and the king.
@@ -44,11 +44,14 @@ extension Sound {
         switch self {
         case .talk: 0.14
         case .stepSoft, .stepWet, .stepSnow, .stepWood, .stepStone, .cut: 0.12
-        case .swing, .hurt, .roll, .hit, .splat, .flutter, .rattle, .crumble, .squeak, .shoot, .dark, .charge, .thud: 0.07
-        case .clink: 0.03
+        case .swing, .spin, .hurt, .roll, .hit, .splat, .flutter, .rattle, .crumble, .squeak, .shoot, .dark, .charge, .thud, .crack: 0.07
+        case .clink, .returned: 0.03
         default: 0
         }
     }
+
+    /// Milliseconds from the first half of a heartbeat to the second.
+    static let secondBeat = 230
 
     /// Soft and low, made of wind, wood, stone and bells. The bells ring D, E, A and B, which suit nearly all the songs.
     var voices: [Synth.Voice] {
@@ -78,6 +81,8 @@ extension Sound {
         let d6: Float = 1174.7
         switch self {
         case .swing: return [wind(700, 3000, 150, 0.4, attack: 30)]
+        case .charged: return bell(a5, 420, 0.16) + bell(e5 * 2, 520, 0.13, at: 50)
+        case .spin: return [wind(500, 2600, 330, 0.5, attack: 60), wind(900, 3400, 260, 0.35, at: 130, attack: 60), v(.triangle, 150, 330, 260, 0.2, attack: 50)]
         case .hurt: return [v(.triangle, 190, 60, 280, 0.7), wind(1200, 300, 200, 0.5), v(.pulse(0.5), 220, 85, 200, 0.14)]
         case .roll: return [wind(500, 1500, 230, 0.3, attack: 50)]
         case .stepSoft: return [wind(520, 300, 50, 0.09, attack: 4)]
@@ -88,6 +93,11 @@ extension Sound {
         case .cut: return [wind(4200, 2400, 100, 0.26, attack: 6)]
         case .drink: return (0..<3).map { v(.triangle, 210 + Float($0) * 30, 430 + Float($0) * 40, 80, 0.26, at: $0 * 180, attack: 12) }
         case .heal: return bells([d5, a5, d6], 90, 700, 0.22)
+        case .heartbeat:
+            // The wind is for small speakers, which leave out the rest.
+            return [(0, Float(1)), (Self.secondBeat, 0.7)].flatMap { at, vol in
+                [v(.triangle, 98, 46, 170, 0.62 * vol, at: at, attack: 8), wind(330, 150, 110, 0.4 * vol, at: at, attack: 8)]
+            }
         case .death:
             // The light goes out.
             return bells([d5, a4, d4], 300, 1200, 0.3) + [wind(1300, 120, 1700, 0.5, at: 200, attack: 300), v(.triangle, 147, 49, 1300, 0.35, at: 600, attack: 80)]
@@ -103,6 +113,8 @@ extension Sound {
         case .charge: return [wind(200, 900, 430, 0.5, attack: 140), v(.triangle, 62, 120, 430, 0.5, attack: 60)]
         case .thud: return [v(.triangle, 125, 32, 320, 0.8), wind(700, 140, 280, 0.6)]
         case .clink: return bell(a5 * 2, 280, 0.24) + bell(1245 * 2, 200, 0.12)
+        case .crack: return [v(.triangle, 330, 60, 150, 0.4), wind(2200, 500, 90, 0.5), wind(1300, 350, 160, 0.45, at: 55)]
+        case .returned: return [wind(900, 3200, 170, 0.35, attack: 20)] + bell(b5, 420, 0.2) + bell(e5 * 2, 520, 0.2, at: 45)
         case .coin: return bell(a5, 320, 0.17)
         case .chest:
             // The lid creaks first.

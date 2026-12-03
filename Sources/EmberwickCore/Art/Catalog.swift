@@ -120,6 +120,14 @@ public final class Catalog {
                 p.swing = max(0, Player.swingFrames - step)
             }
         }
+        hero("Holding the sword back, and the spin", "PixelRenderer.drawSword", size: 92, below: 34, looks: 4, steps: 80) { p, look, step in
+            p.facing = ways[look]
+            p.aim = p.facing.vector
+            p.swingSide = step < 44 ? 1 : -1
+            p.charge = step < 44 ? min(Player.chargeFrames, step + 1) : 0
+            p.spinning = step >= 44 && step < 44 + Player.spinFrames
+            p.swing = p.spinning ? Player.spinFrames - (step - 44) : 0
+        }
         hero("Rolling", "PixelRenderer.drawRoll", steps: Player.rollFrames) { p, _, step in
             p.roll = Player.rollFrames - step
             p.rollDir = Vec2(1, 0)
@@ -205,6 +213,7 @@ public final class Catalog {
         add("Dropped purse", "ItemArt.purse", [ItemArt.purse])
         add("Ember not found yet", "ItemArt.emberEmpty", [ItemArt.emberEmpty])
         shot("Husk's fireball", "ProjectileArt.fireball") { ProjectileArt.fireball(angle: $0, age: $1) }
+        shot("Bolt that was knocked back", "ProjectileArt.returned") { ProjectileArt.returned(angle: $0, age: $1) }
         shot("King's dark orb", "ProjectileArt.darkOrb") { ProjectileArt.darkOrb(angle: $0, age: $1) }
         shot("Cinder Ember's flame wave", "ProjectileArt.flameWave") { ProjectileArt.flameWave(angle: $0, age: $1, strength: 1) }
         live("The sun", "ProjectileArt.sun", width: 44, height: 44, below: 22, steps: 120) { g, foot, _, step in

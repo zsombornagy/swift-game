@@ -58,6 +58,7 @@ extension GameReader {
     var sun: (pos: Vec2, ground: Vec2) { game.sun }
     var swingProgress: Float { game.swingProgress }
     var swingAngle: Float { game.swingAngle }
+    var restAngle: Float { game.restAngle }
     var interactTarget: Game.Target? { game.interactTarget }
     func found(_ s: Shrine) -> Bool { game.found(s) }
 
@@ -116,6 +117,13 @@ extension GameReader {
     var clock: Float { phase == .title ? 0.87 : timeOfDay }
 
     var playerVisible: Bool { phase != .title && phase != .dead }
+
+    /// How far the last heart has swollen, 0 to 1. It beats twice in a row, as the sound does.
+    var heartbeat: Float {
+        func swell(_ age: Float) -> Float { smoothstep(0, 6, age) * (1 - smoothstep(6, 32, age)) }
+        let age = Float(game.beatAge)
+        return max(swell(age), swell(age - Float(Sound.secondBeat) * 60 / 1000) * 0.7)
+    }
 
     /// Multiplied into the whole view: the dark behind menus and the red of a hit.
     func filter(dim: Float) -> SIMD4<Float> {

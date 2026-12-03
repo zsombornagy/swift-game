@@ -15,6 +15,8 @@ public final class Interface: GameReader {
     /// How far the world is darkened behind a menu, 0 to 1.
     public private(set) var worldDim: Float = 0
     private var mapImage: Sprite?
+    /// How much of the red of the last heart each pixel gets: none in the middle, and the most in the corners.
+    private var rim: [Float] = []
     private let painter: GroundPainter
 
     var viewWidth: Int { ui.width }
@@ -33,7 +35,10 @@ public final class Interface: GameReader {
         hidden = old.hidden
     }
 
-    func resize(width: Int, height: Int) { ui = Canvas(width: width, height: height) }
+    func resize(width: Int, height: Int) {
+        ui = Canvas(width: width, height: height)
+        rim = []
+    }
 
     func draw() {
         ui.clear()
@@ -58,6 +63,26 @@ public final class Interface: GameReader {
         for i in ui.pixels.indices {
             let c = Int(ui.pixels[i] & Pal.colorMask)
             out[i] = c == 0 ? 0 : 0xFF00_0000 | Pal.baseRGB[c]
+        }
+        if game.peril > 0 { drawPeril(into: &out) }
+    }
+
+    /// Red closes in from the edges, and swells with every beat of the last heart. Hearts, texts and menus stay clear of it.
+    private func drawPeril(into out: inout [UInt32]) {
+        let w = viewWidth, h = viewHeight
+        if rim.isEmpty {
+            rim = [Float](repeating: 0, count: w * h)
+            for y in 0..<h {
+                for x in 0..<w {
+                    let across = (Float(x) + 0.5) / Float(w) * 2 - 1, down = (Float(y) + 0.5) / Float(h) * 2 - 1
+                    rim[y * w + x] = smoothstep(0.68, 1.42, Vec2(across, down).length)
+                }
+            }
+        }
+        let strength = smoothstep(0, 1, game.peril) * (0.45 + 0.35 * heartbeat) * 255
+        for i in out.indices where out[i] == 0 {
+            let a = UInt32(rim[i] * strength)
+            if a > 0 { out[i] = a << 24 | 0x9A0E1C }
         }
     }
 
@@ -87,7 +112,7 @@ public final class Interface: GameReader {
         let arriving = heartAge < Game.heartLanding, x = hidden.left, y = hidden.top
         for k in 0..<(player.maxHP / 2 - (arriving ? 1 : 0)) {
             let v = player.hp - k * 2
-            let pulse = player.hp <= 2 && k == 0 && (tick / 12) & 1 == 0 ? 1 : 0
+            let pulse = game.onLastHeart && k == 0 && heartbeat > 0.4 ? 1 : 0
             ui.blit(v >= 2 ? ItemArt.heartFull : v == 1 ? ItemArt.heartHalf : ItemArt.heartEmpty, x + 6 + (k % 10) * 10, y + 6 + k / 10 * 10 - pulse)
         }
         ui.blit(ItemArt.coin, x + 7, y + 18)
@@ -262,7 +287,11 @@ public final class Interface: GameReader {
     }
 
     /// What there is to close.
+    #if os(iOS)
+    private let place = "game"
+    #else
     private var place: String { showsQuitKey ? "game" : "page" }
+    #endif
 
     private func drawTitleMenu() {
         if titleMenu.asking { ui.text("This gives up your journey on island \(seed) for good.", viewWidth / 2, top + 136, align: .center) }

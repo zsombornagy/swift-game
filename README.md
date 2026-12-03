@@ -14,7 +14,7 @@ This was not one prompt and a finished game. I worked on it continuously with
 told it what to fix or try next. The ideas, the testing and the decisions were mine. Claude wrote the code, the art, the
 music, the tests and this README.
 
-The game has no asset files. No PNGs, no WAVs, no fonts and no game engine. [Themes](docs/themes/README.md) can change its look and music, and they are
+The game has no asset files, apart from the icon that an iPhone app must have. No PNGs, no WAVs, no fonts and no game engine. [Themes](docs/themes/README.md) can change its look and music, and they are
 text too. The images in `docs/` are
 screenshots. It runs as a native Mac app and in the browser.
 
@@ -95,12 +95,24 @@ To work on it in Xcode, open `Package.swift` and run the `Emberwick` scheme.
 
 On Debian 13 the equivalent is `sudo apt install swiftlang libsdl2-dev pkg-config`.
 
+## Build it for an iPhone
+
+You need Xcode 16 or later, an iPhone with iOS 16 or later, and an Apple ID. A free one will do. SDL is not needed.
+
+1. `open iOS/Emberwick.xcodeproj`
+2. Choose the target EmberwickPhone, then Signing & Capabilities, and pick your team. If the bundle identifier is taken, change it.
+   To keep your team out of Git, put it in a file instead, as `iOS/Signing.xcconfig` says.
+3. Connect the phone, turn on Developer Mode in its Settings under Privacy & Security, choose it at the top of Xcode, and press Run.
+4. The first time, the phone also wants you to trust yourself: Settings, General, VPN & Device Management.
+
+With a free Apple ID, the app opens for seven days. Press Run again after that. Your journey stays.
+
 ## Play
 
 | Keys | Gamepad | |
 |---|---|---|
 | WASD or arrows | Left stick or D-pad | Move |
-| J or Space | X | Swing. It can also knock projectiles out of the air |
+| J or Space | X | Swing. Just as a bolt reaches you, that sends it back. Hold it until the blade glows and let go, to strike everyone around you |
 | K or Shift | B | Roll. Nothing can hurt you mid-roll |
 | Q | Y | Drink a healing potion. It takes a moment, and a hit interrupts it |
 | E | A | Talk, read, open |
@@ -125,6 +137,8 @@ swift run -c release Emberwick --cheats     # number keys jump to shrines, the b
 ```
 
 With cheats on, the pause screen lists the keys. In the browser, add `?cheats` to the address.
+
+When you are down to your last heart, you hear it beat, and red closes in from the edges of the view.
 
 **You can close the game at any time.** It saves by itself every few seconds, and the title screen offers to continue. A new game replaces the old one, so it asks
 first. A fight that was cut short starts over. The save is in `Application Support/Emberwick` on a Mac, and in the browser's own storage on the web.

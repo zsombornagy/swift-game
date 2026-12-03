@@ -161,7 +161,7 @@ extension Game {
         case .windup:
             e.faceLeft = to.x < 0
             if e.timer == 0 {
-                projectiles.append(Projectile(kind: .ember, pos: e.body, vel: to.normalized * 2, life: 120))
+                projectiles.append(Projectile(kind: .ember, pos: e.body, vel: to.normalized * 2, life: 120, from: e.id))
                 play(.shoot)
                 e.state = .idle
                 e.cooldown = 60 + rng.int(0..<30)
@@ -209,7 +209,9 @@ extension Game {
         enemies[i].lastSwing = swing
         // The king cannot be hurt while he is still arriving.
         if enemies[i].kind == .king && bossIntro > 0 { return }
-        enemies[i].hp -= damage
+        // A golem that has run itself dizzy has its guard down.
+        let dazed = enemies[i].kind == .golem && enemies[i].state == .recovering
+        enemies[i].hp -= dazed ? damage * 2 : damage
         enemies[i].flash = 7
         let dir = (enemies[i].body - from).normalized
         enemies[i].knock = dir * (3.8 * enemies[i].kind.lightness)
@@ -217,6 +219,10 @@ extension Game {
         stopForHit(enemies[i].hp <= 0 ? 5 : 3)
         play(.hit)
         burst(enemies[i].body, "WYO", count: 6, speed: 1.8)
+        if dazed {
+            play(.crack)
+            burst(enemies[i].body, "SsNn", count: 12, speed: 2.4)
+        }
     }
 
     private func reapDead() {

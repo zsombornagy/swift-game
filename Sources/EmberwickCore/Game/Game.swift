@@ -70,6 +70,10 @@ public final class Game {
     var ambient = RGB(1, 1, 1)
     /// How much of the sky is shut out here, 0 to 1. Only affects how things look.
     var gloom: Float = 0
+    /// How much of the last heart's red lies around the view, 0 to 1, and the steps since that heart last beat. Both only
+    /// affect how things look and sound.
+    var peril: Float = 0
+    var beatAge = 10_000
     var lastBiome = Biome.meadow
     /// The land whose song plays, and for how long the player has been in another.
     private var songLand = Biome.meadow, songLandAge = 0
@@ -154,6 +158,7 @@ public final class Game {
         let flying = giftsInFlight
         giftAge += 1
         if giftsInFlight < flying { play(.flask) }
+        updatePeril()
 
         switch phase {
         case .title:
@@ -266,6 +271,28 @@ public final class Game {
         guard hitStopRest == 0 else { return }
         hitStop = steps
         hitStopRest = 20
+    }
+
+    /// One heart is left, or only half of it.
+    var onLastHeart: Bool {
+        switch phase {
+        case .playing, .dialogue, .map, .paused: player.hp > 0 && player.hp <= 2
+        case .title, .dead, .kingFalls, .victory: false
+        }
+    }
+
+    /// The last heart can be heard, and beats faster when only half of it is left. It waits while the game does.
+    private func updatePeril() {
+        let last = onLastHeart, gap = player.hp == 1 ? 48 : 64
+        // The first beat comes when the blow has been heard.
+        if last && peril == 0 { beatAge = gap - 24 }
+        peril = clamp(peril + (last ? 1 : -1) / 40, 0, 1)
+        guard !last || phase == .playing else { return }
+        beatAge += 1
+        if last && beatAge >= gap {
+            beatAge = 0
+            play(.heartbeat)
+        }
     }
 
     // MARK: - Camera and light

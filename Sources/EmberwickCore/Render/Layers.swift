@@ -1,5 +1,5 @@
 /// Finished ARGB images, back to front. The first three are
-/// `layerWidth` x `layerHeight`; the interface is `width` x `height`.
+/// `layerWidth` x `layerHeight`; the interface is `width` x `height`, and partly see-through.
 public struct Layers: Sendable {
     public let width: Int, height: Int
     public var layerWidth: Int { width + 2 * PixelRenderer.margin }
@@ -91,7 +91,7 @@ extension PixelRenderer {
                 }
             }
         }
-        for i in out.indices where layers.ui[i] != 0 { out[i] = layers.ui[i] }
+        for i in out.indices where layers.ui[i] != 0 { out[i] = blend(layers.ui[i], over: out[i]) }
         return out
     }
 

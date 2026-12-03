@@ -126,6 +126,8 @@ swift run -c release Emberwick --cheats     # number keys jump to shrines, the b
 
 With cheats on, the pause screen lists the keys. In the browser, add `?cheats` to the address.
 
+When you are down to your last heart, you hear it beat, and red closes in from the edges of the view.
+
 **You can close the game at any time.** It saves by itself every few seconds, and the title screen offers to continue. A new game replaces the old one, so it asks
 first. A fight that was cut short starts over. The save is in `Application Support/Emberwick` on a Mac, and in the browser's own storage on the web.
 

@@ -89,6 +89,11 @@ public final class Game {
     var savedPhase = Phase.title
     let layout: Int
     static let heartLanding = 84
+    /// The same for potions that were a gift. They set off one after the other.
+    var giftAge = 10_000, giftCount = 0
+    static let giftGap = 14
+    /// How many of them are still on their way to the belt.
+    var giftsInFlight: Int { (0..<giftCount).count { giftAge < Self.heartLanding + $0 * Self.giftGap } }
 
     /// Shrine fight in progress.
     var activeShrine: Int?
@@ -167,6 +172,9 @@ public final class Game {
         banner.age += 1
         heartAge += 1
         if heartAge == Self.heartLanding { play(.heal) }
+        let flying = giftsInFlight
+        giftAge += 1
+        if giftsInFlight < flying { play(.clink) }
 
         switch phase {
         case .title:

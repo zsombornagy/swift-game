@@ -104,6 +104,26 @@ final class GameTests: XCTestCase {
         XCTAssertLessThan(still, 16)
     }
 
+    /// The elder's flasks come when she says so, and not before. They must not get lost if the game ends while she talks.
+    func testTheElderHandsOverHerPotionsOnTheLastPage() throws {
+        let g = started()
+        g.talk(to: 0)
+        while let d = g.dialogue, d.page < d.pages.count - 1 {
+            XCTAssertEqual(g.player.potions, 0)
+            XCTAssertEqual(try XCTUnwrap(Game(saved: g.save())).player.potions, 2)
+            g.update(Input(held: .interact))
+            g.update(Input())
+        }
+        XCTAssertEqual(g.phase, .dialogue)
+        XCTAssertEqual(g.player.potions, 2)
+        XCTAssertEqual(g.giftsInFlight, 2)
+        XCTAssertEqual(try XCTUnwrap(Game(saved: g.save())).player.potions, 2)
+        for _ in 0..<(Game.heartLanding + 2) { g.update(Input()) }
+        XCTAssertEqual(g.giftsInFlight, 1, "they land one after the other")
+        for _ in 0..<Game.giftGap { g.update(Input()) }
+        XCTAssertEqual(g.giftsInFlight, 0)
+    }
+
     func testRollAvoidsDamage() {
         let g = started()
         g.update(Input(move: Vec2(0, 1), held: .roll))

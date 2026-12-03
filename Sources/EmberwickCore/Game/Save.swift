@@ -36,7 +36,8 @@ extension Game {
         line("at", [Int(p.x), Int(p.y)])
         line("time", [Int((fighting ? (won ? 0.30 : 0.36) : timeOfDay) * 10_000)])
         line("health", [player.hp > 0 && phase != .dead ? player.hp : player.maxHP, player.maxHP])
-        line("belongings", [player.coins, player.damage, player.cakes, player.potions])
+        // A gift that is still being talked about counts as given, because it is only offered once.
+        line("belongings", [player.coins, player.damage, player.cakes, min(Player.potionLimit, player.potions + (dialogue?.gift ?? 0))])
         line("embers", lands(player.embers.contains))
         line("cleansed", lands { b in world.shrines.contains { $0.biome == b && $0.cleared } })
         line("lit", [won ? 1 : 0])

@@ -28,6 +28,10 @@ extension Game {
             } else if d.page + 1 < d.pages.count {
                 d.page += 1
                 d.shown = 0
+                if d.page == d.pages.count - 1, d.gift > 0 {
+                    receive(potions: d.gift)
+                    d.gift = 0
+                }
             } else {
                 dialogue = nil
                 enter(.playing)
@@ -43,6 +47,13 @@ extension Game {
             }
         }
         dialogue = d
+    }
+
+    private func receive(potions n: Int) {
+        giftCount = min(n, Player.potionLimit - player.potions)
+        giftAge = 0
+        player.potions += giftCount
+        play(.chest)
     }
 
     private func accept(_ offer: Dialogue.Offer, from seller: String) {
@@ -99,12 +110,11 @@ extension Game {
                 say(n.name, ["You have all three. I had stopped letting myself hope.",
                              "Set them in the Great Lantern. But know this: the one who put it out will come to stop you."])
             } else if n.talks == 0 {
-                player.potions = min(Player.potionLimit, player.potions + 2)
-                play(.chest)
                 say(n.name, ["So the lantern-bearer wakes at last. Look up. The Great Lantern is cold, and each night runs longer than the last.",
                              "Its three embers were carried off to the old shrines: in the Cinderwood, in Mirefen, and up on Rimefell.",
                              "Bring them home. Follow the paths, and read the signposts if you lose your way.",
                              "And take these two flasks, the last I have. Q to drink, when it hurts and nothing is close enough to knock it from your hands."])
+                dialogue?.gift = 2
             } else {
                 say(n.name, [found == 0 ? "Three shrines, three embers. The paths all start here at the lantern."
                     : "\(found) of 3 already! I can feel the dark loosening its grip."])

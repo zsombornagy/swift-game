@@ -31,9 +31,11 @@ extension Game {
         }
         ui.blit(ItemArt.coin, 7, 18)
         ui.text("\(player.coins)", 17, 18)
-        if player.potions > 0 {
+        // Like a new heart, a gift is not there until it lands.
+        let potions = player.potions - giftsInFlight
+        if potions > 0 {
             ui.blit(ItemArt.potion, 6, 28)
-            ui.text("\(player.potions)", 17, 31)
+            ui.text("\(potions)", 17, 31)
             ui.text("Q", 27, 31, Pal.ramp("N"))
         }
         for (k, b) in [Biome.autumn, .fen, .snow].enumerated() {
@@ -51,6 +53,10 @@ extension Game {
             ui.rect(x, y, fill, 2, Pal.index("V"))
         }
         drawNewHeart()
+        for k in 0..<giftCount {
+            let s = ItemArt.potion, apart = Float(k * 2 - giftCount + 1) * 24
+            drawArrival(s, age: Float(giftAge - k * Self.giftGap), from: apart, to: Vec2(Float(6 + s.width / 2), Float(28 + s.height / 2)))
+        }
         if banner.age >= 0 && banner.age < 170 && phase == .playing {
             // It settles in from above and leaves the same way.
             let arriving = 1 - smoothstep(0, 18, Float(banner.age)), leaving = smoothstep(145, 170, Float(banner.age))
@@ -60,12 +66,15 @@ extension Game {
         }
     }
 
-    /// It swells above the player, waits a moment, flies to the end of the row and lands with a burst.
     private func drawNewHeart() {
-        let age = Float(heartAge), landing = Float(Self.heartLanding), s = ItemArt.heartFull
-        guard age < landing + 26 else { return }
-        let k = player.maxHP / 2 - 1
-        let slot = Vec2(Float(6 + k % 10 * 10 + s.width / 2), Float(6 + k / 10 * 10 + s.height / 2))
+        let k = player.maxHP / 2 - 1, s = ItemArt.heartFull
+        drawArrival(s, age: Float(heartAge), from: 0, to: Vec2(Float(6 + k % 10 * 10 + s.width / 2), Float(6 + k / 10 * 10 + s.height / 2)))
+    }
+
+    /// It swells above the player, `side` pixels from the middle, waits a moment, flies to its slot and lands with a burst.
+    private func drawArrival(_ s: Sprite, age: Float, from side: Float, to slot: Vec2) {
+        let landing = Float(Self.heartLanding)
+        guard age >= 0, age < landing + 26 else { return }
         let gold = Pal.ramp("YyO")
         func sparks(_ c: Vec2, _ n: Int, _ radius: Float, _ turn: Float, _ size: Int) {
             for i in 0..<n {
@@ -82,7 +91,7 @@ extension Game {
             return sparks(slot, 10, 5 + 14 * t * (2 - t), 0.3, t < 0.5 ? 2 : 1)
         }
         let grown = smoothstep(0, 16, age), settled = smoothstep(16, 26, age), flown = smoothstep(52, landing, age)
-        let center = Vec2(Float(viewWidth / 2), Float(top + 50))
+        let center = Vec2(Float(viewWidth / 2) + side, Float(top + 50))
         let at = center + (slot - center) * flown
         let scale = lerp(grown * 4.8 - settled * 0.8, 1, flown)
         if flown == 0 { sparks(at, 10, 8 + 22 * grown, age * 0.03, 3) } else { sparks(at, 10, 30 * (1 - flown), age * 0.03, 2) }

@@ -257,6 +257,34 @@ final class GameTests: XCTestCase {
         XCTAssertTrue(strike(charged: true).enemies.filter { $0.biome == .fen }.isEmpty)
     }
 
+    /// Fire, thorns and frost, in this order, and each of them is used soon.
+    func testTheKingBorrowsThePowersOfTheShrines() {
+        let g = started()
+        g.player.pos = g.world.village.center + Vec2(0, 40)
+        g.beginBoss()
+        g.invincible = true
+        func king() -> Int { g.enemies.firstIndex { $0.kind == .king }! }
+        for _ in 0..<400 { g.update(Input()) }
+        XCTAssertNil(g.enemies[king()].power)
+        XCTAssertTrue(g.hazards.isEmpty)
+        for (hp, power, kind) in [(130, Biome.autumn, Hazard.Kind.embers), (80, .fen, .thorns), (40, .snow, .frost)] {
+            g.enemies[king()].hp = hp
+            g.update(Input())
+            XCTAssertEqual(g.enemies[king()].power, power)
+            XCTAssertEqual(g.enemies[king()].state, .recovering)
+            var used = false
+            for _ in 0..<260 {
+                g.update(Input())
+                used = used || g.hazards.contains { $0.kind == kind }
+            }
+            XCTAssertTrue(used, "\(power)")
+        }
+        g.enemies[king()].hp = 0
+        g.update(Input())
+        XCTAssertEqual(g.fallenKing.power, .snow)
+        XCTAssertTrue(g.hazards.isEmpty)
+    }
+
     func testADazedGolemTakesTwiceTheDamage() {
         let g = started()
         g.player.aim = Vec2(1, 0)

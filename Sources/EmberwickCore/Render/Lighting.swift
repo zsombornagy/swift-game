@@ -14,6 +14,13 @@ struct Light {
     static let lantern = RGB(1.0, 0.86, 0.62), fire = RGB(1.0, 0.68, 0.36), window = RGB(1.0, 0.76, 0.42)
     static let violet = RGB(0.72, 0.42, 1.0), moss = RGB(0.45, 1.0, 0.62), ice = RGB(0.45, 0.80, 1.0)
 
+    /// What the king shines with, depending on whose power he uses.
+    static func king(_ power: Biome?, after before: Biome?, age: Float) -> RGB {
+        func color(_ b: Biome?) -> RGB { b == .autumn ? fire : b == .fen ? moss : b == .snow ? ice : violet }
+        let t = smoothstep(0, 40, age), a = color(before), b = color(power)
+        return RGB(lerp(a.r, b.r, t), lerp(a.g, b.g, t), lerp(a.b, b.b, t))
+    }
+
     var pos: Vec2
     var radius: Float
     var color: RGB

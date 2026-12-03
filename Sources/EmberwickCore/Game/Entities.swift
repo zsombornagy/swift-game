@@ -43,6 +43,10 @@ struct Enemy: Sendable {
     var lastSwing = -1
     /// Which attack is running, for the king and for golems: 0 is a charge and 1 a slam.
     var move = 0
+    /// The land whose power the king uses now, the one before it, and for how many steps.
+    var power: Biome?
+    var powerBefore: Biome?
+    var powerAge = 0
     /// Two slimes in one, as they grow in Mirefen.
     private(set) var big = false
 

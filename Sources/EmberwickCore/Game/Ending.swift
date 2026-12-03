@@ -24,7 +24,7 @@ extension Game {
     var dawnReach: Float { phase == .victory ? Float(phaseTicks) * 2.6 : .infinity }
 
     func kingFalls(_ king: Enemy) {
-        fallenKing = (king.pos, king.z)
+        fallenKing = (king.pos, king.z, king.power)
         stats.king = stats.ticks
         for e in enemies where e.kind != .king { burst(e.body, "WYyO", count: 12, speed: 1.5) }
         for p in projectiles { burst(p.pos, "WYyO", count: 5, speed: 1) }

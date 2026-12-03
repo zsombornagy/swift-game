@@ -46,9 +46,13 @@ extension PixelRenderer {
 
     func drawThorn(_ s: Int, _ k: Int, _ cx: Int, _ cy: Int) {
         let p = world.shrines[s].center.center + thornSpot(s, k), x = Int(p.x) - cx, y = Int(p.y) - cy
+        drawBriar(x, y, flip: k & 1 == 0, grown: thorns(s))
+    }
+
+    func drawBriar(_ x: Int, _ y: Int, flip: Bool, grown: Float) {
         lighting.contact(x, y, 8, 3)
         canvas.stand(at: y)
-        canvas.blit(Scenery.gate, x - 8, y - 16, flip: k & 1 == 0, rise: thorns(s))
+        canvas.blit(Scenery.gate, x - 8, y - 16, flip: flip, rise: grown)
         canvas.foot = Canvas.flat
     }
 

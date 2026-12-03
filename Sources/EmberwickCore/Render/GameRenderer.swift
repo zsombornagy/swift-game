@@ -36,7 +36,7 @@ public final class PixelRenderer: GameReader {
         makeCanvases()
     }
 
-    enum Drawable { case prop(Int), enemy(Int), npc(Int), pickup(Int), player, fallenKing, wall(Int, Int), thorn(Int, Int), beacon(Int, Int), rail(Int, Int) }
+    enum Drawable { case prop(Int), enemy(Int), npc(Int), pickup(Int), player, fallenKing, wall(Int, Int), thorn(Int, Int), briar(Int), beacon(Int, Int), rail(Int, Int) }
 
     public func render() {
         let cx = Int(camera.x.rounded(.down)) - viewWidth / 2 - PixelRenderer.margin
@@ -136,6 +136,7 @@ public final class PixelRenderer: GameReader {
             // The king floats above the rooftops; hiding behind one is unfair.
             list.append((enemies[i].pos.y + (enemies[i].kind == .king ? 64 : 0), .enemy(i)))
         }
+        for i in hazards.indices where hazards[i].kind == .thorns { list.append((hazards[i].pos.y + 6, .briar(i))) }
         if phase == .kingFalls && phaseTicks < Game.sunBursts { list.append((fallenKing.pos.y + 64, .fallenKing)) }
         // After the fight, villagers come back with the light.
         if !bossActive { for i in npcs.indices where npcs[i].pos.distance(to: lanternPos) < dawnReach { list.append((npcs[i].pos.y, .npc(i))) } }
@@ -157,6 +158,7 @@ public final class PixelRenderer: GameReader {
             case .fallenKing: drawFallenKing(cx, cy)
             case .wall(let s, let k): drawWall(s, k, cx, cy)
             case .thorn(let s, let k): drawThorn(s, k, cx, cy)
+            case .briar(let i): drawThorns(hazards[i], cx, cy)
             case .beacon(let s, let k): drawBeacon(s, k, cx, cy)
             case .rail(let b, let k): drawRail(b, k, cx, cy)
             case .player:

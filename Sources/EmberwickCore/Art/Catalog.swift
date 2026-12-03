@@ -186,6 +186,12 @@ public final class Catalog {
         monster("Golem about to strike the ground", "MonsterArt.golemRaised", .golem, .windup, width: 36, height: 40, steps: 4) { e, _ in e.move = 1 }
         monster("Golem dazed", "MonsterArt.golem", .golem, .recovering, width: 36, height: 40, steps: 63)
         monster("Hollow King", "MonsterArt.king", .king, width: 50, height: 60, steps: 1)
+        for (b, name) in [(Biome.autumn, "fire"), (.fen, "thorns"), (.snow, "frost")] {
+            monster("Hollow King with stolen \(name)", "MonsterArt.king", .king, width: 50, height: 60, steps: 60) { e, step in
+                e.power = b
+                e.powerAge = step
+            }
+        }
         live("Hollow King burning up", "ProjectileArt.burning, MonsterArt.king", width: 50, height: 60, steps: 150) { g, foot, _, step in
             let s = ProjectileArt.burning(MonsterArt.king, Float(step) / 150)
             g.canvas.blit(s, Int(foot.x) - s.width / 2, Int(foot.y) - s.height + 1)
@@ -226,6 +232,11 @@ public final class Catalog {
             var h = Hazard.ring(foot)
             h.age = step + 3
             g.drawFrost(h, 0, 0)
+        }
+        live("Thorns out of the ground", "Scenery.gate", width: 24, height: 26, below: 8, steps: 100) { g, foot, _, step in
+            var h = Hazard.thorns(foot)
+            h.age = step + 12
+            g.drawThorns(h, 0, 0)
         }
         live("Embers on the ground", "PixelRenderer.drawEmbers", width: 34, height: 40, below: 14, steps: 120) { g, foot, _, step in
             var h = Hazard.embers(foot)

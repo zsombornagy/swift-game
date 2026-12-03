@@ -52,7 +52,7 @@ extension PixelRenderer {
     func drawFallenKing(_ cx: Int, _ cy: Int) {
         let t = Float(phaseTicks) / Float(Game.sunBursts), p = fallenKing.pos
         let x = Int(p.x.rounded()) - cx, y = Int(p.y.rounded()) - cy
-        let s = ProjectileArt.burning(MonsterArt.king, t)
+        let s = ProjectileArt.burning(MonsterArt.king(fallenKing.power, after: nil, age: .max), t)
         canvas.stand(at: y)
         lighting.contact(x, y, 14, 3)
         canvas.blit(s, x - s.width / 2, y - s.height + 1 - Int(fallenHeight.rounded()))

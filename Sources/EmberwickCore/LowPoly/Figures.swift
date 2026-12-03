@@ -308,9 +308,20 @@ extension Mesh {
 
     /// The Hollow King: a crown, a hood full of nothing, and a lot of robe. `burning` runs from 0 to 1 as the sun inside him
     /// breaks out.
-    mutating func king(tick: Float, rage: Float, burning: Float = 0) {
+    /// `power` is the land whose colors he wears, `before` the one whose colors they replace, and `turned` how far that is.
+    mutating func king(tick: Float, rage: Float, burning: Float = 0, power: Biome? = nil, before: Biome? = nil, turned: Float = 1) {
         let light = burning * burning
-        func cloth(_ c: Character) -> Paint { Paint(c).mixed(Paint("Y"), light) }
+        func worn(_ c: Character, _ b: Biome?) -> Paint {
+            guard let b, let k = ["V", "v", "p"].firstIndex(of: c) else { return Paint(c) }
+            let colors: [Character] = switch b {
+            case .meadow: ["V", "v", "p"]
+            case .autumn: ["y", "o", "r"]
+            case .fen: ["l", "w", "h"]
+            case .snow: ["i", "C", "U"]
+            }
+            return Paint(colors[k])
+        }
+        func cloth(_ c: Character) -> Paint { worn(c, before).mixed(worn(c, power), turned).mixed(Paint("Y"), light) }
         glow = light
         let dark = cloth("k"), plum = cloth("p"), violet = cloth("v"), bright = cloth("V"), drift = sin(tick * 0.06)
         // A cloak of feathers in many layers. The lowest trail below him, since he never touches the ground.

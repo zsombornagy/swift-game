@@ -231,6 +231,10 @@ The map shows only what you have seen, and next to it how the journey has gone s
 
 ![The in-game map of one generated island, half explored](docs/map.png)
 
+**Every land fights differently.** In the Cinderwood, slimes leave embers where they land. In Mirefen, the big ones fall apart into two.
+On Rimefell, golems strike the ground, and a ring of ice runs outward from them. Every attack shows itself before it hurts, and each has an answer: a
+swing, a spin or a roll. The Hollow King uses all three lands' powers once he is losing.
+
 **A bot that finishes the game.** The autopilot sends the same `Input` a player does. It explores, shops, dodges,
 clears the shrines and beats the boss. Like a person, it needs a moment to notice each monster.
 

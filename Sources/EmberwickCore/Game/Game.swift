@@ -116,7 +116,7 @@ public final class Game {
     var bossIntro = 0
     var lanternLit = false
     /// Where the king was struck down, and how high he hovered.
-    var fallenKing = (pos: Vec2.zero, z: Float(0))
+    var fallenKing = (pos: Vec2.zero, z: Float(0), power: Biome?.none)
     /// It is still the midnight he brought with him.
     var bossNight = false
 

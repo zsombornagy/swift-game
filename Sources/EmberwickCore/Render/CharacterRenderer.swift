@@ -150,9 +150,9 @@ extension PixelRenderer {
             sprite = e.state == .windup && e.move == 1 ? MonsterArt.golemRaised : MonsterArt.golem
             if e.state == .windup { jitter = (e.age / 2) & 1 == 0 ? 1 : -1 }
         case .king:
-            sprite = MonsterArt.king
+            sprite = MonsterArt.king(e.power, after: e.powerBefore, age: e.powerAge)
             if e.state == .windup { jitter = (e.age / 2) & 1 == 0 ? 1 : -1 }
-            lights.append(Light(pos: e.pos, radius: 92, color: Light.violet, strength: 1.3))
+            lights.append(Light(pos: e.pos, radius: 92, color: Light.king(e.power, after: e.powerBefore, age: Float(e.powerAge)), strength: 1.3))
         }
         if e.frozen > 0 { remap = .frozen }
         if e.flash > 3 { remap = .flash }

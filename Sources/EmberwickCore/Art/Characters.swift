@@ -517,6 +517,26 @@ enum MonsterArt {
     ...........KkKpK..Kk
     ............K.K....K
     """, mirrored: true))
+
+    /// The violet in his robe and his eyes takes on the color of the power he uses.
+    private static let robes: [Biome: Sprite] = [
+        .autumn: Scenery.recolor(king, Remap("Vvp", "yor")),
+        .fen: Scenery.recolor(king, Remap("Vvp", "lwh")),
+        .snow: Scenery.recolor(king, Remap("Vvp", "iCU")),
+    ]
+
+    /// The new color creeps over him in patches.
+    static func king(_ power: Biome?, after before: Biome?, age: Int) -> Sprite {
+        func robe(_ b: Biome?) -> Sprite { b.flatMap { robes[$0] } ?? king }
+        let to = robe(power), time = 40
+        guard power != nil, age < time else { return to }
+        var out = robe(before)
+        let noise = Noise(seed: 62), t = Float(age) / Float(time)
+        for y in 0..<min(out.height, to.height) {
+            for x in 0..<min(out.width, to.width) where noise.value(Float(x) * 0.25, Float(y) * 0.25) * 0.5 + Float(y) / Float(out.height) * 0.5 < t { out[x, y] = to[x, y] }
+        }
+        return out
+    }
 }
 
 enum ItemArt {

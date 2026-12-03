@@ -52,7 +52,7 @@ extension GameReader {
     var bossActive: Bool { game.bossActive }
     var bossIntro: Int { game.bossIntro }
     var lanternLit: Bool { game.lanternLit }
-    var fallenKing: (pos: Vec2, z: Float) { game.fallenKing }
+    var fallenKing: (pos: Vec2, z: Float, power: Biome?) { game.fallenKing }
     var lanternPos: Vec2 { game.lanternPos }
     var dawnReach: Float { game.dawnReach }
     var fallenHeight: Float { game.fallenHeight }

@@ -166,7 +166,7 @@ extension LowPolyRenderer {
         figures.tint = nil
         if phase == .kingFalls && phaseTicks < Game.sunBursts {
             figures.pose = at(spot(fallenKing.pos, fallenHeight + 4))
-            figures.king(tick: now, rage: 1, burning: Float(phaseTicks) / Float(Game.sunBursts))
+            figures.king(tick: now, rage: 1, burning: Float(phaseTicks) / Float(Game.sunBursts), power: fallenKing.power)
         }
         if playerVisible { addPlayer() }
         figures.pose = Pose()
@@ -241,8 +241,9 @@ extension LowPolyRenderer {
             sparks.glow = 0
         case .king:
             figures.pose = pose.moved(sin(age * 1.4) * 0.8 * wound, 4, 0)
-            figures.king(tick: now, rage: wound)
-            shine(spot(pos, 20) + V3(0, 0, 14), 100, Light.violet, 1.5 * clamp(rise, 0, 1))
+            let turned = Float(e.powerAge) - 1 + blend
+            figures.king(tick: now, rage: e.move == 3 && e.state == .acting ? 1 - smoothstep(12, 0, Float(e.timer)) : wound, power: e.power, before: e.powerBefore, turned: smoothstep(0, 40, turned))
+            shine(spot(pos, 20) + V3(0, 0, 14), 100, Light.king(e.power, after: e.powerBefore, age: turned), 1.5 * clamp(rise, 0, 1))
         }
     }
 
@@ -442,6 +443,10 @@ extension LowPolyRenderer {
             switch h.kind {
             case .frost: frost(h)
             case .embers: embers(h)
+            case .thorns:
+                things.pose = at(spot(h.pos)).turned(h.pos.x).scaled(0.8)
+                things.thorn(h.grown, Int(h.pos.x) & 3)
+                things.pose = Pose()
             }
         }
         sparks.pose = Pose()

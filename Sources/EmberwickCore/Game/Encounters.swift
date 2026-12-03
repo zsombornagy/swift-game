@@ -119,15 +119,68 @@ extension Game {
         }
     }
 
-    /// Cycle of three attacks; below three fifths of his health they come faster and denser.
+    /// What he does with the embers he once carried off. Every fifth of his health below three brings the next.
+    private func power(_ e: Enemy) -> Biome? {
+        let fifths = e.hp * 5
+        return fifths >= e.kind.maxHP * 3 ? nil : fifths >= e.kind.maxHP * 2 ? .autumn : fifths >= e.kind.maxHP ? .fen : .snow
+    }
+
+    static let powerColors: [Biome: String] = [.autumn: "YyOo", .fen: "lHwh", .snow: "WiCU"]
+
+    private func turn(_ e: inout Enemy, to b: Biome) {
+        e.powerBefore = e.power
+        e.power = b
+        e.powerAge = 0
+        // A moment to breathe and to look, and then the new one comes first.
+        e.state = .recovering
+        e.timer = 70
+        e.move = 2
+        calmHazards()
+        play(.roar)
+        burst(e.body, Self.powerColors[b] ?? "Vvp", count: 40, speed: 2.6)
+        switch b {
+        case .autumn: showBanner("Stolen fire", "Keep moving")
+        case .fen: showBanner("Stolen thorns", "Cut your way out")
+        default: showBanner("Stolen frost", "Roll through it")
+        }
+    }
+
+    /// The same dangers as in the three lands, only more of them.
+    private func usePower(_ e: Enemy) {
+        switch e.power {
+        case .autumn:
+            // Where the player stands now, six times over.
+            if e.timer % 15 == 0 { hazards.append(.embers(player.pos)); play(.shoot) }
+        case .fen:
+            // Three rows grow toward the player.
+            guard e.timer % 5 == 0 else { return }
+            let far = Float(22 + (50 - e.timer) / 5 * 15)
+            for side in [Float(-0.5), 0, 0.5] {
+                let p = e.pos + Vec2(angle: e.vel.angle + side, length: far)
+                if !world.blocked(p, half: Player.half, flying: false) { hazards.append(.thorns(p)) }
+            }
+            play(.cut)
+        case .snow:
+            if e.timer % 46 == 8 {
+                hazards.append(.ring(e.pos))
+                play(.slam)
+                burst(e.pos, "WXiC", count: 18, speed: 2.2)
+            }
+        case .meadow, nil: break
+        }
+    }
+
+    /// Cycle of three attacks. Below three fifths of his health they come faster and denser, and a fourth joins them, which changes.
     func king(_ e: inout Enemy, _ to: Vec2, _ dist: Float) {
         e.z = 3 + sin(Float(e.age) * 0.05) * 3
         e.faceLeft = false
         if bossIntro > 0 { return }
-        let enraged = e.hp * 5 < e.kind.maxHP * 3
+        let due = power(e), enraged = due != nil
+        e.powerAge += 1
+        if let due, due != e.power { turn(&e, to: due) }
         switch e.state {
         case .windup:
-            if tick % 3 == 0 { burst(e.body, "Vvp", count: 1, speed: 1.5) }
+            if tick % 3 == 0 { burst(e.body, e.power.flatMap { Self.powerColors[$0] } ?? "Vvp", count: 1, speed: 1.5) }
             guard e.timer == 0 else { return }
             e.state = .acting
             switch e.move {
@@ -144,24 +197,30 @@ extension Game {
                 e.vel = to.normalized * (enraged ? 3.8 : 3.3)
                 e.timer = 38
                 play(.charge)
+            case 2: e.timer = enraged ? 110 : 80
             default:
-                e.timer = enraged ? 110 : 80
+                e.vel = to.normalized
+                e.timer = e.power == .autumn ? 90 : e.power == .fen ? 51 : 101
             }
         case .acting:
             if e.move == 1 {
                 e.pos += e.vel
                 if tick % 2 == 0 { burst(e.body, "vpk", count: 2, speed: 0.6) }
+                if e.power == .autumn && e.timer % 9 == 4 { hazards.append(.embers(e.pos)) }
             } else if e.move == 2 && e.timer % 9 == 0 {
                 // A slow spiral aimed roughly at the player.
                 let a = to.angle + sin(Float(e.timer) * 0.11) * 0.7
                 projectiles.append(Projectile(kind: .dark, pos: e.body, vel: Vec2(angle: a, length: 2.1), life: 120, from: e.id))
                 play(.dark)
+            } else if e.move == 3 {
+                usePower(e)
             }
             if e.timer == 0 {
                 e.state = .recovering
                 e.timer = enraged ? 26 : 45
                 if enraged && e.move == 0 && enemies.count < 3 {
-                    let s = spawn(.slime, biome: .fen, at: e.pos)
+                    let s = spawn(.slime, biome: e.power ?? .fen, at: e.pos)
+                    if e.power == .fen { enemies[s].grow() }
                     enemies[s].state = .spawning
                     enemies[s].timer = 40
                     enemies[s].shrine = 0
@@ -173,7 +232,9 @@ extension Game {
             let drift = dist > 60 ? to.normalized * 0.9 : to.normalized.perpendicular * 0.7
             e.pos += drift
             if e.cooldown == 0 {
-                e.move = (e.move + 1 + (rng.chance(0.3) ? 1 : 0)) % 3
+                // Right after a change the new power is certain.
+                let skips = e.powerAge > 130 && rng.chance(0.3)
+                e.move = (e.move + (skips ? 2 : 1)) % (enraged ? 4 : 3)
                 e.state = .windup
                 e.timer = enraged ? 24 : 32
             }

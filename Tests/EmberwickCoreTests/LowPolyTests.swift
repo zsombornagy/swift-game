@@ -312,6 +312,7 @@ final class LowPolyTests: XCTestCase {
             check("golem, turn \(turn)") { $0.pose = pose; $0.golem(walk: 0.4, coiled: 0, dazed: false) }
             check("golem with raised fists, turn \(turn)") { $0.pose = pose; $0.golem(walk: 0.4, coiled: 0, dazed: false, raised: 1) }
             check("king, turn \(turn)") { $0.pose = pose; $0.king(tick: 10, rage: 0.3) }
+            check("king with stolen fire, turn \(turn)") { $0.pose = pose; $0.king(tick: 10, rage: 0.3, power: .autumn) }
         }
     }
 

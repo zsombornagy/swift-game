@@ -5,8 +5,15 @@ extension PixelRenderer {
             switch h.kind {
             case .frost: drawFrost(h, cx, cy)
             case .embers: drawEmbers(h, cx, cy)
+            // They stand, so they are drawn in between the people.
+            case .thorns: break
             }
         }
+    }
+
+    func drawThorns(_ h: Hazard, _ cx: Int, _ cy: Int) {
+        let x = Int(h.pos.x.rounded()), y = Int(h.pos.y.rounded()) + 6
+        drawBriar(x - cx, y - cy, flip: x & 1 == 0, grown: h.grown)
     }
 
     /// A patch of coals on scorched ground, with small flames.

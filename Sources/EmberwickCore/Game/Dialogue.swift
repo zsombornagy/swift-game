@@ -80,7 +80,7 @@ extension Game {
             if player.potions >= Player.potionLimit { return say(seller, [line, "That's all your belt will hold."]) }
             if player.coins < potionPrice { return say(seller, [line]) }
             say(seller, [player.potions == 1 ? line : "You have \(player.potions) now.",
-                           "Another, for \(potionPrice) glimmers? You have \(player.coins)."], offer: .potion)
+                           "Another, for \(potionPrice) glimmers?"], offer: .potion)
         case .lightLantern:
             beginBoss()
         }
@@ -124,12 +124,12 @@ extension Game {
                 say(n.name, ["That edge will outlive us both. Swat their bolts out of the air with it, if you're quick."])
             } else {
                 say(n.name, ["A blunt sword is just a rude stick. I can put a proper edge on it.",
-                             "Double your sword's damage for \(whetstonePrice) glimmers? You have \(player.coins)."], offer: .whetstone)
+                             "Double your sword's damage for \(whetstonePrice) glimmers?"], offer: .whetstone)
             }
         case .baker:
             if player.cakes >= Self.cakeLimit { return say(n.name, ["You've cleaned me out, love! Go and save the world on a full stomach."]) }
             say(n.name, ["Ember cake! Puts heart in you. I mean that literally.",
-                         "One more heart, for good, for \(cakePrice) glimmers? You have \(player.coins)."], offer: .heartCake)
+                         "One more heart, for good, for \(cakePrice) glimmers?"], offer: .heartCake)
         case .trader:
             let first = ["A visitor! The village is so close, and still nobody ever looks behind the trees.",
                          "Careful where you step. Half of these leaves are for sale.",
@@ -140,7 +140,7 @@ extension Game {
             let hello = (n.talks == 0 ? first : again)[n.land.rawValue]
             if player.potions >= Player.potionLimit { return say(n.name, [hello, "Your belt is full. Come back when you've bled a bit."]) }
             say(n.name, [hello, "I brew. The red ones close wounds: three hearts a flask.",
-                         "One for \(potionPrice) glimmers? You have \(player.coins)."], offer: .potion)
+                         "One for \(potionPrice) glimmers?"], offer: .potion)
         case .child:
             let lines = ["Stone golems can't turn when they charge. I saw one run into a wall! It just sat there!",
                          hutRumor,

@@ -22,7 +22,8 @@ extension PixelRenderer {
         let bob = step & 1 == 1 ? 1 : 0
         let left = f == .left
 
-        if player.swing > 0 && f == .up { drawSword(x, y - 8) }
+        let armed = player.swing > 0 || player.charge > 0
+        if armed && f == .up { drawSword(x, y - 8) }
         let legs: Sprite = side ? (step & 1 == 1 ? CharacterArt.legsSideStep : CharacterArt.legsSideStand)
             : (step & 1 == 1 ? CharacterArt.legsStep : CharacterArt.legsStand)
         canvas.blit(legs, x - 8, y - 2, flip: side ? left : step == 3, remap: remap)
@@ -31,12 +32,12 @@ extension PixelRenderer {
         lighting.cast(torso, left: Float(x - 8), base: Float(y), flip: left, sky: sky, byPlayer: true)
         mirror(torso, x - 8, y + 1, flip: left, remap: remap, cx, cy)
         // The lantern swings from the belt.
-        if player.swing == 0 {
+        if !armed {
             let swing = player.moving ? Int((sin(player.walk * .pi / 2) * 1.5).rounded()) : 0
             let lx = switch f { case .down: x - 10; case .up: x + 5; case .right: x - 1 + swing; case .left: x - 4 + swing }
             canvas.glowing { $0.blit(ItemArt.lantern, lx, y - 7 + bob, remap: remap) }
         }
-        if player.swing > 0 && f != .up { drawSword(x, y - 8) }
+        if armed && f != .up { drawSword(x, y - 8) }
     }
 
     /// Head back, flask up, until it is empty.
@@ -67,18 +68,19 @@ extension PixelRenderer {
     }
 
     private func drawSword(_ x: Int, _ y: Int) {
-        let a = swingAngle, origin = Vec2(Float(x), Float(y))
+        let out = player.swing > 0, a = out ? swingAngle : restAngle, origin = Vec2(Float(x), Float(y)), reach = player.reach
         // Crescent trail behind the blade, thinning with age.
         let p = swingProgress
-        if p > 0.08 && p < 0.85 {
-            let fade = 1 - smoothstep(0.5, 0.85, p)
+        if out && p > 0.08 && p < 0.85 {
+            let fade = 1 - smoothstep(player.spinning ? 0.65 : 0.5, 0.85, p), steps = player.spinning ? 150 : 48
+            let span = player.spinning ? min(5.2, p * 9) : min(2.1, p * 4)
             canvas.glow = Pal.glowBit
-            for k in 0..<48 {
-                let t = Float(k) / 48
-                let ta = a - player.swingSide * t * min(2.1, p * 4)
-                let thick = (1 - t) * 8 * fade
-                var r: Float = Game.swordReach
-                while r > Game.swordReach - thick {
+            for k in 0..<steps {
+                let t = Float(k) / Float(steps)
+                let ta = a - player.swingSide * t * span
+                let thick = (1 - t) * (player.spinning ? 11 : 8) * fade
+                var r = reach
+                while r > reach - thick {
                     let q = origin + Vec2(angle: ta, length: r)
                     canvas.set(Int(q.x), Int(q.y), Pal.index(t < 0.25 ? "W" : t < 0.6 ? "Y" : "C"))
                     r -= 0.8
@@ -88,12 +90,25 @@ extension PixelRenderer {
         }
         let dir = Vec2(angle: a), n = dir.perpendicular
         let blade = player.damage > 1 ? Pal.ramp("CiW") : Pal.ramp("NsW")
+        // A spin reaches further.
+        let tip = reach - 3
         for side in [-2, -1, 1, 2] as [Float] {
-            canvas.line(origin + dir * 8 + n * (side * 0.9), origin + dir * 23 + n * (side * 0.5), Pal.ink)
+            canvas.line(origin + dir * 8 + n * (side * 0.9), origin + dir * (tip - 1) + n * (side * 0.5), Pal.ink)
         }
-        canvas.line(origin + dir * 8 + n, origin + dir * 22 + n * 0.6, blade[0])
-        canvas.line(origin + dir * 8 - n * 0.4, origin + dir * 24, blade[2])
-        canvas.line(origin + dir * 9, origin + dir * 22, blade[1])
+        canvas.line(origin + dir * 8 + n, origin + dir * (tip - 2) + n * 0.6, blade[0])
+        canvas.line(origin + dir * 8 - n * 0.4, origin + dir * tip, blade[2])
+        canvas.line(origin + dir * 9, origin + dir * (tip - 2), blade[1])
+        // Light climbs from the hilt to the tip while it is held back.
+        let gathered = player.spinning ? 1 : min(1, Float(player.charge) / Float(Player.chargeFrames))
+        if gathered > 0 {
+            let end = 8 + (tip - 8) * gathered
+            canvas.glowing { c in
+                c.line(origin + dir * 8 + n, origin + dir * end + n * 0.6, Pal.index("y"))
+                c.line(origin + dir * 8 - n * 0.4, origin + dir * end, Pal.index("Y"))
+                c.line(origin + dir * 9, origin + dir * end, Pal.white)
+            }
+            lights.append(Light(pos: player.pos + dir * end, radius: 20 + 26 * gathered, color: Light.lantern, strength: 1.1 * gathered, casts: false))
+        }
         canvas.line(origin + dir * 8 - n * 3, origin + dir * 8 + n * 3, Pal.index("O"))
         canvas.line(origin + dir * 4, origin + dir * 7, Pal.index("b"))
     }

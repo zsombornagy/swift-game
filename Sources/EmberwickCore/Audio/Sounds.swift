@@ -1,6 +1,6 @@
 public enum Sound: CaseIterable, Sendable {
     // The player. Steps depend on the ground.
-    case swing, hurt, roll, stepSoft, stepWet, stepSnow, stepWood, stepStone, cut, drink, heal, heartbeat, death
+    case swing, charged, spin, hurt, roll, stepSoft, stepWet, stepSnow, stepWood, stepStone, cut, drink, heal, heartbeat, death
     // Monsters, which fall apart in different ways.
     case hit, splat, flutter, rattle, crumble, squeak, shoot, dark, charge, thud, clink, crack, returned
     // Finds and talk.
@@ -44,7 +44,7 @@ extension Sound {
         switch self {
         case .talk: 0.14
         case .stepSoft, .stepWet, .stepSnow, .stepWood, .stepStone, .cut: 0.12
-        case .swing, .hurt, .roll, .hit, .splat, .flutter, .rattle, .crumble, .squeak, .shoot, .dark, .charge, .thud, .crack: 0.07
+        case .swing, .spin, .hurt, .roll, .hit, .splat, .flutter, .rattle, .crumble, .squeak, .shoot, .dark, .charge, .thud, .crack: 0.07
         case .clink, .returned: 0.03
         default: 0
         }
@@ -81,6 +81,8 @@ extension Sound {
         let d6: Float = 1174.7
         switch self {
         case .swing: return [wind(700, 3000, 150, 0.4, attack: 30)]
+        case .charged: return bell(a5, 420, 0.16) + bell(e5 * 2, 520, 0.13, at: 50)
+        case .spin: return [wind(500, 2600, 330, 0.5, attack: 60), wind(900, 3400, 260, 0.35, at: 130, attack: 60), v(.triangle, 150, 330, 260, 0.2, attack: 50)]
         case .hurt: return [v(.triangle, 190, 60, 280, 0.7), wind(1200, 300, 200, 0.5), v(.pulse(0.5), 220, 85, 200, 0.14)]
         case .roll: return [wind(500, 1500, 230, 0.3, attack: 50)]
         case .stepSoft: return [wind(520, 300, 50, 0.09, attack: 4)]

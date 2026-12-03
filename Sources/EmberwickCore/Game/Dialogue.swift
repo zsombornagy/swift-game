@@ -121,9 +121,11 @@ extension Game {
             }
         case .smith:
             if player.damage > 1 {
-                say(n.name, ["That edge will outlive us both. Swing just as a bolt reaches you, and it flies back to whoever threw it."])
+                say(n.name, ["That edge will outlive us both. Hold it back until it glows, then let go, and it goes all the way round.",
+                             "Swing just as a bolt reaches you, and it flies back to whoever threw it."])
             } else {
                 say(n.name, ["A blunt sword is just a rude stick. I can put a proper edge on it.",
+                             "Until then, hold it back for a moment before you let go. Even a stick hurts when it goes all the way round.",
                              "Double your sword's damage for \(whetstonePrice) glimmers?"], offer: .whetstone)
             }
         case .baker:

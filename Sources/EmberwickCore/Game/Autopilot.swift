@@ -31,7 +31,7 @@ public struct Autopilot {
         case .kingFalls, .victory: return Input()
         case .playing: break
         }
-        return fight(g) ?? travel(g)
+        return spin(g) ?? fight(g) ?? travel(g)
     }
 
     // MARK: - Combat
@@ -45,6 +45,23 @@ public struct Autopilot {
         // Nobody overlooks what has just hit them.
         if p.hurtFlash > 0 { for k in watched.indices { watched[k].from = min(watched[k].from, g.tick) } }
         return near.filter { e in watched.contains { $0.id == e.id && $0.from <= g.tick } }
+    }
+
+    /// Surrounded in a shrine, it holds the sword back, keeps away from the nearest until the light is gathered, and then goes in.
+    private mutating func spin(_ g: Game) -> Input? {
+        let p = g.player
+        guard g.activeShrine != nil, p.roll == 0, p.drinking == 0 else { return nil }
+        let live = g.enemies.filter { $0.state != .spawning && $0.body.distance(to: p.body) < 110 }
+        guard live.count >= 3 || p.charge > 0 && !live.isEmpty, p.charge > 0 || p.swing > 0,
+              let near = live.min(by: { $0.body.distance(to: p.body) < $1.body.distance(to: p.body) }) else { return nil }
+        // Anything about to connect comes first.
+        if p.rollCooldown == 0, g.projectiles.contains(where: { !$0.friendly && $0.pos.distance(to: p.body) < 30 }) { return nil }
+        let to = near.body - p.body
+        // Too close to begin.
+        if p.charge == 0, to.length < 34 { return nil }
+        if p.charged { return Input(move: to.normalized, held: to.length < Game.swordReach + 4 + near.kind.radius ? [] : .attack) }
+        let away = to.normalized * -1 + to.normalized.perpendicular * 0.6
+        return Input(move: to.length < 70 ? away : .zero, held: .attack)
     }
 
     private mutating func fight(_ g: Game) -> Input? {

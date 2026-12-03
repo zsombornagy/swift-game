@@ -105,6 +105,54 @@ final class GameTests: XCTestCase {
         }
     }
 
+    /// Held long enough and let go, the sword strikes everyone around, once and three times as hard.
+    func testHoldingTheSwordBackEndsInASpin() {
+        func hold(_ steps: Int, _ meanwhile: (Game, Int) -> Void = { _, _ in }) -> [Int] {
+            let g = started()
+            g.player.aim = Vec2(1, 0)
+            for k in 0..<steps { g.update(Input(held: .attack)); meanwhile(g, k) }
+            g.enemies = []
+            for k in 0..<4 { g.spawn(.golem, biome: .snow, at: g.player.pos + Vec2(angle: Float(k) * .pi / 2, length: 30)) }
+            let ids = g.enemies.map { $0.id }
+            for _ in 0..<(Player.spinFrames + 4) { g.update(Input()) }
+            return g.enemies.filter { ids.contains($0.id) }.map { $0.hp }
+        }
+        let long = Player.swingFrames + Player.chargeFrames + 2, whole = EnemyKind.golem.maxHP
+        XCTAssertEqual(hold(long), [Int](repeating: whole - 3, count: 4))
+        XCTAssertEqual(hold(long * 4), [Int](repeating: whole - 3, count: 4), "it waits to be let go")
+        XCTAssertEqual(hold(long - 8), [Int](repeating: whole, count: 4), "too short")
+        // A blow loses it, and so does a look at the map.
+        let hurt = hold(long) { g, k in if k == long - 3 { g.hurtPlayer(1, from: g.player.pos + Vec2(5, 0)) } }
+        XCTAssertEqual(hurt, [Int](repeating: whole, count: 4))
+        let g = started()
+        for _ in 0..<long { g.update(Input(held: .attack)) }
+        XCTAssertTrue(g.player.charged)
+        g.update(Input(held: [.attack, .map]))
+        for _ in 0..<3 { g.update(Input()) }
+        g.update(Input(held: .map))
+        g.update(Input())
+        XCTAssertEqual(g.phase, .playing)
+        XCTAssertEqual(g.player.swing, 0)
+        // A roll keeps it.
+        for _ in 0..<(long + 1) { g.update(Input(held: .attack)) }
+        g.update(Input(move: Vec2(0, 1), held: [.attack, .roll]))
+        for _ in 0..<(Player.rollFrames + 2) { g.update(Input()) }
+        XCTAssertTrue(g.player.spinning)
+    }
+
+    /// The blade must not jump from where it was held back to where the spin begins, nor at the end of it.
+    func testTheBladeNeverJumps() {
+        let g = started()
+        var last: Float?
+        for k in 0..<110 {
+            g.update(Input(held: k < 70 ? .attack : []))
+            guard g.player.swing > 0 || g.player.charge > 0 else { last = nil; continue }
+            let a = g.player.swing > 0 ? g.swingAngle : g.restAngle
+            if let last { XCTAssertLessThan(abs(angleDelta(a, last)), 0.75, "at \(k)") }
+            last = a
+        }
+    }
+
     /// Waiting for a bolt sends it back. A blade that is already on its way only swats it.
     func testBoltsFlyBackToWhoeverThrewThem() {
         func meet(at distance: Float, first: Int) -> (g: Game, husk: Int) {

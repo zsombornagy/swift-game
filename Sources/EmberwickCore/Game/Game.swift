@@ -223,7 +223,12 @@ public final class Game {
         if player.hp <= 0 && phase == .playing { die() }
     }
 
-    func enter(_ p: Phase) { phase = p; phaseTicks = 0 }
+    func enter(_ p: Phase) {
+        phase = p
+        phaseTicks = 0
+        // Nobody sees when the button is let go meanwhile.
+        if p != .playing { player.charge = 0 }
+    }
     func play(_ s: Sound) { if soundQueue.count < 32 { soundQueue.append(s) } }
     public func drainSounds() -> [Sound] { defer { soundQueue.removeAll() }; return soundQueue }
     func showBanner(_ t: String, _ sub: String) { banner = (t, sub, 0) }
@@ -378,6 +383,8 @@ public final class Game {
         player.pos = p
         player.knock = .zero
         player.swing = 0
+        player.spinning = false
+        player.charge = 0
         player.roll = 0
         player.drinking = 0
         player.invulnerable = 120

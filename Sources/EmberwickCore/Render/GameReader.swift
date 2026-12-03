@@ -58,6 +58,7 @@ extension GameReader {
     var sun: (pos: Vec2, ground: Vec2) { game.sun }
     var swingProgress: Float { game.swingProgress }
     var swingAngle: Float { game.swingAngle }
+    var restAngle: Float { game.restAngle }
     var interactTarget: Game.Target? { game.interactTarget }
     func found(_ s: Shrine) -> Bool { game.found(s) }
 

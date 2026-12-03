@@ -112,7 +112,7 @@ With a free Apple ID, the app opens for seven days. Press Run again after that. 
 | Keys | Gamepad | |
 |---|---|---|
 | WASD or arrows | Left stick or D-pad | Move |
-| J or Space | X | Swing. Just as a bolt reaches you, that sends it back |
+| J or Space | X | Swing. Just as a bolt reaches you, that sends it back. Hold it until the blade glows and let go, to strike everyone around you |
 | K or Shift | B | Roll. Nothing can hurt you mid-roll |
 | Q | Y | Drink a healing potion. It takes a moment, and a hit interrupts it |
 | E | A | Talk, read, open |

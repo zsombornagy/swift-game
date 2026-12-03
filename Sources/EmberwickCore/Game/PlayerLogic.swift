@@ -15,6 +15,7 @@ extension Game {
         if pressed.contains(.attack) { player.attackBuffer = 10 }
 
         if !pressed.isDisjoint(with: [.interact, .confirm]), interact() { return }
+        updateCharge(held: input.held.contains(.attack), move)
 
         updateDrinking()
         if player.roll > 0 {
@@ -37,12 +38,14 @@ extension Game {
                 player.rollCooldown = Player.rollFrames + 14
                 player.invulnerable = max(player.invulnerable, Player.rollFrames - 2)
                 player.swing = 0
+                player.spinning = false
                 player.swingID += 1  // lets a thorned roll hit each foe once
                 play(.roll)
             } else if player.attackBuffer > 0 && player.swing <= 3 {
                 startSwing(move)
             }
-            let speed: Float = player.swing > 4 || player.drinking > 0 ? 0.55 : 1.35
+            // Holding the sword back slows down little by little, so that nobody stumbles who only presses a bit long.
+            let speed: Float = player.swing > 4 || player.drinking > 0 ? 0.55 : lerp(1.35, 0.85, min(1, Float(player.charge) / 14))
             player.moving = move.length > 0.15
             if player.moving {
                 world.slip(&player.pos, by: move * speed, half: Player.half)
@@ -89,43 +92,67 @@ extension Game {
         }
     }
 
-    private func startSwing(_ move: Vec2) {
+    /// Held for a while after a swing, the sword gathers light. Let go, it strikes everyone around.
+    private func updateCharge(held: Bool, _ move: Vec2) {
+        // A roll does not lose what was gathered. It only waits.
+        guard player.roll == 0, player.drinking == 0, player.swing == 0 else { return }
+        if held {
+            guard !player.charged else { return }
+            player.charge += 1
+            if player.charged {
+                play(.charged)
+                burst(player.body + Vec2(angle: restAngle, length: 20), "WYy", count: 8, speed: 1.2)
+            }
+        } else if player.charged {
+            startSwing(move, spinning: true)
+        } else {
+            player.charge = 0
+        }
+    }
+
+    /// Where the blade is held back, which is where the last swing ended and the next begins.
+    var restAngle: Float { player.aim.angle + player.swingSide * 1.25 }
+
+    private func startSwing(_ move: Vec2, spinning: Bool = false) {
         player.attackBuffer = 0
-        player.swing = Player.swingFrames
+        player.charge = 0
+        player.spinning = spinning
+        player.swing = player.swingLength
         player.swingID += 1
         player.swingSide = -player.swingSide
         if move.length > 0.15 { player.aim = move.normalized }
         player.facing = Facing(player.aim, current: player.facing)
-        play(.swing)
+        play(spinning ? .spin : .swing)
         if player.embers.contains(.autumn) {
-            projectiles.append(Projectile(kind: .flameWave, pos: player.body + player.aim * 18, vel: player.aim * 3.1,
-                                          life: 24, swing: player.swingID))
+            let waves = spinning ? 8 : 1
+            for k in 0..<waves {
+                let way = k == 0 ? player.aim : Vec2(angle: player.aim.angle + Float(k) / Float(waves) * 2 * .pi)
+                projectiles.append(Projectile(kind: .flameWave, pos: player.body + way * 18, vel: way * 3.1, life: 24, swing: player.swingID))
+            }
         }
     }
 
     /// 0 at the start of the swing, 1 at the end.
-    var swingProgress: Float { 1 - Float(player.swing) / Float(Player.swingFrames) }
-    var swingAngle: Float {
-        let eased = smoothstep(0, 0.65, swingProgress)
-        return player.aim.angle + player.swingSide * (eased * 2.5 - 1.25)
-    }
+    var swingProgress: Float { 1 - Float(player.swing) / Float(player.swingLength) }
+    var swingAngle: Float { player.swingAngle(at: swingProgress) }
 
     private func updateSwing() {
         player.swing -= 1
+        defer { if player.swing == 0 { player.spinning = false } }
         let p = swingProgress
         guard p > 0.1 && p < 0.75 else { return }
         for i in enemies.indices where enemies[i].lastSwing != player.swingID && enemies[i].state != .spawning {
             let d = enemies[i].body - player.body
-            let reach = Self.swordReach + enemies[i].kind.radius
-            guard d.length < reach, d.length < 12 || abs(angleDelta(d.angle, player.aim.angle)) < 1.35 else { continue }
-            hurt(enemy: i, damage: player.damage, from: player.body, swing: player.swingID)
+            let reach = player.reach + enemies[i].kind.radius
+            guard d.length < reach, d.length < 12 || inArc(d) else { continue }
+            hurt(enemy: i, damage: player.blow, from: player.body, swing: player.swingID)
         }
         for k in [Float(10), 20, 28] { cutGrass(at: player.pos + Vec2(angle: swingAngle, length: k)) }
         // Swatting a projectile out of the air always feels good. Waiting for it and then swinging sends it back.
         for i in projectiles.indices where !projectiles[i].friendly {
             let d = projectiles[i].pos - player.body
-            if d.length < Self.swordReach, abs(angleDelta(d.angle, player.aim.angle)) < 1.35 {
-                if p < Self.returnWindow { sendBack(i) } else {
+            if d.length < player.reach, inArc(d) {
+                if player.spinning || p < Self.returnWindow { sendBack(i) } else {
                     projectiles[i].life = 0
                     burst(projectiles[i].pos, "WYO", count: 6, speed: 1.4)
                     play(.clink)
@@ -133,6 +160,8 @@ extension Game {
             }
         }
     }
+
+    private func inArc(_ d: Vec2) -> Bool { player.spinning || abs(angleDelta(d.angle, player.aim.angle)) < 1.35 }
 
     private func sendBack(_ i: Int) {
         let p = projectiles[i], thrower = enemies.first { $0.id == p.from }
@@ -185,6 +214,8 @@ extension Game {
         player.hurtFlash = 8
         player.knock = (player.body - from).normalized * 3.6
         player.swing = 0
+        player.spinning = false
+        player.charge = 0
         player.drinking = 0
         stopForHit(5)
         play(.hurt)

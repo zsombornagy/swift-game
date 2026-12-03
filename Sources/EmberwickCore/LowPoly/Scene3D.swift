@@ -274,11 +274,16 @@ extension LowPolyRenderer {
             s.arms = (1.6, 1.6)
             s.nod = 0.7
         }
-        let swinging = p.swing > 0 && p.roll == 0 && p.holding == nil && p.drinking == 0
+        let ready = p.roll == 0 && p.holding == nil && p.drinking == 0, swinging = p.swing > 0 && ready, gathering = p.charge > 0 && ready && !swinging
         if swinging {
             s.arms = (0.4, 1.55)
             // The body turns into the blow.
-            body = at(foot).turned(yaw - p.swingSide * (smoothstep(0, 0.65, swingProgress) - 0.5) * 0.9)
+            let t = swingTime
+            let turn = p.spinning ? smoothstep(0, 0.8, t) * (0.9 + 2 * .pi) : smoothstep(0, 0.65, t) * 0.9
+            body = at(foot).turned(yaw - p.swingSide * (turn - 0.45))
+        } else if gathering {
+            s.arms = (0.4, 1.55)
+            body = at(foot).turned(yaw - p.swingSide * 0.45)
         }
         figures.pose = body
         figures.person(outfit, s)
@@ -295,7 +300,7 @@ extension LowPolyRenderer {
         figures.box(V3(-1, -3.4, -1), V3(1, -0.8, 1), Paint("y"))
         figures.glow = 0
         halo(hung(V3(0, -2, 0)), 11, Light.lantern, 0.22 * (1.15 - min(1, ambient.g) * 0.75))
-        if swinging { swing(foot) } else {
+        if swinging { swing(foot, p.swingAngle(at: swingTime)) } else if gathering { swing(foot, .pi / 2 - yaw + p.swingSide * 1.25) } else {
             figures.pose = body.moved(0.5, 8.2, -3.9).rolled(0.65)
             blade(from: -7, to: 8)
         }
@@ -309,12 +314,13 @@ extension LowPolyRenderer {
         figures.box(V3(-0.6, b - 1.8, -0.6), V3(0.6, b + 1.2, 0.6), Paint("b"))
     }
 
+    /// `swingProgress` between two steps.
+    private var swingTime: Float { clamp(1 - (Float(player.swing) + 1 - blend) / Float(player.swingLength), 0, 1) }
+
     /// The blade is exactly as long as the sword reaches, and goes round as the game says.
-    private func swing(_ foot: V3) {
-        let p = player, progress = clamp(1 - (Float(p.swing) + 1 - blend) / Float(Player.swingFrames), 0, 1)
-        func angle(_ t: Float) -> Float { p.aim.angle + p.swingSide * (smoothstep(0, 0.65, t) * 2.5 - 1.25) }
-        let a = angle(progress), dir = V3(cos(a), 0, sin(a)), side = V3(-sin(a), 0, cos(a)), hand = foot + V3(0, 9, 0)
-        let reach = Game.swordReach, steel = Paint(p.damage > 1 ? "i" : "s"), bright = Paint("W")
+    private func swing(_ foot: V3, _ a: Float) {
+        let p = player, dir = V3(cos(a), 0, sin(a)), side = V3(-sin(a), 0, cos(a)), hand = foot + V3(0, 9, 0)
+        let reach = p.reach, steel = Paint(p.damage > 1 ? "i" : "s"), bright = Paint("W")
         figures.pose = Pose()
         let root = hand + dir * 8, tip = hand + dir * (reach - 1), wide = side * 1.5, high = V3(0, 0.7, 0), end = hand + dir * (reach - 5)
         figures.quad(root + wide, root + high, end + high, end + wide, bright)
@@ -324,9 +330,21 @@ extension LowPolyRenderer {
         figures.quad(root + wide, root - wide, end - wide, end + wide, steel)
         figures.beam(hand + dir * 7.4 + side * 3.4, hand + dir * 7.4 - side * 3.4, 0.9, 0.9, Paint("O"))
         figures.beam(hand + dir * 3.6, hand + dir * 7, 0.7, 0.7, Paint("b"))
+        // Light climbs from the hilt to the tip while it is held back.
+        let gathered = p.spinning ? 1 : min(1, (Float(p.charge) - 1 + blend) / Float(Player.chargeFrames))
+        if p.charge > 0 || p.spinning {
+            let lit = hand + dir * lerp(8, reach - 1, gathered)
+            figures.glow = 1
+            figures.beam(root, lit, 1.9, 1.3, sides: 6, Paint("Y"))
+            figures.glow = 0
+            halo(lit, 5 + 8 * gathered, Light.lantern, 0.35 * gathered)
+            shine(lit + V3(0, 4, 3), 24 + 26 * gathered, Light.lantern, 1.1 * gathered)
+        }
         // A crescent hangs in the air behind it, and thins out.
-        guard progress > 0.08 else { return }
-        let fade = 1 - smoothstep(0.5, 0.95, progress), n = 14, span = min(2.1, progress * 4)
+        let progress = swingTime
+        guard p.swing > 0, progress > 0.08 else { return }
+        let fade = 1 - smoothstep(p.spinning ? 0.65 : 0.5, 0.95, progress), n = p.spinning ? 34 : 14
+        let span = p.spinning ? min(5.2, progress * 9) : min(2.1, progress * 4)
         glows.material = .light
         for k in 0..<n {
             let t0 = Float(k) / Float(n), t1 = Float(k + 1) / Float(n)

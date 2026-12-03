@@ -101,6 +101,9 @@ struct Particle: Sendable {
 struct Player: Sendable {
     static let half = Vec2(4, 3)
     static let swingFrames = 17
+    static let spinFrames = 26
+    /// How long the sword has to be held back, after the swing that comes first.
+    static let chargeFrames = 28
     static let rollFrames = 20
     static let drinkFrames = 40
     static let potionLimit = 5
@@ -126,6 +129,16 @@ struct Player: Sendable {
     var swingID = 0
     var swingSide: Float = 1
     var attackBuffer = 0
+    /// The swing that is out goes all the way round.
+    var spinning = false
+    /// Counts up while the sword is held back, and stays at `chargeFrames` until it is let go.
+    var charge = 0
+    var charged: Bool { charge >= Self.chargeFrames }
+    var swingLength: Int { spinning ? Self.spinFrames : Self.swingFrames }
+    /// How far the blade gets, from the middle of the body.
+    var reach: Float { spinning ? Game.swordReach + 8 : Game.swordReach }
+    /// What it does to whoever it hits. In the time that a spin takes, there could be five swings.
+    var blow: Int { spinning ? damage * 3 : damage }
 
     var roll = 0
     var rollCooldown = 0
@@ -134,6 +147,12 @@ struct Player: Sendable {
     var hurtFlash = 0
     /// The ember being held aloft while its description is read.
     var holding: Biome?
+
+    /// Where the blade is at `t`, 0 to 1. A spin ends where a swing would, one time round later.
+    func swingAngle(at t: Float) -> Float {
+        let eased = smoothstep(0, spinning ? 0.8 : 0.65, t)
+        return aim.angle + swingSide * (eased * (spinning ? 2.5 + 2 * .pi : 2.5) - 1.25)
+    }
 
     var body: Vec2 { Vec2(pos.x, pos.y - 8) }
     var lightRadius: Float { 62 + Float(embers.count) * 12 }

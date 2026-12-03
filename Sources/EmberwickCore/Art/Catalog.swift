@@ -120,6 +120,14 @@ public final class Catalog {
                 p.swing = max(0, Player.swingFrames - step)
             }
         }
+        hero("Holding the sword back, and the spin", "PixelRenderer.drawSword", size: 92, below: 34, looks: 4, steps: 80) { p, look, step in
+            p.facing = ways[look]
+            p.aim = p.facing.vector
+            p.swingSide = step < 44 ? 1 : -1
+            p.charge = step < 44 ? min(Player.chargeFrames, step + 1) : 0
+            p.spinning = step >= 44 && step < 44 + Player.spinFrames
+            p.swing = p.spinning ? Player.spinFrames - (step - 44) : 0
+        }
         hero("Rolling", "PixelRenderer.drawRoll", steps: Player.rollFrames) { p, _, step in
             p.roll = Player.rollFrames - step
             p.rollDir = Vec2(1, 0)

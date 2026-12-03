@@ -19,8 +19,8 @@ extension Game {
                 // A wave shares its swing's number, so only one of the two can connect. Up close that is the wave, as hard as the blade.
                 for j in enemies.indices where enemies[j].lastSwing != p.swing && enemies[j].state != .spawning {
                     if enemies[j].body.distance(to: p.pos) < enemies[j].kind.radius + p.radius {
-                        let near = enemies[j].body.distance(to: player.body) < Self.swordReach + enemies[j].kind.radius
-                        hurt(enemy: j, damage: near ? player.damage : p.damage, from: p.pos - p.vel * 4, swing: p.swing)
+                        let near = enemies[j].body.distance(to: player.body) < player.reach + enemies[j].kind.radius
+                        hurt(enemy: j, damage: near ? player.blow : p.damage, from: p.pos - p.vel * 4, swing: p.swing)
                     }
                 }
                 cutGrass(at: p.pos + Vec2(0, 8))

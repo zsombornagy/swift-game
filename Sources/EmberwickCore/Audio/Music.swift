@@ -1,11 +1,15 @@
 public enum Mood: CaseIterable, Sendable {
-    case title, village, wild, battle, boss
+    case title, village, autumn, fen, snow, battle, boss
+    /// The lands around the village. A theme may have one song for all of them, called "wild".
+    static let wilds: [Mood] = [.autumn, .fen, .snow]
     /// What themes call its song.
     var name: String {
         switch self {
         case .title: "title"
         case .village: "village"
-        case .wild: "wild"
+        case .autumn: "autumn"
+        case .fen: "fen"
+        case .snow: "snow"
         case .battle: "battle"
         case .boss: "boss"
         }
@@ -26,7 +30,7 @@ struct Music {
         let voice: TrackerSong.Instrument
         /// How many rows later the echo comes.
         let echo: Int
-        /// Bass and two voices above it (MIDI), from the bar they start in until the next ones do.
+        /// Bass and two voices above it (MIDI), from the bar they start in until the next ones do. A drone of 0 is none.
         let chords: [Int: (bass: Int, low: Int, high: Int)]
         /// Where the bass strikes in every bar. Without it, the bass is a drone.
         var pulse = ""
@@ -54,13 +58,33 @@ struct Music {
                 key: 79, scale: [0, 2, 4, 6, 7, 9, 11], voice: bell, echo: 3,
                 chords: [0: (43, 62, 66), 2: (43, 61, 64), 4: (40, 59, 66), 6: (45, 61, 64), 8: (43, 59, 66), 10: (47, 62, 66), 12: (40, 59, 64),
                          14: (38, 57, 62)])
-        case .wild:
+        case .autumn:
+            // Warm, with a reed as low as a voice and a drum like embers settling.
             return Sketch(bpm: 66, melody: [
                 "7-----8-", "7-------", "4-------", "........", "7---9---", "8-7-----", "5-------", "........",
                 "4---5-7-", "B-------", "A-9-8---", "7-------", "........", "3---4---", "1-------", "0-------"],
-                key: 69, scale: [0, 1, 3, 5, 7, 8, 10], voice: flute, echo: 6,
-                chords: [0: (45, 52, 64), 4: (46, 57, 65), 6: (45, 52, 60), 8: (41, 57, 64), 10: (46, 53, 62), 12: (43, 58, 62), 14: (45, 52, 64)],
+                key: 62, scale: [0, 2, 3, 5, 7, 9, 10], voice: reed, echo: 6,
+                chords: [0: (38, 57, 65), 4: (43, 59, 62), 6: (40, 55, 59), 8: (41, 57, 60), 10: (36, 55, 64), 12: (43, 55, 62), 14: (45, 57, 64),
+                         15: (38, 57, 65)],
                 drums: ["k.......", "........", "k.....k.", "........"])
+        case .fen:
+            // Half steps everywhere. The two voices of the choir creep past each other, and now and then something drips.
+            let hollow = TrackerSong.Instrument(name: "Hollow", wave: .pulse(0.5), volume: 7, attack: 170, ring: 3, hold: 25, vibrato: 24)
+            return Sketch(bpm: 54, melody: [
+                "5-----4-", "3-------", "........", "........", "8---7---", "5-------", "........", "1-0-----",
+                "........", "4---5---", "9-----8-", "........", "........", "3---2---", "1-------", "........"],
+                key: 76, scale: [0, 1, 3, 4, 6, 7, 9, 10], voice: hollow, echo: 7,
+                chords: [0: (40, 52, 58), 2: (40, 53, 58), 4: (40, 52, 59), 6: (41, 53, 59), 8: (41, 52, 60), 10: (40, 53, 59), 12: (39, 52, 58),
+                         14: (40, 52, 59)],
+                drums: ["......d.", "........", "..d.....", "........", "........"])
+        case .snow:
+            // Bare fifths and glass, with hardly any ground below.
+            let glass = TrackerSong.Instrument(name: "Glass", wave: .triangle, volume: 13, attack: 2, ring: 16)
+            return Sketch(bpm: 56, melody: [
+                "3-------", "5-------", "........", "........", "8-------", "7---4---", "........", "........",
+                "3---1---", "........", "6-------", "5-------", "........", "........", "4---3---", "........"],
+                key: 86, scale: [0, 2, 6, 7, 11], voice: glass, echo: 5,
+                chords: [0: (50, 62, 69), 4: (0, 64, 71), 6: (0, 61, 68), 8: (45, 57, 64), 10: (0, 64, 71), 12: (0, 62, 69), 14: (0, 61, 68)])
         case .battle:
             return Sketch(bpm: 112, melody: [
                 "7--8--7", "-------", "5--4---", ".......", "7--8-A-", "9------", "8--7--5", "4------"],
@@ -90,6 +114,9 @@ struct Music {
             .init(name: "Snare", wave: .noise, volume: 9, attack: 1, drum: (5000, 2200, 110)),
             .init(name: "Hat", wave: .noise, volume: 4, attack: 1, drum: (15000, 12000, 34)),
         ]
+        if s.drums.contains(where: { $0.contains("d") }) {
+            song.instruments.append(.init(name: "Drip", wave: .triangle, volume: 5, attack: 1, drum: (700, 1500, 70)))
+        }
         // All bars in a row, because an echo may reach into the next one.
         var cells = [Cell](repeating: Cell(), count: total * TrackerSong.channels)
         func put(_ row: Int, _ channel: Int, _ c: Cell) { cells[row % total * TrackerSong.channels + channel] = c }
@@ -100,7 +127,7 @@ struct Music {
             if let c = chord {
                 put(start, 4, Cell(note: c.low, instrument: 1))
                 put(start, 5, Cell(note: c.high, instrument: 1))
-                if !driven { put(start, 2, Cell(note: c.bass, instrument: 2)) }
+                if !driven { put(start, 2, Cell(note: c.bass > 0 ? c.bass : Cell.off, instrument: 2)) }
             }
             for (k, mark) in text.enumerated() {
                 let row = start + k * 2
@@ -121,6 +148,7 @@ struct Music {
                 case "k": put(row, 3, Cell(note: 60, instrument: 3))
                 case "s": put(row, 3, Cell(note: 60, instrument: 4))
                 case "h": put(row, 3, Cell(note: 60, instrument: 5))
+                case "d": put(row, 3, Cell(note: 60, instrument: 6))
                 default: break
                 }
             }
@@ -132,7 +160,7 @@ struct Music {
 
     private static let songs: [Mood: TrackerSong] = {
         var out: [Mood: TrackerSong] = [:]
-        for m in Mood.allCases { out[m] = Theme.current.songs[m] ?? original(m) }
+        for m in Mood.allCases { out[m] = Theme.current.song(m) ?? original(m) }
         return out
     }()
 

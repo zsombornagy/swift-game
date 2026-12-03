@@ -132,7 +132,7 @@ Animations play next to the editor while you work. You can also export a PNG, dr
 | | |
 |---|---|
 | ![The color editor, with the Cinderwood turned pink](docs/studio-colors.png) | ![The tracker playing the boss song](docs/studio-music.png) |
-| **Colors.** Change one, or shift them all at once, and see any land at any time of day. | **Music.** A six-channel tracker with editable instruments. The game's five songs are in it, ready to be taken apart. |
+| **Colors.** Change one, or shift them all at once, and see any land at any time of day. | **Music.** A six-channel tracker with editable instruments. The game's seven songs are in it, ready to be taken apart. |
 
 The result is a theme: one small text file with only what is different. Themes can be layered, so an artist and a
 musician can each send theirs, and the title screen names them both. This is
@@ -182,7 +182,7 @@ kinds per land, growing in patches. Boulders are cut by random planes, and each 
 Bridges are built from the wood of their land, with rope in the Cinderwood, moss in the fen and snow on the rails in Rimefell.
 The ground is coloured per pixel from noise-warped tile boundaries, which is why the coastlines do not look like a grid.
 
-**A synthesizer.** Pulse, triangle and noise voices with an echo, plus a small tracker with five songs that follow the
+**A synthesizer.** Pulse, triangle and noise voices with an echo, plus a small tracker with seven songs that follow the
 action. They are sparse and a little strange: bells and a flute over long open chords, in old scales, and fights in 7/8 and 5/4.
 
 **A world generator.** Every seed gives an island with a village, three biomes, three walled shrines, hidden potion sellers and bridged paths

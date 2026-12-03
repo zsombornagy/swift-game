@@ -9,6 +9,10 @@ public struct Theme {
     private(set) var water: [String: RGB] = [:]
     private(set) var sprites: [String: Sprite] = [:]
     private(set) var songs: [Mood: TrackerSong] = [:]
+    /// For the lands around the village that have none of their own.
+    private var wild: TrackerSong?
+
+    func song(_ m: Mood) -> TrackerSong? { songs[m] ?? (Mood.wilds.contains(m) ? wild : nil) }
     /// What could not be used, in words for the person who made the file.
     public private(set) var problems: [String] = []
 
@@ -88,15 +92,16 @@ public struct Theme {
             guard w.count == 2 else { return complain(head, w[0] + " needs a name") }
             if w[0] == "sprite" { readSprite(w[1], head, rest) } else { readGlow(w[1], head, rest) }
         case "song":
-            guard w.count == 2, let mood = Mood.allCases.first(where: { $0.name == w[1] }) else {
-                return complain(head, "a song has to be one of title, village, wild, battle and boss")
+            let mood = Mood.allCases.first { $0.name == w.last }
+            guard w.count == 2, mood != nil || w[1] == "wild" else {
+                return complain(head, "a song has to be one of title, village, autumn, fen, snow, wild, battle and boss")
             }
             var song = TrackerSong()
             for line in rest {
                 if let problem = song.read(line.text) { return complain(line, problem) }
             }
             if let problem = song.problem { return complain(head, problem) }
-            songs[mood] = song
+            if let mood { songs[mood] = song } else { wild = song }
         default:
             for line in block { readSetting(line) }
         }

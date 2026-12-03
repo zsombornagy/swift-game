@@ -5,7 +5,7 @@ import { textAt, giveText } from "./load.js";
 import { CHANNELS, EMPTY, MAX_INSTRUMENTS, MAX_ORDER, MAX_PATTERNS, OFF, SONGS, WAVES, newInstrument, writeSong } from "./theme.js";
 
 const SAMPLE_RATE = 44100, CHUNK = 512, LEAD = 0.07;
-const WHEN = { title: "on the title screen", village: "in the village", wild: "out in the wild", battle: "when monsters attack", boss: "against the Hollow King" };
+const WHEN = { title: "on the title screen", village: "in the village", autumn: "in the Cinderwood", fen: "in Mirefen", snow: "in Rimefell", battle: "when monsters attack", boss: "against the Hollow King" };
 const NOTES = ["C-", "C#", "D-", "D#", "E-", "F-", "F#", "G-", "G#", "A-", "A#", "B-"];
 const HEX = "0123456789ABCDEF";
 // Semitones above the C of the chosen octave. Places on the keyboard, whatever is printed on the keys.

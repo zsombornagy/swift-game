@@ -190,7 +190,7 @@ extension Game {
         play(.confirm)
         enter(.playing)
         guard hasSave else { return showBanner(Biome.meadow.name, "Find the elder by the Great Lantern") }
-        lastBiome = world.biome(Tile(player.pos))
+        arrive(in: world.biome(Tile(player.pos)))
         // It may be far from the village, so the camera does not travel there.
         snapCamera()
         showBanner(lastBiome.name, "Your lantern still burns")

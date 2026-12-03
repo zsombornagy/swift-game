@@ -57,7 +57,7 @@ final class ThemeTests: XCTestCase {
             "color K 12345", "color . 123456", "color ~ 123456", "color", "hello there", "sprite", "sprite a", "sprite a\nKK\nK", "sprite a\n~~",
             "sprite a\n00", "glow a\n**", "sprite a\nKK\n\nglow a\n*", "song", "song dance", "song wild", "song wild\nbpm 0", "song wild\npattern 2",
             "song wild\npattern 1\n.....", "song wild\nrows 4\norder 2\npattern 1", "song wild\ninstrument 1 A pulse25 volume=x",
-            "song wild\ninstrument 1 A square", "song wild\ninstrument 1 A pulse25 =", "color é 123456", "song wild\nrows 99999999999999999999",
+            "song fen\ninstrument 1 A square", "song wild\ninstrument 1 A pulse25 =", "color é 123456", "song wild\nrows 99999999999999999999",
             "song wild\nrows 4\norder 1\npattern 1\n" + String(repeating: "C-41. ..... ..... ..... ..... .....\n", count: 4),
         ]
         for text in bad { XCTAssertEqual(theme(text).problems.count, 1, text) }
@@ -90,7 +90,7 @@ final class ThemeTests: XCTestCase {
     private func song(_ text: String) throws -> TrackerSong {
         let t = theme("song wild\n" + text)
         XCTAssertEqual(t.problems, [])
-        return try XCTUnwrap(t.songs[.wild])
+        return try XCTUnwrap(t.song(.fen))
     }
 
     /// A note lasts until the next one on its channel, also across patterns.

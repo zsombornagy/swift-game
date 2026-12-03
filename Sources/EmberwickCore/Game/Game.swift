@@ -67,6 +67,9 @@ public final class Game {
     /// How much of the sky is shut out here, 0 to 1. Only affects how things look.
     var gloom: Float = 0
     var lastBiome = Biome.meadow
+    /// The land whose song plays, and for how long the player has been in another.
+    private var songLand = Biome.meadow, songLandAge = 0
+    static let songPatience = 240
     /// What the map shows, and where the player last looked around.
     var explored: Grid<Bool>
     var exploredFrom: Tile?
@@ -235,6 +238,7 @@ public final class Game {
             lastBiome = b
             showBanner(b.name, "")
         }
+        updateSongLand()
         if player.hp <= 0 && phase == .playing { die() }
     }
 
@@ -257,7 +261,25 @@ public final class Game {
         }
         if bossActive { return .boss }
         if activeShrine != nil { return .battle }
-        return lastBiome == .meadow ? .village : .wild
+        switch songLand {
+        case .meadow: return .village
+        case .autumn: return .autumn
+        case .fen: return .fen
+        case .snow: return .snow
+        }
+    }
+
+    /// Without this, a walk along a border would start the songs over and over.
+    private func updateSongLand() {
+        songLandAge = lastBiome == songLand ? 0 : songLandAge + 1
+        if songLandAge >= Self.songPatience { songLand = lastBiome }
+    }
+
+    /// Somewhere else all at once, so that the music follows at once.
+    func arrive(in b: Biome) {
+        lastBiome = b
+        songLand = b
+        songLandAge = 0
     }
 
     /// In a crowd, blows land in almost every step. Stopping for each would turn the fight into a slide show.
@@ -340,7 +362,7 @@ public final class Game {
 
     private func respawn() {
         resume(at: villageRespawn)
-        lastBiome = .meadow
+        arrive(in: .meadow)
         showBanner("The lantern calls you back", droppedCoins > 0 ? "Your \(droppedCoins) glimmers lie where you fell" : "")
     }
 

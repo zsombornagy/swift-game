@@ -75,7 +75,7 @@ final class PresentationTests: XCTestCase {
 
     func testSynthStaysInRange() {
         var synth = Synth()
-        for mood in [Mood.title, .village, .wild, .battle, .boss] {
+        for mood in Mood.allCases {
             synth.setMood(mood)
             for s in Sound.allCases { synth.trigger(s) }
             let out = synth.render(Synth.sampleRate * 2)
@@ -85,10 +85,29 @@ final class PresentationTests: XCTestCase {
         }
     }
 
+    func testEveryLandHasItsSong() {
+        let g = Game(seed: 7, size: smallIsland)
+        g.enter(.playing)
+        XCTAssertEqual(g.mood, .village)
+        func stand(_ b: Biome, _ steps: Int) {
+            g.player.pos = g.world.shrines.first { $0.biome == b }.map { $0.center.center + $0.gate * (Shrine.wallOuter + 24) } ?? g.villageRespawn
+            for _ in 0..<steps { g.player.hp = 8; g.enemies = []; g.update(Input()) }
+        }
+        for (b, m) in [(Biome.autumn, Mood.autumn), (.fen, .fen), (.snow, .snow)] {
+            stand(b, Game.songPatience - 10)
+            XCTAssertNotEqual(g.mood, m, "it waits, in case they turn around")
+            stand(b, 20)
+            XCTAssertEqual(g.mood, m)
+        }
+        // Back and forth across a border, the song goes on.
+        for _ in 0..<5 { stand(.meadow, 100); stand(.snow, 100) }
+        XCTAssertEqual(g.mood, .snow)
+    }
+
     /// Out in the wild a chord lasts for many seconds. It must not go on under a fight, nor stop with a click.
     func testLongNotesDieAwayWhenTheSongChanges() {
         var synth = Synth()
-        synth.setMood(.wild)
+        synth.setMood(.autumn)
         _ = synth.render(Synth.sampleRate * 5)
         synth.music.stopped = true
         func loudness(_ out: [Float]) -> Float { out.map(abs).max()! }

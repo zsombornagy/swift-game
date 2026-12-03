@@ -63,7 +63,7 @@ extension Game {
         resume(at: p)
         dialogue = nil
         pickups.removeAll { !$0.lasts || $0.isEmber }
-        lastBiome = world.biome(Tile(p))
+        arrive(in: world.biome(Tile(p)))
         showBanner(name, "")
     }
 

@@ -3,7 +3,8 @@
 
 export const DRAFT = "emberwick-draft";
 export const GLOW = 256;
-export const SONGS = ["title", "village", "wild", "battle", "boss"];
+export const SONGS = ["title", "village", "autumn", "fen", "snow", "battle", "boss"];
+const WILDS = ["autumn", "fen", "snow"];
 export const EMPTY = ".....", OFF = "==...";
 // As in Tracker.swift. Tests/studio.test.mjs checks that the game agrees.
 export const CHANNELS = 6, MAX_PATTERNS = 99, MAX_ORDER = 256, MAX_INSTRUMENTS = 15;
@@ -55,6 +56,10 @@ export function parseTheme(text) {
       }
     }
   }
+  // One song for all the lands around the village that have none of their own.
+  const wild = theme.songs.get("wild");
+  theme.songs.delete("wild");
+  if (wild) for (const land of WILDS) if (!theme.songs.has(land)) theme.songs.set(land, wild);
   return theme;
 }
 

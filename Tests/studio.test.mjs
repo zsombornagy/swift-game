@@ -47,6 +47,11 @@ test("the themes on offer work", async () => {
   }
 });
 
+test("one song can serve all the lands around the village", () => {
+  const { songs } = parseTheme("song fen\nbpm 90\n\nsong wild\nbpm 70");
+  assert.deepEqual([...songs].map(([name, s]) => [name, s.bpm]).sort(), [["autumn", 70], ["fen", 90], ["snow", 70]]);
+});
+
 test("the tracker has the limits of the game", () => {
   const pattern = () => Array.from({ length: 4 }, () => Array(CHANNELS).fill(EMPTY));
   const waves = Object.keys(WAVES);

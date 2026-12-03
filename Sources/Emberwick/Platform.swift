@@ -105,6 +105,7 @@ final class Platform {
                 if code == SDL_SCANCODE_N { synth.muted.toggle() }
             case SDL_CONTROLLERBUTTONDOWN:
                 for (k, b) in Self.padButtons where k.rawValue == Int32(e.cbutton.button) { tapped.insert(b) }
+                if Int32(e.cbutton.button) == SDL_CONTROLLER_BUTTON_RIGHTSHOULDER.rawValue { swaps.toggle() }
             case SDL_CONTROLLERDEVICEADDED where pad == nil:
                 pad = SDL_GameControllerOpen(e.cdevice.which)
             case SDL_CONTROLLERDEVICEREMOVED:
@@ -134,6 +135,10 @@ final class Platform {
             let x = Float(SDL_GameControllerGetAxis(pad, SDL_CONTROLLER_AXIS_LEFTX)) / 32767
             let y = Float(SDL_GameControllerGetAxis(pad, SDL_CONTROLLER_AXIS_LEFTY)) / 32767
             if Vec2(x, y).length > 0.25 { out.move = Vec2(x, y) }
+            func down(_ b: SDL_GameControllerButton) -> Float { Float(SDL_GameControllerGetButton(pad, b)) }
+            let cross = Vec2(down(SDL_CONTROLLER_BUTTON_DPAD_RIGHT) - down(SDL_CONTROLLER_BUTTON_DPAD_LEFT),
+                             down(SDL_CONTROLLER_BUTTON_DPAD_DOWN) - down(SDL_CONTROLLER_BUTTON_DPAD_UP))
+            if cross.length > 0 { out.move = cross }
             for (k, b) in Self.padButtons where SDL_GameControllerGetButton(pad, k) != 0 { out.held.insert(b) }
         }
         out.held.formUnion(tapped)

@@ -38,11 +38,16 @@ const MOVES = {
   KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1],
 };
 const PAD = { 0: INTERACT, 1: ROLL, 2: ATTACK, 3: DRINK, 8: MAP, 9: PAUSE };
+const PAD_MOVES = { 12: [0, -1], 13: [0, 1], 14: [-1, 0], 15: [1, 0] };
+const PAD_LOOK = 5; // the right shoulder button
 
 const down = new Set();
 let tapped = 0; // presses since the last step, so that a quick tap is never lost
 let muted = false;
 let swaps = false; // the key that changes the look went down
+let padHeld = new Set(); // buttons of the gamepad in the last step
+let touched = false; // a key or button of the game went down
+let waiting = false; // nothing counts until everything is let go
 
 addEventListener("keydown", (e) => {
   startAudio();
@@ -51,6 +56,7 @@ addEventListener("keydown", (e) => {
   if (e.repeat) return;
   down.add(e.code);
   tapped |= KEYS[e.code] ?? 0;
+  if (e.code in KEYS) touched = true;
   if (e.code === "KeyN") { muted = !muted; if (volume) volume.gain.value = muted ? 0 : 1; }
   if (e.code === "KeyV") swaps = !swaps;
   if (e.code === "KeyF") {
@@ -61,6 +67,14 @@ addEventListener("keydown", (e) => {
 addEventListener("keyup", (e) => down.delete(e.code));
 addEventListener("blur", () => down.clear());
 addEventListener("pointerdown", () => startAudio());
+// On a touch screen, only this one counts as a click.
+addEventListener("pointerup", () => startAudio());
+
+/** A gamepad whose buttons the browser knows, or else one that has enough of them. Most of those have the usual layout too. */
+function findPad() {
+  const pads = [...navigator.getGamepads?.() ?? []].filter((p) => p?.connected);
+  return pads.find((p) => p.mapping === "standard") ?? pads.find((p) => p.axes.length >= 2 && p.buttons.length >= 10);
+}
 
 function readInput() {
   let x = 0, y = 0, held = tapped;
@@ -72,10 +86,25 @@ function readInput() {
   }
   x = Math.sign(x);
   y = Math.sign(y);
-  const pad = navigator.getGamepads?.().find((p) => p?.mapping === "standard");
+  const pad = findPad(), pressed = new Set();
   if (pad) {
     if (Math.hypot(pad.axes[0], pad.axes[1]) > 0.25) [x, y] = pad.axes;
-    for (const [button, bit] of Object.entries(PAD)) if (pad.buttons[button]?.pressed) held |= bit;
+    pad.buttons.forEach((b, i) => { if (b.pressed) pressed.add(i); });
+    for (const [button, bit] of Object.entries(PAD)) if (pressed.has(Number(button))) held |= bit;
+    if (pad.mapping === "standard") {
+      const moves = Object.entries(PAD_MOVES).filter(([button]) => pressed.has(Number(button)));
+      if (moves.length) [x, y] = [0, 1].map((k) => moves.reduce((sum, [, move]) => sum + move[k], 0));
+    }
+    if ([...pressed].some((b) => !padHeld.has(b))) {
+      touched = true;
+      askForSound();
+    }
+    if (pressed.has(PAD_LOOK) && !padHeld.has(PAD_LOOK)) swaps = !swaps;
+  }
+  padHeld = pressed;
+  if (waiting) {
+    waiting = held !== 0 || pressed.size > 0;
+    return [0, 0, 0];
   }
   return [x, y, held];
 }
@@ -92,6 +121,20 @@ function startAudio() {
     volume.connect(audio.destination);
   }
   if (audio.state === "suspended") audio.resume();
+}
+
+let asked = false;
+
+/** Some browsers do not count a gamepad, so somebody who only uses that would never hear anything. */
+function askForSound() {
+  if (asked || muted || audio?.state === "running") return;
+  asked = true;
+  startAudio();
+  setTimeout(() => {
+    if (audio.state === "running") return;
+    say("Click or tap the page once to turn on the sound.");
+    audio.addEventListener("statechange", () => { if (audio.state === "running") hush(); }, { once: true });
+  }, 500);
 }
 
 function pumpAudio(game) {
@@ -236,8 +279,10 @@ function say(text) {
   note.textContent = text;
   note.classList.add("shown");
   clearTimeout(noteTimer);
-  noteTimer = setTimeout(() => note.classList.remove("shown"), 10_000);
+  noteTimer = setTimeout(hush, 10_000);
 }
+
+function hush() { document.getElementById("note").classList.remove("shown"); }
 
 function fail(error) {
   console.error(error);
@@ -253,16 +298,23 @@ try {
   const noKeyboard = matchMedia("(hover: none) and (pointer: coarse)").matches;
   const seed = Number.parseInt(options.get("seed") ?? "", 10);
   const size = Number.parseInt(options.get("size") ?? "", 10) || 0;
-  const demo = options.has("demo") || noKeyboard;
+  let demo = options.has("demo") || noKeyboard;
   const startNew = () => game.start(Number.isFinite(seed) ? seed : 1 + Math.floor(Math.random() * 999_999), size, demo ? 1 : 0);
-  // The autopilot's journeys are not worth keeping, and must not replace the player's.
-  const saved = demo ? "" : readSave();
-  if (!saved || !game.resume(giveText(game, saved))) startNew();
-  message.textContent = "Emberwick needs a keyboard or gamepad. Here is the autopilot playing it.";
-  message.hidden = !noKeyboard;
+  /** Why there is only pixel art, if that is so. */
+  let no3D = "";
+  const open = () => {
+    // The autopilot's journeys are not worth keeping, and must not replace the player's.
+    const saved = demo ? "" : readSave();
+    if (!saved || !game.resume(giveText(game, saved))) startNew();
+    if (options.has("cheats")) game.allowCheats();
+    game.savesItself(!demo && canSave() ? 1 : 0);
+    if (!no3D) game.offerLooks(options.has("3d") || !demo && readLook() === "3d" ? 1 : 0);
+  };
+  open();
+  message.textContent = "Emberwick needs a keyboard or gamepad. Here is the autopilot playing it. Connect one and press a button to play yourself.";
+  message.hidden = !demo || options.has("demo");
 
   if (options.has("cheats")) {
-    game.allowCheats();
     addEventListener("keydown", (e) => {
       const digit = /^Digit(\d)$/.exec(e.code);
       if (digit && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) game.cheat(Number(digit[1]));
@@ -270,13 +322,9 @@ try {
   }
 
   // Closing the tab or switching to another app may be the last that is heard of the player.
-  if (!demo) document.addEventListener("visibilitychange", () => { if (document.hidden) writeSave(game, true); });
+  document.addEventListener("visibilitychange", () => { if (!demo && document.hidden) writeSave(game, true); });
 
-  game.savesItself(!demo && canSave() ? 1 : 0);
-  game.offerLooks(options.has("3d") || !demo && readLook() === "3d" ? 1 : 0);
   let layers, scale, fitted = "", scene, shown = 0;
-  /** Why there is only pixel art, if that is so. */
-  let no3D = "";
   const startScene = () => {
     try {
       scene = openScene(game);
@@ -306,6 +354,17 @@ try {
           fitted = "";
         }
       }
+      if (demo && touched && !options.has("demo")) {
+        // Somebody on a phone has connected something to play with. The press that says so does nothing else.
+        demo = false;
+        waiting = true;
+        swaps = false;
+        tapped = 0;
+        message.hidden = true;
+        open();
+        fitted = "";
+      }
+      touched = false;
       if (!demo) writeSave(game, false);
       pumpAudio(game);
       const size = windowSize();
@@ -321,7 +380,7 @@ try {
           startScene();
           if (scene) {
             game.offerLooks(1);
-            document.getElementById("note").classList.remove("shown");
+            hush();
           } else say(`Low-poly 3D does not work here: ${no3D}.`);
         } else game.changeLook();
         // Where there is only pixel art, the choice made before stays as it was.

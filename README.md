@@ -50,7 +50,7 @@ Opening `index.html` directly does not work in most browsers, which refuse to lo
 
 Add [`?demo`](https://zsombornagy.github.io/swift-game/?demo) to the address to watch the autopilot, or `?seed=1234` for a particular island
 (and `&size=112` for a small one). `?3d` starts in 3D. You need a keyboard or a
-gamepad; on a phone the page shows the autopilot playing.
+gamepad. On a phone the page shows the autopilot playing, until you connect one and press a button.
 
 <details>
 <summary>Rebuilding the web version</summary>
@@ -99,7 +99,7 @@ On Debian 13 the equivalent is `sudo apt install swiftlang libsdl2-dev pkg-confi
 
 | Keys | Gamepad | |
 |---|---|---|
-| WASD or arrows | Left stick | Move |
+| WASD or arrows | Left stick or D-pad | Move |
 | J or Space | X | Swing. It can also knock projectiles out of the air |
 | K or Shift | B | Roll. Nothing can hurt you mid-roll |
 | Q | Y | Drink a healing potion. It takes a moment, and a hit interrupts it |
@@ -107,7 +107,7 @@ On Debian 13 the equivalent is `sudo apt install swiftlang libsdl2-dev pkg-confi
 | M or Tab | Back | Map |
 | Esc | Start | Pause |
 | F / N | | Fullscreen / mute |
-| V | | Pixel art / low-poly 3D |
+| V | Right shoulder button | Pixel art / low-poly 3D |
 
 ```sh
 swift run -c release Emberwick --demo       # watch the autopilot play

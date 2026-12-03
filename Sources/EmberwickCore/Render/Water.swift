@@ -12,6 +12,11 @@ struct Water {
         ("murky1", RGB(0.42, 0.52, 0.34)), ("murky2", RGB(0.24, 0.39, 0.34)), ("murky3", RGB(0.14, 0.26, 0.28)),
         ("icy1", RGB(0.68, 0.87, 0.92)), ("icy2", RGB(0.38, 0.63, 0.80)), ("icy3", RGB(0.22, 0.43, 0.66)),
     ]
+    /// The same, as a theme has them. Both looks take their water from here.
+    static func stops(_ theme: Theme) -> (clear: [RGB], murky: [RGB], icy: [RGB]) {
+        let c = colors.map { theme.water[$0.name] ?? $0.color }
+        return (Array(c[0..<3]), Array(c[3..<6]), Array(c[6..<9]))
+    }
     private static let steps = 7
     static let maxDepth = 24
 
@@ -42,10 +47,10 @@ struct Water {
                 return RGB.mix(stops[i], stops[i + 1], t - Float(i)).simd * 255
             }
         }
-        let colors = Self.colors.map { c in Theme.current.water[c.name] ?? c.color }
-        clear = ramp(Array(colors[0..<3]))
-        murky = ramp(Array(colors[3..<6]))
-        icy = ramp(Array(colors[6..<9]))
+        let stops = Self.stops(Theme.current)
+        clear = ramp(stops.clear)
+        murky = ramp(stops.murky)
+        icy = ramp(stops.icy)
     }
 
     mutating func begin(tick: Int, sky: Sky) {

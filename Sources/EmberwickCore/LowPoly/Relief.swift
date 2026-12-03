@@ -150,15 +150,14 @@ struct GroundBuilder {
     /// Shallow water is clear and pale, and deep water is dark.
     private func surface(_ i: Int, _ j: Int, _ water: inout Mesh) {
         water.material = .water
-        let murky = world.biome(Tile(i >> 1, j >> 1))
+        let land = world.biome(Tile(i >> 1, j >> 1))
         let sea = world.contains(Tile(i >> 1, j >> 1)) ? world.sea[Tile(i >> 1, j >> 1)] : true
-        let ramp = Self.waters[sea ? 0 : murky.rawValue]
         func put(_ di: Int, _ dj: Int) {
             let x = Float(i + di) * Self.step, z = Float(j + dj) * Self.step
             let d = relief.depth(x, z), t = smoothstep(0.4, 5, d)
             // Triangles with corners all over the place glint better than a grid does.
             let jx = (noise.cell(i + di + 500, j + dj) - 0.5) * 4, jz = (noise.cell(i + di, j + dj + 500) - 0.5) * 4
-            water.corner(V3(x + jx, Self.waterLevel, z + jz), ramp.0.mixed(ramp.1, t), alpha: lerp(0.62, 0.96, t), last: 1 - smoothstep(0.45, 2.4, d))
+            water.corner(V3(x + jx, Self.waterLevel, z + jz), Self.waters.color(land, sea: sea, deep: t), alpha: lerp(0.62, 0.96, t), last: 1 - smoothstep(0.45, 2.4, d))
         }
         if (i + j) & 1 == 0 {
             put(0, 0); put(0, 1); put(1, 1)
@@ -168,8 +167,25 @@ struct GroundBuilder {
             put(1, 0); put(0, 1); put(1, 1)
         }
     }
-    private static let waters: [(Paint, Paint)] = [
-        (Paint("C").mixed(Paint("c"), 0.5), Paint("1")), (Paint("C").mixed(Paint("c"), 0.6), Paint("1")),
-        (Paint("D").mixed(Paint("q"), 0.4), Paint("m").mixed(Paint("g"), 0.4)), (Paint("i").mixed(Paint("C"), 0.5), Paint("c").mixed(Paint("1"), 0.4)),
-    ]
+    /// From the shore outward.
+    struct Waters {
+        private let clear: [Paint], murky: [Paint], icy: [Paint]
+
+        init(_ theme: Theme) {
+            let stops = Water.stops(theme)
+            clear = stops.clear.map { Paint($0) }
+            murky = stops.murky.map { Paint($0) }
+            icy = stops.icy.map { Paint($0) }
+        }
+
+        func color(_ land: Biome, sea: Bool, deep t: Float) -> Paint {
+            let c: [Paint] = switch land {
+            case .fen where !sea: murky
+            case .snow where !sea: icy
+            case .meadow, .autumn, .fen, .snow: clear
+            }
+            return t < 0.5 ? c[0].mixed(c[1], t * 2) : c[1].mixed(c[2], t * 2 - 1)
+        }
+    }
+    private static let waters = Waters(Theme.current)
 }

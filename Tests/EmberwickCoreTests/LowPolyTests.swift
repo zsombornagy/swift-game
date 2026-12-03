@@ -57,6 +57,21 @@ final class LowPolyTests: XCTestCase {
         XCTAssertLessThan(most, 300, "land that is far away should be forgotten")
     }
 
+    /// All nine water colors of a theme reach the 3D water, each in its place.
+    func testWaterFollowsTheTheme() {
+        let names = Water.colors.map(\.name)
+        let theme = Theme(Array(names.enumerated().map { "color \($0.element) 0000\($0.offset + 10)" }.joined(separator: "\n").utf8))
+        XCTAssertEqual(theme.problems, [])
+        let waters = GroundBuilder.Waters(theme)
+        for (k, (land, sea)) in [(Biome.meadow, false), (.fen, false), (.snow, false)].enumerated() {
+            for (i, t) in [Float(0), 0.5, 1].enumerated() {
+                let b = Int(waters.color(land, sea: sea, deep: t).b.rounded())
+                XCTAssertEqual(b, Int("\(k * 3 + i + 10)", radix: 16), names[k * 3 + i])
+            }
+        }
+        XCTAssertEqual(waters.color(.fen, sea: true, deep: 0), waters.color(.meadow, sea: false, deep: 0), "the sea is clear everywhere")
+    }
+
     /// The platforms read vertices by these offsets.
     func testVertexLayout() {
         XCTAssertEqual(MemoryLayout<Vertex>.stride, 32)

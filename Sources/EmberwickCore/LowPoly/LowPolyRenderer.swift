@@ -12,12 +12,16 @@ public final class LowPolyRenderer: GameReader {
         /// Into the shadow map, seen from the sun.
         case shadow = 0
         case solid = 1
-        /// Only where something is in front: the player and the king stay visible behind a tree or a house.
-        case outline = 2
+        /// The same, without what has turned to glass.
+        case cut = 2
+        /// How near the glass is, and nothing to see yet. From here on, everything is blended with what is there.
+        case veil = 3
+        /// The glass itself. From here on, nothing hides what comes later.
+        case glass = 4
         /// Adds to what is there, or covers it thinly.
-        case clear = 3
+        case clear = 5
         /// The same, but in front of everything.
-        case sign = 4
+        case sign = 6
     }
     public struct Draw { public let pass: Pass, slot: Int, first: Int, count: Int }
 
@@ -45,9 +49,8 @@ public final class LowPolyRenderer: GameReader {
 
     struct Lamp { var at: V3, radius: Float, color: RGB, strength: Float }
     var lamps: [Lamp] = []
-    /// People and monsters. The outline of those from `outlinedFrom` on shows through things.
+    /// People and monsters.
     var figures = Mesh()
-    var outlinedFrom = 0
     /// What else moves and throws a shadow.
     var things = Mesh()
     /// Flames, sparks and smoke, which do not.
@@ -97,6 +100,7 @@ public final class LowPolyRenderer: GameReader {
             w.seen = steps
             walkers[e.id] = w
         }
+        openWindows()
         if steps % 64 == 0 { walkers = walkers.filter { $0.value.seen == steps } }
         playerYaw.from = playerYaw.to
         playerYaw.to += angleDelta(Self.yaw(player.roll > 0 ? player.rollDir : player.aim), playerYaw.to) * 0.35
@@ -126,6 +130,7 @@ public final class LowPolyRenderer: GameReader {
         let aspect = Float(width) / Float(max(1, height)), tall = Float(height) / Float(max(1, zoom)) * 0.94
         let distance = tall / 2 / Self.lens
         let area = footprint(distance: distance, aspect: aspect)
+        placeWindows()
         showLand(area)
         addFigures()
         addPickups()
@@ -194,6 +199,7 @@ public final class LowPolyRenderer: GameReader {
         let mx = ((area.west + area.east) / 2 / tx).rounded() * tx, mz = ((area.north + area.south) / 2 / tz).rounded() * tz
         set(Uniforms.shadowArea, mx, mz, half.x, half.z)
 
+        for k in 0..<Uniforms.windowLimit { set(Uniforms.windows + k, windows[k].at.x, windows[k].at.y, windows[k].at.z, windows[k].radius) }
         let who = previousPlayerPos + (player.pos - previousPlayerPos) * blend
         set(Uniforms.player, playerVisible ? who.x : -9999, who.y, 0)
         set(Uniforms.glint, sky.glint.r, sky.glint.g, sky.glint.b)
@@ -222,7 +228,6 @@ public final class LowPolyRenderer: GameReader {
     private func finish() {
         var all = figures.vertices
         all.reserveCapacity(all.count + things.vertices.count + sparks.vertices.count + glows.vertices.count + signs.vertices.count)
-        let a = all.count
         all += things.vertices
         let b = all.count
         all += sparks.vertices
@@ -237,11 +242,12 @@ public final class LowPolyRenderer: GameReader {
             for s in solids { draws.append(Draw(pass: .shadow, slot: s.slot, first: 0, count: s.count)) }
             draw(.shadow, 0, b)
         }
-        for s in solids { draws.append(Draw(pass: .solid, slot: s.slot, first: 0, count: s.count)) }
-        draw(.outline, outlinedFrom, a)
+        for s in solids where !s.glassy { draws.append(Draw(pass: .solid, slot: s.slot, first: 0, count: s.count)) }
         draw(.solid, 0, c)
         for s in grasses { draws.append(Draw(pass: .solid, slot: s.slot, first: 0, count: s.count)) }
+        for s in solids where s.glassy { draws.append(Draw(pass: .cut, slot: s.slot, first: 0, count: s.count)) }
         for s in waters { draws.append(Draw(pass: .clear, slot: s.slot, first: 0, count: s.count)) }
+        for pass in [Pass.veil, .glass] { for s in solids where s.glassy { draws.append(Draw(pass: pass, slot: s.slot, first: 0, count: s.count)) } }
         draw(.clear, c, d)
         draw(.sign, d, all.count)
     }
@@ -256,6 +262,81 @@ public final class LowPolyRenderer: GameReader {
     /// A place in the game, so many pixels above the ground there.
     func spot(_ p: Vec2, _ up: Float = 0) -> V3 { V3(p.x, relief.height(p) + up, p.y) }
 
+    // MARK: - Windows
+
+    /// The player and the king can be seen behind anything, through a window in it that opens and closes. Everybody else can be hidden,
+    /// as in the pixel art.
+    private var windows = [(at: V3, radius: Float)](repeating: (V3(0, 0, 0), 0), count: Uniforms.windowLimit)
+    private var opening = [(from: Float, to: Float)](repeating: (0, 0), count: Uniforms.windowLimit)
+
+    private func openWindows() {
+        let falling = phase == .kingFalls && phaseTicks < Game.sunBursts
+        let king = enemies.first { $0.kind == .king }.map { spot($0.pos, $0.z) } ?? (falling ? spot(fallenKing.pos, fallenHeight) : nil)
+        let hidden = [playerVisible && (covered(spot(player.pos, 7)) || covered(spot(player.pos, 16))),
+                      king.map { covered($0 + V3(0, 16, 0)) || covered($0 + V3(0, 34, 0)) } ?? false]
+        for k in hidden.indices {
+            let from = opening[k].to, to = from + ((hidden[k] ? 1 : 0) - from) * 0.16
+            opening[k] = (from, to < 0.01 ? 0 : to)
+        }
+    }
+
+    private func placeWindows() {
+        func open(_ k: Int) -> Float { lerp(opening[k].from, opening[k].to, blend) }
+        windows[0] = (spot(previousPlayerPos + (player.pos - previousPlayerPos) * blend, 10), 34 * open(0))
+        if let king = enemies.first(where: { $0.kind == .king }), let w = walkers[king.id] {
+            windows[1].at = spot(w.from + (w.to - w.from) * blend, lerp(w.fromZ, w.toZ, blend) + 24)
+        } else if phase == .kingFalls { windows[1].at = spot(fallenKing.pos, fallenHeight + 24) }
+        // Otherwise it closes where he was.
+        windows[1].radius = 60 * open(1)
+    }
+
+    /// Whether anything in this part of the map may have a window in it. Things reach up into the view, so they can hide what is far behind them.
+    private func windowed(_ x: Float, _ z: Float, _ w: Float, _ h: Float) -> Bool {
+        windows.contains { $0.radius > 0 && $0.at.x + $0.radius + 40 > x && $0.at.x - $0.radius - 40 < x + w && $0.at.z + $0.radius + 90 > z && $0.at.z - $0.radius - 40 < z + h }
+    }
+
+    /// Whether something tall is between a place and the viewer.
+    private func covered(_ p: V3) -> Bool {
+        var far: Float = 4
+        while far < 84 {
+            let q = p + Self.back * far, t = Tile(Vec2(q.x, q.z))
+            for y in (t.y - 1)...(t.y + 1) {
+                for x in (t.x - 1)...(t.x + 1) {
+                    if let id = world.prop(Tile(x, y)), fills(world.props[id], q) { return true }
+                }
+            }
+            for s in world.shrines where q.y < 40 && fills(s, q) { return true }
+            far += 3
+        }
+        return false
+    }
+
+    /// Roughly, and a little less than the drawing does.
+    private func fills(_ p: Prop, _ q: V3) -> Bool {
+        func within(_ r: Float, from low: Float, to high: Float) -> Bool {
+            let f = foot(p), dx = q.x - f.x, dz = q.z - f.z
+            return dx * dx + dz * dz < r * r && q.y > f.y + low && q.y < f.y + high
+        }
+        switch p.kind {
+        case .tree: return within(12, from: 14, to: 44)
+        case .house:
+            let dx = q.x - Float(p.tile.x * 16 + 32), dz = q.z - Float(p.tile.y * 16 + 32)
+            return abs(dx) < 31 && dz < 3 && dz > -33 && q.y < 48 - abs(dz + 15) * 1.2
+        case .greatLantern: return within(9, from: 0, to: 58)
+        case .pedestal: return within(10, from: 0, to: 17)
+        case .ruin: return within(5, from: 0, to: 20)
+        case .rock, .bush, .stump, .tallGrass, .flower, .litter, .reeds, .floating, .chest, .torch, .lamp, .ember, .clutter, .sign, .wall, .gate: return false
+        }
+    }
+
+    private func fills(_ s: Shrine, _ q: V3) -> Bool {
+        let off = Vec2(q.x, q.z) - s.center.center, r = off.length
+        guard r < Shrine.wallOuter + 14, r > Shrine.wallInner - 14 else { return false }
+        if q.y < 14 && r > Shrine.wallInner && r < Shrine.wallOuter && !Shrine.inGap(off, gate: s.gate) { return true }
+        for (k, p) in ShrineArt.pillars(s.gate).enumerated() where (off - p).length < Float(ShrineArt.pillarRadius) && q.y < Float(ShrineArt.pillarHeight(k)) { return true }
+        return false
+    }
+
     // MARK: - Land
 
     /// One square of the map. Nothing in it changes, apart from the grass.
@@ -267,7 +348,7 @@ public final class LowPolyRenderer: GameReader {
     private var chunks: [Tile: Chunk] = [:]
     /// Shrines and then bridges, made when first seen.
     private var buildings: [Int: (slot: Int, count: Int)] = [:]
-    private var solids: [(slot: Int, count: Int)] = [], grasses: [(slot: Int, count: Int)] = [], waters: [(slot: Int, count: Int)] = []
+    private var solids: [(slot: Int, count: Int, glassy: Bool)] = [], grasses: [(slot: Int, count: Int)] = [], waters: [(slot: Int, count: Int)] = []
     private var nextSlot = 1, freeSlots: [Int] = [], frames = 0
     private static let kept = 72, chunkPixels = Float(GroundBuilder.chunk * tileSize)
 
@@ -317,7 +398,7 @@ public final class LowPolyRenderer: GameReader {
                 m.shrine(sh)
                 buildings[k] = keep(m)
             }
-            solids.append(buildings[k]!)
+            solids.append((buildings[k]!.slot, buildings[k]!.count, windowed(c.x - r, c.y - r, r * 2, r * 2)))
             addShrine(k)
         }
         for (k, b) in world.bridges.enumerated() {
@@ -331,7 +412,7 @@ public final class LowPolyRenderer: GameReader {
                 m.bridge(b)
                 buildings[id] = keep(m)
             }
-            solids.append(buildings[id]!)
+            solids.append((buildings[id]!.slot, buildings[id]!.count, false))
         }
         forget()
     }
@@ -347,7 +428,10 @@ public final class LowPolyRenderer: GameReader {
             c.grass = keep(grass(c.cuttable), in: c.grass.slot)
         }
         chunks[at] = c
-        if c.ground.count > 0 { solids.append(c.ground) }
+        if c.ground.count > 0 {
+            let s = Self.chunkPixels
+            solids.append((c.ground.slot, c.ground.count, windowed(Float(at.x) * s, Float(at.y) * s, s, s)))
+        }
         if c.grass.count > 0 { grasses.append(c.grass) }
         if c.water.count > 0 { waters.append(c.water) }
         for id in c.lively { addLively(id) }
@@ -371,6 +455,7 @@ public final class LowPolyRenderer: GameReader {
         var c = Chunk(), ground = Mesh(), water = Mesh()
         builder.build(at.x, at.y, ground: &ground, water: &water)
         ground.grain = 0.05
+        ground.glassy = true
         let n = GroundBuilder.chunk
         for y in (at.y * n)..<((at.y + 1) * n) {
             for x in (at.x * n)..<((at.x + 1) * n) {

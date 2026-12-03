@@ -83,8 +83,6 @@ public enum Shaders {
         paint = color;
         kind = extra;
         vec3 p = at - u[\(Uniforms.origin)].xyz;
-        // An outline only counts as hidden when something is clearly in front of it, and not just the ground it stands on.
-        if (pass == 2.0) p += normalize(u[\(Uniforms.eye)].xyz - p) * 9.0;
         gl_Position = mat4(u[0], u[1], u[2], u[3]) * vec4(p, 1.0);
     }
     """
@@ -96,6 +94,19 @@ public enum Shaders {
     in vec4 paint;
     in vec4 kind;
     out vec4 result;
+
+    float clear(vec3 p, vec4 kind) {
+        if (kind.w < 0.5 || kind.z > 0.001) return 0.0;
+        float most = 0.0;
+        for (int i = 0; i < \(Uniforms.windowLimit); i++) {
+            vec4 w = u[\(Uniforms.windows) + i];
+            if (w.w <= 0.0) continue;
+            vec3 way = normalize(u[\(Uniforms.eye)].xyz + u[\(Uniforms.origin)].xyz - w.xyz), off = p - w.xyz;
+            float nearer = dot(off, way);
+            most = max(most, (1.0 - smoothstep(w.w * 0.55, w.w, length(off - way * nearer))) * smoothstep(0.0, 5.0, nearer));
+        }
+        return most;
+    }
 
     float sunlight(vec3 p, vec3 n) {
         vec3 s = shadowPlace(p + n * 1.1) * 0.5 + 0.5;
@@ -112,10 +123,15 @@ public enum Shaders {
         float time = u[\(Uniforms.origin)].w, glow = kind.y, material = floor(kind.z * 255.0 + 0.5);
         vec3 toEye = normalize(u[\(Uniforms.eye)].xyz + u[\(Uniforms.origin)].xyz - at);
         if (material == 3.0) { result = vec4(paint.rgb * paint.a * filterColor, 0.0); return; }
-        if (pass == 2.0) { result = vec4(paint.rgb * 0.35 * filterColor + vec3(0.10, 0.13, 0.24) * filterColor, 1.0); return; }
+        // What hides the player turns to glass around them, the more the nearer to the middle. `cut` leaves out that part,
+        // `veil` finds out which of its faces are in front, and `glass` draws those.
+        float glass = pass >= 2.0 && pass <= 4.0 ? clear(at, kind) : 0.0;
+        if (pass == 2.0 && glass > 0.0) discard;
+        if (pass == 3.0 || pass == 4.0) { if (glass <= 0.0) discard; }
+        if (pass == 3.0) { result = vec4(0.0); return; }
 
         vec3 n = normalize(face), albedo = paint.rgb;
-        float alpha = paint.a, shine = 0.0;
+        float alpha = paint.a * (1.0 - glass * 0.70), shine = 0.0;
         vec3 ambient = u[\(Uniforms.ambient)].rgb;
         vec2 slope = u[\(Uniforms.sun)].xy;
         vec3 sun = normalize(vec3(-slope.x, 1.0, -slope.y));
@@ -211,6 +227,8 @@ enum Uniforms {
     /// The last number is how many lamps there are.
     static let filter = 9
     static let player = 10, glint = 11, ring = 12, ringColor = 13
-    static let lamps = 14, lampLimit = 32
+    /// Who must not be hidden, and how far around them everything in front turns to glass.
+    static let windows = 14, windowLimit = 2
+    static let lamps = windows + windowLimit, lampLimit = 32
     static let count = lamps + lampLimit * 2
 }

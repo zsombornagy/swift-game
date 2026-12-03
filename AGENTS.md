@@ -26,6 +26,8 @@ to get wrong.
 - The 3D world uses game pixels as units: x is east, y is up, and z is the game's y. Hills are only for show and stay out of the simulation.
 - `LowPolyRenderer` decides everything, shaders included. `Graphics.swift` (OpenGL) and `docs/lowpoly.js` (WebGL 2) only carry it out, so
   a new pass or vertex field has to go into both. The shaders have to compile as GLSL 3.30 and as GLSL ES 3.00.
+- In 3D, whatever hides the player or the king turns to glass around them. Something new that is tall enough for that needs a rough
+  shape in `LowPolyRenderer.fills`.
 - `Int` has 32 bits in WebAssembly. `Int(someUInt32)` can stop the game there and never does on a desktop.
 - `--3d` works with `--capture` too, but needs a display with OpenGL. `xvfb-run` with Mesa is enough.
 - `frame` took about 1 ms in WebAssembly when this was written, without the work of the graphics card.

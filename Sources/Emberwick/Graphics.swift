@@ -218,9 +218,8 @@ final class Graphics {
                 if pass == .shadow { begin() }
                 pass = d.pass
                 gl.uniform1f(scenePass, Float(pass.rawValue))
-                gl.depthFunc(pass == .outline ? GL.greater : GL.lessOrEqual)
-                gl.depthMask(pass == .solid ? 1 : 0)
-                if pass == .clear || pass == .sign { gl.enable(GL.blend) } else { gl.disable(GL.blend) }
+                gl.depthMask(pass.rawValue <= LowPolyRenderer.Pass.veil.rawValue ? 1 : 0)
+                if pass.rawValue >= LowPolyRenderer.Pass.veil.rawValue { gl.enable(GL.blend) } else { gl.disable(GL.blend) }
                 if pass == .sign { gl.disable(GL.depthTest) }
             }
             guard let s = slots[d.slot] else { continue }

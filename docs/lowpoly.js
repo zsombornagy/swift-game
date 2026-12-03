@@ -2,7 +2,8 @@
 //
 // The game says what to draw, in LowPolyRenderer.swift, and brings its own shaders. This only passes it on.
 
-const SHADOW = 0, SOLID = 1, OUTLINE = 2, CLEAR = 3, SIGN = 4;
+// The others are in LowPolyRenderer.Pass.
+const SHADOW = 0, VEIL = 3, SIGN = 6;
 const STRIDE = 32;
 
 /**
@@ -117,9 +118,8 @@ export function openScene(game) {
           }
           pass = draws[i];
           gl.uniform1f(scene.pass, pass);
-          gl.depthFunc(pass === OUTLINE ? gl.GREATER : gl.LEQUAL);
-          gl.depthMask(pass === SOLID);
-          if (pass === CLEAR || pass === SIGN) gl.enable(gl.BLEND); else gl.disable(gl.BLEND);
+          gl.depthMask(pass <= VEIL);
+          if (pass >= VEIL) gl.enable(gl.BLEND); else gl.disable(gl.BLEND);
           if (pass === SIGN) gl.disable(gl.DEPTH_TEST);
         }
         const slot = slots.get(draws[i + 1]);

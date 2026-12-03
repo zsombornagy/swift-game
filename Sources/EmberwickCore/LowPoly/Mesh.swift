@@ -95,6 +95,8 @@ struct Mesh {
     var wind: Float = 0, calm: Float = 0
     /// Everything turns this color, all the way at 1.
     var tint: (paint: Paint, amount: Float)?
+    /// Whether it turns to glass where it hides the player. The ground does not.
+    var glassy = false
     /// Faces differ a little from one another, or large ones look like plastic.
     var grain: Float = 0.05
     private static let noise = Noise(seed: 977)
@@ -117,10 +119,10 @@ struct Mesh {
             let k = vertices.count / 3
             tone = 1 + (Self.noise.cell(k, Int(a.x * 3)) - 0.5) * 2 * grain
         }
-        let color = packed(paint * tone)
-        vertices.append(Vertex(x: p.x, y: p.y, z: p.z, nx: n.x, ny: n.y, nz: n.z, color: color, extra: extra(a.y, 0)))
-        vertices.append(Vertex(x: q.x, y: q.y, z: q.z, nx: n.x, ny: n.y, nz: n.z, color: color, extra: extra(b.y, 0)))
-        vertices.append(Vertex(x: r.x, y: r.y, z: r.z, nx: n.x, ny: n.y, nz: n.z, color: color, extra: extra(c.y, 0)))
+        let color = packed(paint * tone), last: Float = glassy ? 1 : 0
+        vertices.append(Vertex(x: p.x, y: p.y, z: p.z, nx: n.x, ny: n.y, nz: n.z, color: color, extra: extra(a.y, last)))
+        vertices.append(Vertex(x: q.x, y: q.y, z: q.z, nx: n.x, ny: n.y, nz: n.z, color: color, extra: extra(b.y, last)))
+        vertices.append(Vertex(x: r.x, y: r.y, z: r.z, nx: n.x, ny: n.y, nz: n.z, color: color, extra: extra(c.y, last)))
     }
 
     /// One corner by itself, for what fades from one to the next.

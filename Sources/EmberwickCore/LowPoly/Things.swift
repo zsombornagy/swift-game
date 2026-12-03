@@ -239,6 +239,7 @@ extension Mesh {
         }
         post(0, 0, from: 0, to: 2, 27, 25.5, sides: 24, floor[1], top: floor[3])
 
+        glassy = true
         // Blocks of the wall. Some have crumbled, as in the pixel art.
         let blocks = Int((2 * Float.pi * Shrine.wallMiddle / 15).rounded())
         for k in 0..<blocks {

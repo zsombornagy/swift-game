@@ -111,21 +111,22 @@ final class LowPolyTests: XCTestCase {
         XCTAssertTrue(next.interface.looks.shows == (true, false))
     }
 
-    /// Only the player and the king show through trees and houses.
-    func testMonstersAndVillagersCanBeHidden() {
+    /// A house in front of the player turns to glass around them, and is whole again once they leave.
+    func testHousesShowWhoIsBehindThem() {
         let g = Game(seed: 3, size: smallIsland), r = LowPolyRenderer(g)
-        func outlined() -> Int {
-            r.frame(blend: 1, width: 1152, height: 648, zoom: 3, dim: 0)
-            return r.draws.filter { $0.pass == .outline }.reduce(0) { $0 + $1.count }
-        }
-        XCTAssertEqual(outlined(), 0, "there are only villagers on the title screen")
         g.begin()
-        let player = outlined()
-        XCTAssertGreaterThan(player, 0)
-        g.enemies = [Enemy(id: 1, kind: .golem, biome: .meadow, pos: g.player.pos + Vec2(30, 0))]
-        XCTAssertEqual(outlined(), player)
-        g.enemies.append(Enemy(id: 2, kind: .king, biome: .meadow, pos: g.player.pos + Vec2(-30, 0)))
-        XCTAssertGreaterThan(outlined(), player)
+        let house = g.world.props.first { $0.kind == .house }!, open = g.player.pos
+        func window(at p: Vec2) -> Float {
+            g.player.pos = p
+            for _ in 0..<60 { r.step() }
+            r.frame(blend: 1, width: 1152, height: 648, zoom: 3, dim: 0)
+            let radius = r.uniforms[Uniforms.windows * 4 + 3]
+            for pass in [LowPolyRenderer.Pass.cut, .veil, .glass] { XCTAssertEqual(r.draws.contains { $0.pass == pass }, radius > 0) }
+            return radius
+        }
+        XCTAssertEqual(window(at: open), 0)
+        XCTAssertGreaterThan(window(at: Vec2(Float(house.tile.x * 16 + 32), Float(house.tile.y * 16 - 8))), 30)
+        XCTAssertEqual(window(at: Vec2(Float(house.tile.x * 16 + 32), Float(house.tile.y * 16 + 44))), 0, "in front of it")
     }
 
     /// The platforms read vertices by these offsets.

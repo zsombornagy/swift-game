@@ -180,6 +180,21 @@ final class LowPolyTests: XCTestCase {
         XCTAssertTrue(next.titleMenu.asking)
     }
 
+    /// Only people and monsters have a line around them, drawn after they are and before anything that is see-through.
+    func testFiguresHaveAnOutline() {
+        let g = Game(seed: 3, size: smallIsland), r = LowPolyRenderer(g)
+        g.begin()
+        g.update(Input())
+        r.step()
+        r.frame(blend: 1, width: 1152, height: 648, zoom: 3, dim: 1)
+        let moving = r.takeUploads().first { $0.slot == 0 }!.vertices, lines = r.draws.filter { $0.pass == .outline }
+        XCTAssertEqual(lines.count, 1)
+        XCTAssertEqual(lines[0].slot, 0)
+        XCTAssertTrue(moving[lines[0].first..<(lines[0].first + lines[0].count)].allSatisfy { $0.extra >> 24 == 255 })
+        XCTAssertTrue(moving[(lines[0].first + lines[0].count)...].allSatisfy { $0.extra >> 24 == 0 })
+        XCTAssertEqual(r.draws.map(\.pass.rawValue), r.draws.map(\.pass.rawValue).sorted(), "passes come in order")
+    }
+
     /// The platforms read vertices by these offsets.
     func testVertexLayout() {
         XCTAssertEqual(MemoryLayout<Vertex>.stride, 32)

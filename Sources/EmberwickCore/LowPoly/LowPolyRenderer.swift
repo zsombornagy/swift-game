@@ -12,21 +12,24 @@ public final class LowPolyRenderer: GameReader {
         /// Into the shadow map, seen from the sun.
         case shadow = 0
         case solid = 1
-        /// The same, without what has turned to glass.
-        case cut = 2
+        /// A dark line around people and monsters. Drawn `outlineCopies` times, each moved a little in another direction and
+        /// away from the viewer, so that only a rim of it shows.
+        case outline = 2
+        /// As `solid`, without what has turned to glass.
+        case cut = 3
         /// How near the glass is, and nothing to see yet. From here on, everything is blended with what is there.
-        case veil = 3
+        case veil = 4
         /// The glass itself. From here on, nothing hides what comes later.
-        case glass = 4
+        case glass = 5
         /// Adds to what is there, or covers it thinly.
-        case clear = 5
+        case clear = 6
         /// The same, but in front of everything.
-        case sign = 6
+        case sign = 7
     }
     public struct Draw { public let pass: Pass, slot: Int, first: Int, count: Int }
 
     public let game: Game
-    public static let shadowSize = 2048
+    public static let shadowSize = 2048, outlineCopies = 8
 
     public private(set) var uniforms = [Float](repeating: 0, count: Uniforms.count * 4)
     public private(set) var draws: [Draw] = []
@@ -227,6 +230,7 @@ public final class LowPolyRenderer: GameReader {
     /// Everything that moves goes into one heap, which is sent anew for every frame.
     private func finish() {
         var all = figures.vertices
+        let a = all.count
         all.reserveCapacity(all.count + things.vertices.count + sparks.vertices.count + glows.vertices.count + signs.vertices.count)
         all += things.vertices
         let b = all.count
@@ -245,6 +249,7 @@ public final class LowPolyRenderer: GameReader {
         for s in solids where !s.glassy { draws.append(Draw(pass: .solid, slot: s.slot, first: 0, count: s.count)) }
         draw(.solid, 0, c)
         for s in grasses { draws.append(Draw(pass: .solid, slot: s.slot, first: 0, count: s.count)) }
+        draw(.outline, 0, a)
         for s in solids where s.glassy { draws.append(Draw(pass: .cut, slot: s.slot, first: 0, count: s.count)) }
         for s in waters { draws.append(Draw(pass: .clear, slot: s.slot, first: 0, count: s.count)) }
         for pass in [Pass.veil, .glass] { for s in solids where s.glassy { draws.append(Draw(pass: pass, slot: s.slot, first: 0, count: s.count)) } }

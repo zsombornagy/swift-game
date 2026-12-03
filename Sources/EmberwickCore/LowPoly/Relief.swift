@@ -89,6 +89,7 @@ struct GroundBuilder {
         // Darker, as it is, and lighter, in the order of `Ground`.
         ("j", "j", "J"), ("j", "J", "J"), ("h", "2", "w"), ("a", "3", "A"), ("M", "4", "q"), ("X", "5", "Z"), ("a", "6", "6"), ("N", "N", "s"), ("6", "6", "6"),
     ].map { (Paint($0.0), Paint($0.1), Paint($0.2)) }
+    private struct Corner { var at: V3, normal: V3, kind: Ground, wet: Bool }
     private static let beds = ["jtn", "jtn", "QMm", "Xxu"].map { Paint.ramp($0) }
 
     private func wet(_ t: Tile) -> Bool {
@@ -101,14 +102,16 @@ struct GroundBuilder {
 
     /// The corner `i`, `j` thirds of a tile from the corner of the map. It only lies under water if everything around it does, so
     /// the ground ends exactly where the game says it does.
-    private func corner(_ i: Int, _ j: Int) -> (at: V3, wet: Bool) {
+    private func corner(_ i: Int, _ j: Int) -> Corner {
         let x = Float(i) * Self.step, z = Float(j) * Self.step
         let x0 = Self.tile(i - 1), x1 = Self.tile(i), y0 = Self.tile(j - 1), y1 = Self.tile(j)
         let wet = wet(Tile(x0, y0)) && wet(Tile(x1, y0)) && wet(Tile(x0, y1)) && wet(Tile(x1, y1))
         // Off the grid, or every edge would run along it.
-        let jx = (noise.cell(i, j) - 0.5) * 3.8, jz = (noise.cell(i + 7000, j) - 0.5) * 3.8
-        if wet { return (V3(x + jx, -11 - 5 * min(4, relief.depth(x, z)) - noise.cell(i, j + 9000) * 2, z + jz), true) }
-        return (V3(x + jx, relief.height(x + jx, z + jz), z + jz), false)
+        let jx = x + (noise.cell(i, j) - 0.5) * 3.8, jz = z + (noise.cell(i + 7000, j) - 0.5) * 3.8
+        if wet { return Corner(at: V3(jx, -11 - 5 * min(4, relief.depth(x, z)) - noise.cell(i, j + 9000) * 2, jz), normal: V3(0, 1, 0), kind: .water, wet: true) }
+        let h = relief.height(jx, jz), reach: Float = 5
+        let normal = h > 0 ? V3(h - relief.height(jx + reach, jz), reach, h - relief.height(jx, jz + reach)).unit : V3(0, 1, 0)
+        return Corner(at: V3(jx, h, jz), normal: normal, kind: kind(jx, jz), wet: false)
     }
 
     /// Rounded down, also beyond the western and northern edge of the map.
@@ -116,10 +119,10 @@ struct GroundBuilder {
 
     func build(_ cx: Int, _ cy: Int, ground: inout Mesh, water: inout Mesh) {
         let n = Self.chunk * Self.parts, i0 = cx * n, j0 = cy * n
-        var corners: [(at: V3, wet: Bool)] = []
+        var corners: [Corner] = []
         corners.reserveCapacity((n + 1) * (n + 1))
         for j in 0...n { for i in 0...n { corners.append(corner(i0 + i, j0 + j)) } }
-        ground.grain = 0.035
+        ground.grain = 0
         for j in 0..<n {
             for i in 0..<n {
                 let a = corners[j * (n + 1) + i], b = corners[j * (n + 1) + i + 1]
@@ -136,19 +139,62 @@ struct GroundBuilder {
         }
     }
 
-    private func face(_ a: (at: V3, wet: Bool), _ b: (at: V3, wet: Bool), _ c: (at: V3, wet: Bool), _ ground: inout Mesh) {
-        let m = (a.at + b.at + c.at) * (1 / 3)
-        let x = Int(m.x.rounded(.down)), z = Int(m.z.rounded(.down))
-        if a.wet || b.wet || c.wet {
-            let bed = Self.beds[world.biome(Tile(x >> 4, z >> 4)).rawValue]
-            return ground.triangle(a.at, b.at, c.at, bed[m.y > -9 ? 0 : m.y > -17 ? 1 : 2])
+    private func kind(_ x: Float, _ z: Float) -> Ground {
+        let k = painter.kind(world, Int(x.rounded(.down)), Int(z.rounded(.down)))
+        return k == .water ? .sand : k
+    }
+
+    /// Where one kind of ground ends between two corners. The same from both sides, or there would be cracks.
+    private func border(_ a: Corner, _ b: Corner) -> Corner {
+        let (from, to) = a.kind.rawValue < b.kind.rawValue ? (a, b) : (b, a)
+        var low: Float = 0, high: Float = 1
+        for _ in 0..<4 {
+            let t = (low + high) / 2, p = from.at + (to.at - from.at) * t
+            if kind(p.x, p.z) == from.kind { low = t } else { high = t }
         }
-        var kind = painter.kind(world, x, z)
-        if kind == .water { kind = .sand }
-        let tone = Self.tones[Int(kind.rawValue)]
-        // Large patches a little lighter or darker, with ragged edges.
-        let patch = noise.value(m.x * 0.028, m.z * 0.028) * 0.75 + noise.cell(x, z) * 0.25
-        ground.triangle(a.at, b.at, c.at, patch < 0.36 ? tone.0.mixed(tone.1, 0.5) : patch > 0.64 ? tone.2.mixed(tone.1, 0.4) : tone.1)
+        // Not right at a corner, or slivers would be left.
+        let t = clamp((low + high) / 2, 0.08, 0.92)
+        return Corner(at: from.at + (to.at - from.at) * t, normal: from.normal + (to.normal - from.normal) * t, kind: from.kind, wet: false)
+    }
+
+    /// Cut along the borders between kinds of ground, so that the edge of a path is a line and not a row of triangles.
+    private func face(_ a: Corner, _ b: Corner, _ c: Corner, _ ground: inout Mesh) {
+        if a.wet || b.wet || c.wet { return bank(a, b, c, &ground) }
+        func put(_ p: Corner, _ q: Corner, _ r: Corner, _ k: Ground) {
+            ground.soft((p.at, p.normal, tone(k, p.at)), (q.at, q.normal, tone(k, q.at)), (r.at, r.normal, tone(k, r.at)))
+        }
+        /// `p` is of another kind than both others.
+        func cut(_ p: Corner, _ q: Corner, _ r: Corner) {
+            let pq = border(p, q), pr = border(p, r)
+            put(p, pq, pr, p.kind)
+            put(pq, q, r, q.kind)
+            put(pq, r, pr, q.kind)
+        }
+        if a.kind == b.kind && b.kind == c.kind { return put(a, b, c, a.kind) }
+        if b.kind == c.kind { return cut(a, b, c) }
+        if a.kind == c.kind { return cut(b, c, a) }
+        if a.kind == b.kind { return cut(c, a, b) }
+        let ab = border(a, b), bc = border(b, c), ca = border(c, a)
+        let m = Corner(at: (ab.at + bc.at + ca.at) * (1 / 3), normal: ab.normal + bc.normal + ca.normal, kind: a.kind, wet: false)
+        for (p, next, last) in [(a, ab, ca), (b, bc, ab), (c, ca, bc)] {
+            put(p, next, m, p.kind)
+            put(p, m, last, p.kind)
+        }
+    }
+
+    /// What leads down into the water, and the bed of it.
+    private func bank(_ a: Corner, _ b: Corner, _ c: Corner, _ ground: inout Mesh) {
+        let m = (a.at + b.at + c.at) * (1 / 3)
+        let bed = Self.beds[world.biome(Tile(Int(m.x.rounded(.down)) >> 4, Int(m.z.rounded(.down)) >> 4)).rawValue]
+        ground.triangle(a.at, b.at, c.at, bed[m.y > -9 ? 0 : m.y > -17 ? 1 : 2])
+    }
+
+    /// Large, soft patches a little lighter or darker. Detail is left to what stands on the ground.
+    private func tone(_ k: Ground, _ p: V3) -> Paint {
+        let t = Self.tones[Int(k.rawValue)]
+        let patch = noise.value(p.x * 0.016, p.z * 0.016) * 0.7 + noise.value(p.x * 0.045 + 50, p.z * 0.045) * 0.3
+        let dark = 1 - smoothstep(0.22, 0.48, patch), light = smoothstep(0.52, 0.78, patch)
+        return t.1.mixed(t.0, dark * 0.5).mixed(t.2, light * 0.5)
     }
 
     /// Shallow water is clear and pale, and deep water is dark.

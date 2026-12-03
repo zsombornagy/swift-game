@@ -150,6 +150,7 @@ extension LowPolyRenderer {
     // MARK: - People and monsters
 
     func addFigures() {
+        figures.outline = 1
         if !bossActive {
             for n in npcs where n.pos.distance(to: lanternPos) < dawnReach && near(n.pos) {
                 let p = spot(n.pos), to = player.pos - n.pos, close = playerVisible && to.length < 70
@@ -191,7 +192,11 @@ extension LowPolyRenderer {
         let size = min(smoothstep(0, 25, age), 1 - smoothstep(385, 418, e.pos.distance(to: player.pos)))
         guard e.kind == .king || e.state == .spawning || size > 0.01 else { return }
         var pose = at(spot(pos, z)).turned(yaw)
-        if e.kind != .king && e.state != .spawning && e.shrine == nil { pose = pose.scaled(size) }
+        let small = e.kind != .king && e.state != .spawning && e.shrine == nil
+        if small { pose = pose.scaled(size) }
+        // Or a dot would be left of the smallest.
+        figures.outline = small ? size : 1
+        defer { figures.outline = 1 }
         // How far it has to rise out of the ground, and for how many steps it winds up.
         let (tall, windup): (Float, Float) = switch e.kind {
         case .slime: (12, 0)

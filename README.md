@@ -38,7 +38,7 @@ monsters, the hit boxes and your journey stay as they are, and the game remember
 
 **[zsombornagy.github.io/swift-game](https://zsombornagy.github.io/swift-game/)**
 
-The same Swift code also compiles to WebAssembly. Everything, art and music included, is a download of about 510 KB
+The same Swift code also compiles to WebAssembly. Everything, art and music included, is a download of about 530 KB
 compressed. The page is in `docs/`, and GitHub Pages serves it from there. To try it locally:
 
 ```sh

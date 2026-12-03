@@ -224,7 +224,11 @@ final class Graphics {
             }
             guard let s = slots[d.slot] else { continue }
             gl.bindVertexArray(s.array)
-            gl.drawArrays(GL.triangles, Int32(d.first), Int32(d.count))
+            if pass == .outline {
+                gl.drawCopies(GL.triangles, Int32(d.first), Int32(d.count), Int32(LowPolyRenderer.outlineCopies))
+            } else {
+                gl.drawArrays(GL.triangles, Int32(d.first), Int32(d.count))
+            }
         }
         gl.depthMask(1)
     }

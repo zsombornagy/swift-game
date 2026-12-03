@@ -80,7 +80,7 @@ struct Pose {
     func scaled(_ k: Float) -> Pose { scaled(k, k, k) }
 }
 
-/// A heap of triangles, and the tools to add more. Every face is flat and has one color.
+/// A heap of triangles, and the tools to add more. Every face is flat and has one color, except for the ground.
 ///
 /// One unit is one game pixel: x runs east, y up, and z south, toward the viewer.
 struct Mesh {
@@ -97,6 +97,8 @@ struct Mesh {
     var tint: (paint: Paint, amount: Float)?
     /// Whether it turns to glass where it hides the player. The ground does not.
     var glassy = false
+    /// How thick the line around it is, 0 to 1. Only for people and monsters, and never together with `glassy`.
+    var outline: Float = 0
     /// Faces differ a little from one another, or large ones look like plastic.
     var grain: Float = 0.05
     private static let noise = Noise(seed: 977)
@@ -124,7 +126,7 @@ struct Mesh {
             let k = vertices.count / 3
             tone = 1 + (Self.noise.cell(k, Int(a.x * 3)) - 0.5) * 2 * grain
         }
-        let color = packed(paint * tone), last: Float = glassy ? 1 : 0
+        let color = packed(paint * tone), last: Float = glassy ? 1 : outline
         vertices.append(Vertex(x: p.x, y: p.y, z: p.z, nx: n.x, ny: n.y, nz: n.z, color: color, extra: extra(a.y, last)))
         vertices.append(Vertex(x: q.x, y: q.y, z: q.z, nx: n.x, ny: n.y, nz: n.z, color: color, extra: extra(b.y, last)))
         vertices.append(Vertex(x: r.x, y: r.y, z: r.z, nx: n.x, ny: n.y, nz: n.z, color: color, extra: extra(c.y, last)))
@@ -134,6 +136,15 @@ struct Mesh {
     mutating func corner(_ a: V3, _ paint: Paint, alpha: Float, last: Float = 0) {
         let p = pose(a)
         vertices.append(Vertex(x: p.x, y: p.y, z: p.z, nx: 0, ny: 1, nz: 0, color: paint.packed(alpha), extra: extra(a.y, last)))
+    }
+
+    /// A corner of a surface that looks round instead of made of faces.
+    typealias Soft = (at: V3, normal: V3, paint: Paint)
+
+    mutating func soft(_ a: Soft, _ b: Soft, _ c: Soft) {
+        for v in [a, b, c] {
+            vertices.append(Vertex(x: v.at.x, y: v.at.y, z: v.at.z, nx: v.normal.x, ny: v.normal.y, nz: v.normal.z, color: packed(v.paint), extra: extra(v.at.y, 0)))
+        }
     }
 
     mutating func quad(_ a: V3, _ b: V3, _ c: V3, _ d: V3, _ paint: Paint) {

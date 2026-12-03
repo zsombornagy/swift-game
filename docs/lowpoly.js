@@ -3,7 +3,8 @@
 // The game says what to draw, in LowPolyRenderer.swift, and brings its own shaders. This only passes it on.
 
 // The others are in LowPolyRenderer.Pass.
-const SHADOW = 0, VEIL = 3, SIGN = 6;
+const SHADOW = 0, OUTLINE = 2, VEIL = 4, SIGN = 7;
+const OUTLINE_COPIES = 8;
 const STRIDE = 32;
 
 /**
@@ -125,7 +126,8 @@ export function openScene(game) {
         const slot = slots.get(draws[i + 1]);
         if (!slot) continue;
         gl.bindVertexArray(slot.array);
-        gl.drawArrays(gl.TRIANGLES, draws[i + 2], draws[i + 3]);
+        if (pass === OUTLINE) gl.drawArraysInstanced(gl.TRIANGLES, draws[i + 2], draws[i + 3], OUTLINE_COPIES);
+        else gl.drawArrays(gl.TRIANGLES, draws[i + 2], draws[i + 3]);
       }
       return canvas;
     },

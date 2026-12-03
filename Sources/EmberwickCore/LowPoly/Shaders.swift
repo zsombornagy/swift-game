@@ -74,7 +74,7 @@ public enum Shaders {
 
     public static let vertex = shared + move + """
     out vec3 at;
-    flat out vec3 face;
+    out vec3 face;
     out vec4 paint;
     out vec4 kind;
     void main() {
@@ -83,14 +83,24 @@ public enum Shaders {
         paint = color;
         kind = extra;
         vec3 p = at - u[\(Uniforms.origin)].xyz;
-        gl_Position = mat4(u[0], u[1], u[2], u[3]) * vec4(p, 1.0);
+        mat4 view = mat4(u[0], u[1], u[2], u[3]);
+        gl_Position = view * vec4(p, 1.0);
+        if (pass == 2.0) {
+            vec3 back = normalize(u[\(Uniforms.eye)].xyz), up = vec3(0.0, back.z, -back.y);
+            float turn = float(gl_InstanceID) * 2.0 * PI / \(Float(LowPolyRenderer.outlineCopies));
+            p += (vec3(cos(turn), 0.0, 0.0) + up * sin(turn)) * extra.w * 0.55;
+            gl_Position = view * vec4(p, 1.0);
+            // Only its depth moves away. Moving all of it would also pull it toward the middle of the view.
+            vec4 behind = view * vec4(p - back * 2.5, 1.0);
+            gl_Position.z = behind.z / behind.w * gl_Position.w;
+        }
     }
     """
 
     public static let fragment = shared + """
     uniform highp sampler2DShadow shadowMap;
     in vec3 at;
-    flat in vec3 face;
+    in vec3 face;
     in vec4 paint;
     in vec4 kind;
     out vec4 result;
@@ -125,12 +135,13 @@ public enum Shaders {
         if (material == 3.0) { result = vec4(paint.rgb * paint.a * filterColor, 0.0); return; }
         // What hides the player turns to glass around them, the more the nearer to the middle. `cut` leaves out that part,
         // `veil` finds out which of its faces are in front, and `glass` draws those.
-        float glass = pass >= 2.0 && pass <= 4.0 ? clear(at, kind) : 0.0;
-        if (pass == 2.0 && glass > 0.0) discard;
-        if (pass == 3.0 || pass == 4.0) { if (glass <= 0.0) discard; }
-        if (pass == 3.0) { result = vec4(0.0); return; }
+        float glass = pass >= 3.0 && pass <= 5.0 ? clear(at, kind) : 0.0;
+        if (pass == 3.0 && glass > 0.0) discard;
+        if (pass == 4.0 || pass == 5.0) { if (glass <= 0.0) discard; }
+        if (pass == 4.0) { result = vec4(0.0); return; }
 
         vec3 n = normalize(face), albedo = paint.rgb;
+        if (pass == 2.0) albedo = mix(albedo * 0.30, vec3(0.11, 0.07, 0.17), 0.4);
         float alpha = paint.a * (1.0 - glass * 0.70), shine = 0.0;
         vec3 ambient = u[\(Uniforms.ambient)].rgb;
         vec2 slope = u[\(Uniforms.sun)].xy;
@@ -153,7 +164,10 @@ public enum Shaders {
         float strength = u[\(Uniforms.ambient)].w * 0.50;
         float direct = strength > 0.01 ? min(max(dot(n, sun), 0.0) / sun.y, 1.35) * sunlight(at, n) : 0.0;
         float open = 0.76 + 0.26 * dot(n, normalize(vec3(-0.45, 0.85, 0.40)));
-        vec3 k = ambient * (open * (1.0 - strength) * mix(vec3(1.0), vec3(0.90, 0.97, 1.12), strength * 2.0 * (1.0 - min(direct, 1.0))) + direct * strength);
+        float shade = strength * 2.0 * (1.0 - min(direct, 1.0));
+        vec3 k = ambient * (open * (1.0 - strength) * mix(vec3(1.0), vec3(0.92, 0.96, 1.25), shade) + direct * strength);
+        // The blue of the sky lies over whatever is in the shade. Multiplying alone cannot do that: there is hardly any blue in grass.
+        vec3 skylight = ambient * vec3(0.035, 0.040, 0.115) * shade;
 
         // Clouds drift over the land.
         float clouds = u[\(Uniforms.sun)].z;
@@ -180,7 +194,7 @@ public enum Shaders {
         // Lamps fill in what daylight leaves dark, so they fade by day.
         k += lamps * clamp(1.0 - k * 0.92, 0.0, 1.0);
         k = mix(k, max(k, vec3(1.08)), glow);
-        vec3 lit = albedo * k + u[\(Uniforms.glint)].rgb * shine * 0.3 * (ambient.g * 0.7 + 0.3);
+        vec3 lit = albedo * k + skylight * (1.0 - glow) + u[\(Uniforms.glint)].rgb * shine * 0.3 * (ambient.g * 0.7 + 0.3);
 
         // Mist lies low and drifts. Far away, everything pales a little.
         float wisps = noise(vec2(at.x * 0.014 - time * 0.0035, at.z * 0.022)) * 0.62 + noise(vec2(at.x * 0.031 + time * 0.0028, at.z * 0.045)) * 0.38;

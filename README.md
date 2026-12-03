@@ -113,6 +113,9 @@ On a touch screen, a joystick appears wherever your left thumb lands, and see-th
 one. Menus and dialogue are simply tapped. The texts in the game name the keys, the gamepad buttons or the touch buttons, depending on
 which you used last.
 
+An iPhone does not let a page fill the screen. Tap Share and then Add to Home Screen, and open the game from there: nothing is around it then.
+It keeps its own journey, apart from the one in Safari.
+
 ```sh
 swift run -c release Emberwick --demo       # watch the autopilot play
 swift run -c release Emberwick --seed 1234  # a particular island

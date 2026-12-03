@@ -9,6 +9,8 @@ public final class Interface: GameReader {
     public private(set) var seam: (top: Int, bottom: Int) = (0, 0)
     /// Whether the journey really is kept. Not every browser allows it.
     public var savesItself = true
+    /// How much of the edges nobody can see, such as on a phone with round corners, in game pixels.
+    public var hidden = (left: 0, right: 0, top: 0)
     var ui = Canvas(width: 0, height: 0)
     /// How far the world is darkened behind a menu, 0 to 1.
     public private(set) var worldDim: Float = 0
@@ -28,6 +30,7 @@ public final class Interface: GameReader {
         meter = old.meter
         looks = old.looks
         savesItself = old.savesItself
+        hidden = old.hidden
     }
 
     func resize(width: Int, height: Int) { ui = Canvas(width: width, height: height) }
@@ -81,24 +84,24 @@ public final class Interface: GameReader {
 
     func drawHUD() {
         // A new heart is not in the row until it lands there.
-        let arriving = heartAge < Game.heartLanding
+        let arriving = heartAge < Game.heartLanding, x = hidden.left, y = hidden.top
         for k in 0..<(player.maxHP / 2 - (arriving ? 1 : 0)) {
             let v = player.hp - k * 2
             let pulse = player.hp <= 2 && k == 0 && (tick / 12) & 1 == 0 ? 1 : 0
-            ui.blit(v >= 2 ? ItemArt.heartFull : v == 1 ? ItemArt.heartHalf : ItemArt.heartEmpty, 6 + (k % 10) * 10, 6 + k / 10 * 10 - pulse)
+            ui.blit(v >= 2 ? ItemArt.heartFull : v == 1 ? ItemArt.heartHalf : ItemArt.heartEmpty, x + 6 + (k % 10) * 10, y + 6 + k / 10 * 10 - pulse)
         }
-        ui.blit(ItemArt.coin, 7, 18)
-        ui.text("\(player.coins)", 17, 18)
+        ui.blit(ItemArt.coin, x + 7, y + 18)
+        ui.text("\(player.coins)", x + 17, y + 18)
         // Like a new heart, a gift is not there until it lands.
         let potions = player.potions - giftsInFlight
         if potions > 0 {
-            ui.blit(ItemArt.potion, 6, 28)
-            ui.text("\(potions)", 17, 31)
-            ui.text(keys.potion, 27, 31, Pal.ramp("N"))
+            ui.blit(ItemArt.potion, x + 6, y + 28)
+            ui.text("\(potions)", x + 17, y + 31)
+            ui.text(keys.potion, x + 27, y + 31, Pal.ramp("N"))
         }
         for (k, b) in [Biome.autumn, .fen, .snow].enumerated() {
             let has = player.embers.contains(b)
-            ui.blit(has ? ItemArt.ember : ItemArt.emberEmpty, viewWidth - 48 + k * 14, 5, remap: has ? ItemArt.emberTints[b] : nil)
+            ui.blit(has ? ItemArt.ember : ItemArt.emberEmpty, viewWidth - hidden.right - 48 + k * 14, y + 5, remap: has ? ItemArt.emberTints[b] : nil)
         }
         if let king = enemies.first(where: { $0.kind == .king }) {
             let w = 220, x = (viewWidth - w) / 2, y = viewHeight - 16
@@ -113,7 +116,7 @@ public final class Interface: GameReader {
         drawNewHeart()
         for k in 0..<giftCount {
             let s = ItemArt.potion, apart = Float(k * 2 - giftCount + 1) * 24
-            drawArrival(s, age: Float(giftAge - k * Game.giftGap), from: apart, to: Vec2(Float(6 + s.width / 2), Float(28 + s.height / 2)))
+            drawArrival(s, age: Float(giftAge - k * Game.giftGap), from: apart, to: Vec2(Float(x + 6 + s.width / 2), Float(y + 28 + s.height / 2)))
         }
         if banner.age >= 0 && banner.age < 170 && phase == .playing {
             // It settles in from above and leaves the same way.
@@ -126,7 +129,7 @@ public final class Interface: GameReader {
 
     private func drawNewHeart() {
         let k = player.maxHP / 2 - 1, s = ItemArt.heartFull
-        drawArrival(s, age: Float(heartAge), from: 0, to: Vec2(Float(6 + k % 10 * 10 + s.width / 2), Float(6 + k / 10 * 10 + s.height / 2)))
+        drawArrival(s, age: Float(heartAge), from: 0, to: Vec2(Float(hidden.left + 6 + k % 10 * 10 + s.width / 2), Float(hidden.top + 6 + k / 10 * 10 + s.height / 2)))
     }
 
     /// It swells above the player, `side` pixels from the middle, waits a moment, flies to its slot and lands with a burst.
@@ -165,7 +168,7 @@ public final class Interface: GameReader {
     /// Frames a second in the corner, and before it the worst of the last few seconds, in orange when that was a hitch.
     func drawMeter() {
         guard meter.current > 0 else { return }
-        let y = viewHeight - 7, x = viewWidth - 3
+        let y = viewHeight - 7, x = viewWidth - hidden.right - 3
         let w = tiny(meter.current, x, y, Pal.index("s"))
         _ = tiny(meter.low, x - w - 4, y, Pal.index(meter.low * 5 < meter.current * 4 ? "O" : "N"))
     }

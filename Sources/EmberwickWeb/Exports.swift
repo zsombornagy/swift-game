@@ -160,6 +160,9 @@ func shaderText(_ i: Int32) -> UnsafeMutablePointer<UInt8> {
 func allowCheats() { Session.current.game.showsCheats = true }
 /// What the player touched last: 0 for the keyboard, 1 for a gamepad, 2 for the screen.
 @_expose(wasm, "useControls") @_cdecl("useControls") func useControls(_ kind: Int32) { Session.current.game.controls = Game.Controls(rawValue: kind) ?? .keyboard }
+/// How much of the view is hidden at its edges, in game pixels.
+@_expose(wasm, "keepClear") @_cdecl("keepClear")
+func keepClear(left: Int32, right: Int32, top: Int32) { Session.current.view.interface.hidden = (Int(left), Int(right), Int(top)) }
 /// Which buttons a finger needs, added up: 1 while the player can act, 2 near something to use, 4 with a potion.
 @_expose(wasm, "touchState") @_cdecl("touchState")
 func touchState() -> Int32 {

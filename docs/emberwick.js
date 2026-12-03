@@ -74,6 +74,7 @@ addEventListener("pointerdown", () => startAudio());
 addEventListener("pointerdown", (e) => { if (e.pointerType === "touch") controls = TOUCH; }, true);
 // On a touch screen, only this one counts as a click.
 addEventListener("pointerup", () => startAudio());
+addEventListener("touchend", () => startAudio());
 
 /** A gamepad whose buttons the browser knows, or else one that has enough of them. Most of those have the usual layout too. */
 function findPad() {
@@ -127,7 +128,8 @@ function startAudio() {
     volume = new GainNode(audio, { gain: muted ? 0 : 1 });
     volume.connect(audio.destination);
   }
-  if (audio.state === "suspended") audio.resume();
+  // An iPhone also interrupts it, such as for a call.
+  if (audio.state !== "running") audio.resume();
 }
 
 let asked = false;
@@ -188,6 +190,14 @@ function upload(game, layers) {
 function windowSize() {
   const ratio = devicePixelRatio || 1;
   return [Math.round(innerWidth * ratio), Math.round(innerHeight * ratio)];
+}
+
+/** Keeps hearts and embers out of the round corners of a phone, and from under its camera. */
+function keepClear(game, scale) {
+  const r = canvas.getBoundingClientRect(), pixel = r.width * scale / canvas.width;
+  const style = getComputedStyle(document.getElementById("touch"));
+  const hidden = (side, outside) => Math.ceil(Math.max(0, Number.parseFloat(style[side]) - outside) / pixel);
+  game.keepClear(hidden("paddingLeft", r.left), hidden("paddingRight", innerWidth - r.right), hidden("paddingTop", r.top));
 }
 
 /** Sizes the canvas to the window. */
@@ -334,6 +344,7 @@ try {
     else tapped |= button;
   }, (name) => {
     if (name === "look") swaps = !swaps;
+    else if (name === "full") say("To fill the screen, tap Share and then Add to Home Screen, and open the game from there. It keeps its own journey, so this one stays here.");
     else tapped |= TOUCH_BUTTONS[name];
   });
   const startScene = () => {
@@ -375,6 +386,8 @@ try {
         fitted = size.join();
         scale = game.fit(...size);
         layers = makeLayers(game);
+        fitCanvas(layers, scale);
+        keepClear(game, scale);
       }
       if (swaps) {
         if (no3D) {

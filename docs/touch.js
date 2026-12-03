@@ -36,7 +36,7 @@ function icon(rows) {
 /**
  * @param root an empty element over the whole page
  * @param {(x: number, y: number) => void} tap called with a place on the page when there are no buttons
- * @param {(name: string) => void} press called with "pause", "map" or "look"
+ * @param {(name: string) => void} press called with "pause", "map" or "look", and with "full" where the browser cannot fill the screen
  */
 export function openTouch(root, tap, press) {
   const stick = document.createElement("div"), knob = document.createElement("div"), buttons = {};
@@ -44,7 +44,8 @@ export function openTouch(root, tap, press) {
   stick.append(knob);
   root.append(stick);
   for (const name of Object.keys(ICONS)) {
-    if (name === "full" && !document.fullscreenEnabled) continue;
+    // Opened from the Home Screen, it fills the screen already.
+    if (name === "full" && (navigator.standalone || matchMedia("(display-mode: standalone)").matches)) continue;
     const b = document.createElement("div");
     b.className = `button ${name}`;
     b.setAttribute("aria-label", LABELS[name]);
@@ -129,13 +130,20 @@ export function openTouch(root, tap, press) {
   root.addEventListener("pointerup", (e) => {
     // Browsers allow this only when a finger lifts.
     if (fingers.get(e.pointerId)?.on === "full") {
-      if (document.fullscreenElement) document.exitFullscreen();
+      if (!document.fullscreenEnabled) press("full");
+      else if (document.fullscreenElement) document.exitFullscreen();
       else document.documentElement.requestFullscreen().catch(() => {});
     }
     lift(e.pointerId);
   });
   root.addEventListener("pointercancel", (e) => lift(e.pointerId));
   root.addEventListener("contextmenu", (e) => e.preventDefault());
+  // Safari enlarges the page when a button is tapped twice, whatever its style says. Pointer events come all the same.
+  const zoomed = () => (window.visualViewport?.scale ?? 1) > 1.01;
+  for (const kind of ["touchstart", "touchmove", "touchend"]) {
+    root.addEventListener(kind, (e) => { if (e.cancelable && !zoomed()) e.preventDefault(); }, { passive: false });
+  }
+  window.visualViewport?.addEventListener("resize", () => root.classList.toggle("zoomed", zoomed()));
 
   return {
     /** @param {number} pixel how large a pixel of the game is, in CSS pixels */

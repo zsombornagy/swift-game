@@ -188,11 +188,11 @@ try {
 
   let layers, scale, fitted = "";
   let last = performance.now(), accumulator = STEP;
-  let shown = 0, countedFrom = last;
   const frame = (now) => {
     try {
       // After a stall or a hidden tab, drop time instead of fast-forwarding.
       accumulator = Math.min(accumulator + Math.max(0, now - last) / 1000, STEP * 5);
+      game.countFrame(now - last);
       last = now;
       let stepped = false;
       while (accumulator >= STEP) {
@@ -210,12 +210,6 @@ try {
       }
       if (stepped || resized) upload(game, layers);
       present(game, layers, scale, accumulator / STEP);
-      shown++;
-      if (now - countedFrom >= 500) {
-        game.setFPS(Math.round((shown * 1000) / (now - countedFrom)));
-        shown = 0;
-        countedFrom = now;
-      }
       requestAnimationFrame(frame);
     } catch (error) {
       fail(error);

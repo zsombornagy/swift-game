@@ -72,8 +72,9 @@ func cheat(digit: Int32) {
     if let c = Cheat(rawValue: Int(digit)) { Session.current.game.cheat(c) }
 }
 
-@_expose(wasm, "setFPS") @_cdecl("setFPS")
-func setFPS(_ fps: Int32) { Session.current.game.fps = Int(fps) }
+/// Once for every frame shown, with the time since the one before.
+@_expose(wasm, "countFrame") @_cdecl("countFrame")
+func countFrame(milliseconds: Float) { Session.current.game.meter.add(milliseconds: milliseconds) }
 
 /// World x, world y, player x, player y, in screen pixels.
 @_expose(wasm, "offsets") @_cdecl("offsets")

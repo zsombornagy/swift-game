@@ -262,6 +262,22 @@ final class PresentationTests: XCTestCase {
         XCTAssertNotEqual(still, bent)
     }
 
+    func testTheMeterShowsShortHitches() {
+        var m = FrameMeter()
+        for _ in 0..<60 { m.add(milliseconds: 1000 / 60) }
+        XCTAssertEqual(m.current, 60)
+        XCTAssertEqual(m.low, 60)
+        m.add(milliseconds: 50)
+        XCTAssertEqual(m.low, 20, "one slow frame is enough, and shows at once")
+        for _ in 0..<60 { m.add(milliseconds: 1000 / 60) }
+        XCTAssertGreaterThanOrEqual(m.current, 58, "the average hardly notices")
+        XCTAssertEqual(m.low, 20, "long enough to be read")
+        for _ in 0..<240 { m.add(milliseconds: 1000 / 60) }
+        XCTAssertEqual(m.low, 60)
+        m.add(milliseconds: 9000)
+        XCTAssertEqual(m.low, 60, "the window was hidden")
+    }
+
     /// The interface moves in whole pixels and the world does not, so anything
     /// on the interface layer that tracks the world visibly shakes.
     func testInterfaceIgnoresTheCamera() {

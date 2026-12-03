@@ -138,6 +138,33 @@ extension Game {
         }
     }
 
+    /// Frames a second in the corner, and before it the worst of the last few seconds, in orange when that was a hitch.
+    func drawMeter() {
+        guard meter.current > 0 else { return }
+        let y = viewHeight - 7, x = viewWidth - 3
+        let w = tiny(meter.current, x, y, Pal.index("s"))
+        _ = tiny(meter.low, x - w - 4, y, Pal.index(meter.low * 5 < meter.current * 4 ? "O" : "N"))
+    }
+
+    /// Digits of 3x5 pixels that end at `right`. Returns how wide the number is.
+    private func tiny(_ number: Int, _ right: Int, _ y: Int, _ c: UInt8) -> Int {
+        let digits = String(number).utf8.map { Int($0) - 48 }, w = digits.count * 4 - 1
+        for pass in 0..<2 {
+            for (k, d) in digits.enumerated() {
+                for i in 0..<15 where Self.tinyDigits[d] >> UInt16(14 - i) & 1 != 0 {
+                    let px = right - w + k * 4 + i % 3, py = y + i / 3
+                    if pass == 0 { ui.rect(px - 1, py - 1, 3, 3, Pal.ink) } else { ui.set(px, py, c) }
+                }
+            }
+        }
+        return w
+    }
+    /// Row by row, the top left pixel in the highest bit.
+    private static let tinyDigits: [UInt16] = [
+        0b111_101_101_101_111, 0b010_110_010_010_111, 0b111_001_111_100_111, 0b111_001_011_001_111, 0b101_101_111_001_001,
+        0b111_100_111_001_111, 0b111_100_111_101_111, 0b111_001_001_010_010, 0b111_101_111_101_111, 0b111_101_111_001_111,
+    ]
+
     func drawDialogue() {
         guard let d = dialogue else { return }
         let w = 320, h = 60, x = (viewWidth - w) / 2, y = viewHeight - h - 8

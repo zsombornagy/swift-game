@@ -80,6 +80,24 @@ final class GameTests: XCTestCase {
         }
     }
 
+    /// However many blows land, most of every second has to move, and coins never stop.
+    func testHitsInACrowdDoNotFreezeTheGame() {
+        let g = started()
+        let coin = Pickup(kind: .coin, pos: g.player.pos + Vec2(80, 0), vel: Vec2(0.5, 0))
+        g.pickups.append(coin)
+        var still = 0
+        for step in 0..<60 {
+            if g.hitStop > 0 { still += 1 }
+            let i = g.spawn(.slime, biome: .meadow, at: g.player.pos + Vec2(60, 0))
+            g.hurt(enemy: i, damage: 99, from: g.player.body, swing: step)
+            let age = g.pickups.first?.age
+            g.update(Input())
+            XCTAssertEqual(g.pickups.first?.age, age.map { $0 + 1 })
+        }
+        XCTAssertGreaterThan(still, 4, "a blow should still be felt")
+        XCTAssertLessThan(still, 16)
+    }
+
     func testRollAvoidsDamage() {
         let g = started()
         g.update(Input(move: Vec2(0, 1), held: .roll))

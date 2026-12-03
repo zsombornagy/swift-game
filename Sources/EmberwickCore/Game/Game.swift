@@ -29,8 +29,8 @@ public final class Game {
     /// Whether the pause screen lists the cheat keys.
     public var showsCheats = false
     var invincible = false
-    /// Frames shown per second, measured by whoever shows them. Nil hides the meter.
-    public var fps: Int?
+    /// Fed by whoever shows the frames. It is hidden until then.
+    public var meter = FrameMeter()
 
     var world: World
     var rng: RNG
@@ -51,7 +51,8 @@ public final class Game {
     /// Where things were one step ago, so the display can blend between steps.
     var previousCamera = Vec2.zero
     var previousPlayerPos = Vec2.zero
-    var hitStop = 0
+    /// A blow that lands holds everyone still for a few steps, and the next ones do not until a little later.
+    var hitStop = 0, hitStopRest = 0
     var phaseTicks = 0
 
     /// 0..<1; 0.5 is noon, 0 is midnight.
@@ -158,7 +159,14 @@ public final class Game {
             if pressed.contains(.pause) { enter(.paused); play(.blip); return }
             if pressed.contains(.map) { enter(.map); play(.blip); return }
             stats.ticks += 1
-            if hitStop > 0 { hitStop -= 1; return }
+            if hitStop > 0 {
+                hitStop -= 1
+                // Coins and sparks fly on. If they froze as well, it would look like the game had hung.
+                updateParticles()
+                updatePickups()
+                return
+            }
+            if hitStopRest > 0 { hitStopRest -= 1 }
             step(input)
         case .dialogue:
             updateDialogue()
@@ -221,6 +229,13 @@ public final class Game {
         if bossActive { return .boss }
         if activeShrine != nil { return .battle }
         return lastBiome == .meadow ? .village : .wild
+    }
+
+    /// In a crowd, blows land in almost every step. Stopping for each would turn the fight into a slide show.
+    func stopForHit(_ steps: Int) {
+        guard hitStopRest == 0 else { return }
+        hitStop = steps
+        hitStopRest = 20
     }
 
     // MARK: - Camera and light

@@ -214,7 +214,7 @@ extension Game {
         let dir = (enemies[i].body - from).normalized
         enemies[i].knock = dir * (3.8 * enemies[i].kind.lightness)
         if player.embers.contains(.snow) && enemies[i].kind != .king && rng.chance(0.5) { enemies[i].frozen = 70 }
-        hitStop = max(hitStop, enemies[i].hp <= 0 ? 5 : 3)
+        stopForHit(enemies[i].hp <= 0 ? 5 : 3)
         play(.hit)
         burst(enemies[i].body, "WYO", count: 6, speed: 1.8)
     }

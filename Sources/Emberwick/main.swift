@@ -45,7 +45,7 @@ do {
     let step = 1.0 / 60
     var last = SDL_GetPerformanceCounter()
     var accumulator = step
-    var shown = 0, countedFrom = last
+    var presented = last
 
     game.showsCheats = options.cheats
 
@@ -70,13 +70,9 @@ do {
         }
         // Present on every refresh, blending between the last two steps.
         platform.present(game, blend: Float(accumulator / step))
-        shown += 1
-        let counted = Double(SDL_GetPerformanceCounter() - countedFrom) / ticksPerSecond
-        if counted >= 0.5 {
-            game.fps = Int((Double(shown) / counted).rounded())
-            shown = 0
-            countedFrom = SDL_GetPerformanceCounter()
-        }
+        let done = SDL_GetPerformanceCounter()
+        game.meter.add(milliseconds: Float(Double(done - presented) / ticksPerSecond * 1000))
+        presented = done
         // Vsync normally paces this loop, but not while the window is hidden.
         if Double(SDL_GetPerformanceCounter() - now) / ticksPerSecond < 0.002 { SDL_Delay(2) }
     }

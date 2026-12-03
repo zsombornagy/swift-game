@@ -107,7 +107,8 @@ public enum Shaders {
         float sum = 0.0, way = max(0.0, 70.0 - at.y) / max(toEye.y, 0.3);
         for (int i = 0; i < steps; i++) {
             vec3 s = shadowPlace(at + toEye * way * (float(i) + 0.5) / float(steps)) * 0.5 + 0.5;
-            sum += textureLod(shadowMap, vec3(s.xy, s.z - 0.002), 0.0);
+            // Not `textureLod`: browsers on Windows turn that into something Direct3D only allows in fragment shaders.
+            sum += texture(shadowMap, vec3(s.xy, s.z - 0.002));
         }
         return sum / float(steps);
     }

@@ -197,6 +197,11 @@ final class LowPolyTests: XCTestCase {
         XCTAssertEqual(r.draws.map(\.pass.rawValue), r.draws.map(\.pass.rawValue).sorted(), "passes come in order")
     }
 
+    /// Browsers on Windows translate shaders to Direct3D, where this does not compile. Nothing else here would notice.
+    func testShadowsAreReadInAWayThatDirect3DAllows() {
+        for text in [Shaders.shadowVertex, Shaders.vertex] { XCTAssertFalse(text.contains("textureLod(shadowMap")) }
+    }
+
     /// Two faces in the same plane flicker, since it is a matter of rounding which one is seen. This finds those that overlap, differ in
     /// color, and are not behind anything.
     private func flickering(_ m: Mesh) -> [String] {

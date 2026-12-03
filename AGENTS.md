@@ -39,6 +39,8 @@ to get wrong and what no test or compiler would tell you.
   the touch
   controls in `docs/touch.js` and `iOS/App/TouchControls.swift`, and the theme format in `Theme.swift`, `Tracker.swift`, `docs/theme.js` and `docs/themes/README.md`.
 - A seed does not have to keep its island from one version to the next, so change the generator freely.
+- Browsers on Windows translate the shaders to Direct3D, which refuses things that work everywhere else. Keep to what
+  other WebGL 2 games do, above all in vertex shaders, and say that it was not tried there.
 
 ## Checking your work
 

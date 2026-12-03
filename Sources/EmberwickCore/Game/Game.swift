@@ -238,12 +238,15 @@ public final class Game {
         if bossActive { return .boss }
         if activeShrine != nil { return .battle }
         switch songLand {
-        case .meadow: return .village
-        case .autumn: return .autumn
-        case .fen: return .fen
-        case .snow: return .snow
+        case .meadow: return isDay ? .villageDay : .village
+        case .autumn: return isDay ? .autumnDay : .autumn
+        case .fen: return isDay ? .fenDay : .fen
+        case .snow: return isDay ? .snowDay : .snow
         }
     }
+
+    /// Between the moments when the lamps along the paths go out and when they are lit.
+    var isDay: Bool { (0.28..<0.72).contains(timeOfDay) }
 
     /// Without this, a walk along a border would start the songs over and over.
     private func updateSongLand() {

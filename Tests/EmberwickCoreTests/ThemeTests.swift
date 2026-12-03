@@ -111,6 +111,31 @@ final class ThemeTests: XCTestCase {
         XCTAssertEqual(starts[7]!.volume, 0.1 * 8 / 15, accuracy: 0.001)
     }
 
+    /// Themes from before there were songs for the day must sound as they did.
+    func testTheNightsSongServesForTheDay() {
+        func song(_ name: String, _ bpm: Int) -> String {
+            "song \(name)\nbpm \(bpm)\nrows 4\norder 1\npattern 1\n" + String(repeating: "..... ..... ..... ..... ..... .....\n", count: 4) + "\n"
+        }
+        let t = theme(song("village", 90) + song("wild", 80) + song("fen", 70) + song("snow-day", 60))
+        XCTAssertEqual(t.problems, [])
+        XCTAssertEqual([Mood.villageDay, .autumnDay, .fenDay, .snowDay, .snow].map { t.song($0)?.bpm }, [90, 80, 70, 60, 80])
+        XCTAssertNil(t.song(.battle))
+    }
+
+    /// By day there is a tune on top of chords. Every bar with a tune starts on a note of its chord, or it would sound wrong.
+    func testSongsOfTheDayFitTheirChords() {
+        for m in Mood.allCases where m.night != nil {
+            let s = Music.original(m)
+            XCTAssertNil(s.problem)
+            XCTAssertGreaterThan(s.bpm, Music.original(m.night!).bpm)
+            for p in s.order.indices where s.cell(p, 0, 0).note >= 0 {
+                var chord: Set<Int> = []
+                for row in 0..<s.rows { for c in [1, 2] where s.cell(p, row, c).note >= 0 { chord.insert(s.cell(p, row, c).note % 12) } }
+                XCTAssertTrue(chord.contains(s.cell(p, 0, 0).note % 12), "\(m), bar \(p + 1)")
+            }
+        }
+    }
+
     /// Fights are driven: something strikes on every row, there is a kick on every first beat, and they are faster than any other song.
     func testFightsHaveABeat() {
         let calm = Mood.allCases.filter { $0 != .battle && $0 != .boss }.map { Music.original($0).bpm }.max()!

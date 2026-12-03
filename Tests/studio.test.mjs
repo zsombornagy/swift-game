@@ -49,7 +49,16 @@ test("the themes on offer work", async () => {
 
 test("one song can serve all the lands around the village", () => {
   const { songs } = parseTheme("song fen\nbpm 90\n\nsong wild\nbpm 70");
-  assert.deepEqual([...songs].map(([name, s]) => [name, s.bpm]).sort(), [["autumn", 70], ["fen", 90], ["snow", 70]]);
+  assert.deepEqual([...songs].map(([name, s]) => [name, s.bpm]).sort(), [["autumn", 70], ["autumn-day", 70], ["fen", 90], ["fen-day", 90], ["snow", 70], ["snow-day", 70]]);
+});
+
+test("a song for the night does not replace the one for the day unless it should", () => {
+  const base = parseTheme(template), theme = parseTheme(template), read = () => parseTheme(writeTheme(theme, base)).songs;
+  theme.songs.set("fen", { ...base.songs.get("fen"), bpm: 99 });
+  assert.deepEqual(read().get("fen-day"), base.songs.get("fen-day"), "the original for the day has to be in the file");
+  theme.songs.set("fen-day", theme.songs.get("fen"));
+  assert.ok(!writeTheme(theme, base).includes("song fen-day"), "once is enough");
+  assert.equal(read().get("fen-day").bpm, 99);
 });
 
 test("the tracker has the limits of the game", () => {

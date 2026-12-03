@@ -1,6 +1,6 @@
 # Themes
 
-A theme changes how Emberwick looks and sounds: its colors, its drawings and its seven songs. It is one text file, and
+A theme changes how Emberwick looks and sounds: its colors, its drawings and its eleven songs. It is one text file, and
 holds only what is different.
 
 ## Make one
@@ -81,7 +81,7 @@ B-41. ..... ..... ..... C-42. .....
 - **sprite**: one character per pixel, which is the key of its color. A dot is empty.
 - **glow**: a star for every pixel that shines in the dark. It comes after its sprite.
 - **song**: `title`, `village`, `autumn`, `fen`, `snow`, `battle` or `boss`. `wild` stands for those of `autumn`, `fen` and `snow` that the theme
-  does not have. Four rows are a beat. The order lists the patterns to play.
+  does not have. `village-day`, `autumn-day`, `fen-day` and `snow-day` play by day. Without them, the others play day and night. Four rows are a beat. The order lists the patterns to play.
 - **instrument**: its number, name and wave (`pulse12`, `pulse25`, `pulse50`, `triangle`, `saw`, `noise`). Volume and hold are in percent,
   attack in milliseconds, ring in rows and vibrato in hundredths of a semitone. With `ms` it is a drum, which slides `from` one frequency
   `to` another and ignores the note.

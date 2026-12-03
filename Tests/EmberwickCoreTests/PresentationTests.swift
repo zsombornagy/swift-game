@@ -107,6 +107,8 @@ final class PresentationTests: XCTestCase {
     func testEveryLandHasItsSong() {
         let g = Game(seed: 7, size: smallIsland)
         g.enter(.playing)
+        XCTAssertEqual(g.mood, .villageDay)
+        g.timeOfDay = 0.8
         XCTAssertEqual(g.mood, .village)
         func stand(_ b: Biome, _ steps: Int) {
             g.player.pos = g.world.shrines.first { $0.biome == b }.map { $0.center.center + $0.gate * (Shrine.wallOuter + 24) } ?? g.villageRespawn
@@ -121,6 +123,8 @@ final class PresentationTests: XCTestCase {
         // Back and forth across a border, the song goes on.
         for _ in 0..<5 { stand(.meadow, 100); stand(.snow, 100) }
         XCTAssertEqual(g.mood, .snow)
+        g.timeOfDay = 0.5
+        XCTAssertEqual(g.mood, .snowDay)
     }
 
     /// Out in the wild a chord lasts for many seconds. It must not go on under a fight, nor stop with a click.

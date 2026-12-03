@@ -5,7 +5,9 @@ import { textAt, giveText } from "./load.js";
 import { CHANNELS, EMPTY, MAX_INSTRUMENTS, MAX_ORDER, MAX_PATTERNS, OFF, SONGS, WAVES, newInstrument, writeSong } from "./theme.js";
 
 const SAMPLE_RATE = 44100, CHUNK = 512, LEAD = 0.07;
-const WHEN = { title: "on the title screen", village: "in the village", autumn: "in the Cinderwood", fen: "in Mirefen", snow: "in Rimefell", battle: "when monsters attack", boss: "against the Hollow King" };
+const WHEN = { title: "on the title screen", village: "in the village", autumn: "in the Cinderwood", fen: "in Mirefen", snow: "in Rimefell",
+  battle: "when monsters attack", boss: "against the Hollow King" };
+const whenOf = (name) => (name.endsWith("-day") ? `${WHEN[name.slice(0, -4)]} by day` : WHEN[name] + (SONGS.includes(`${name}-day`) ? " at night" : ""));
 const NOTES = ["C-", "C#", "D-", "D#", "E-", "F-", "F#", "G-", "G#", "A-", "A#", "B-"];
 const HEX = "0123456789ABCDEF";
 // Semitones above the C of the chosen octave. Places on the keyboard, whatever is printed on the keys.
@@ -269,7 +271,7 @@ export function startMusic(player) {
   }
 
   for (const n of SONGS) {
-    $("songs").append(element("button", { dataset: { song: n }, textContent: n[0].toUpperCase() + n.slice(1), title: `Plays ${WHEN[n]}`, onclick: () => {
+    $("songs").append(element("button", { dataset: { song: n }, textContent: n.endsWith("-day") ? "by day" : n[0].toUpperCase() + n.slice(1), title: `Plays ${whenOf(n)}`, onclick: () => {
       const was = playing;
       stop();
       name = n;

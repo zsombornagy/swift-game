@@ -12,7 +12,8 @@ public struct Theme {
     /// For the lands around the village that have none of their own.
     private var wild: TrackerSong?
 
-    func song(_ m: Mood) -> TrackerSong? { songs[m] ?? (Mood.wilds.contains(m) ? wild : nil) }
+    /// A theme without a song for the day has the one of the night all day long, as themes had before there were two.
+    func song(_ m: Mood) -> TrackerSong? { songs[m] ?? (Mood.wilds.contains(m) ? wild : m.night.flatMap { song($0) }) }
     /// What could not be used, in words for the person who made the file.
     public private(set) var problems: [String] = []
 
@@ -94,7 +95,7 @@ public struct Theme {
         case "song":
             let mood = Mood.allCases.first { $0.name == w.last }
             guard w.count == 2, mood != nil || w[1] == "wild" else {
-                return complain(head, "a song has to be one of title, village, autumn, fen, snow, wild, battle and boss")
+                return complain(head, "a song has to be one of title, village, autumn, fen, snow, wild, battle and boss, or for the day village-day, autumn-day, fen-day and snow-day")
             }
             var song = TrackerSong()
             for line in rest {

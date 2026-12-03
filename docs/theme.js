@@ -3,7 +3,7 @@
 
 export const DRAFT = "emberwick-draft";
 export const GLOW = 256;
-export const SONGS = ["title", "village", "autumn", "fen", "snow", "battle", "boss"];
+export const SONGS = ["title", "village", "village-day", "autumn", "autumn-day", "fen", "fen-day", "snow", "snow-day", "battle", "boss"];
 const WILDS = ["autumn", "fen", "snow"];
 export const EMPTY = ".....", OFF = "==...";
 // As in Tracker.swift. Tests/studio.test.mjs checks that the game agrees.
@@ -60,8 +60,13 @@ export function parseTheme(text) {
   const wild = theme.songs.get("wild");
   theme.songs.delete("wild");
   if (wild) for (const land of WILDS) if (!theme.songs.has(land)) theme.songs.set(land, wild);
+  // A land without a song for the day has the one of the night all day long.
+  for (const name of SONGS) if (nightOf(name) && !theme.songs.has(name) && theme.songs.has(nightOf(name))) theme.songs.set(name, theme.songs.get(nightOf(name)));
   return theme;
 }
+
+/** The song of the same land after dark, for those of the day. */
+const nightOf = (name) => (name.endsWith("-day") ? name.slice(0, -4) : undefined);
 
 function parseSong(lines) {
   const song = { bpm: 100, rows: 16, order: [], instruments: [], patterns: [] };
@@ -92,9 +97,11 @@ export function writeTheme(theme, base) {
   if (theme.author) out.push(`by ${theme.author}`);
   for (const [key, hex] of theme.colors) if (hex !== base.colors.get(key)) out.push(`color ${key} ${hex}`);
   for (const [name, s] of theme.sprites) if (!sameSprite(s, base.sprites.get(name))) out.push("", writeSprite(name, s));
+  const changed = (name) => !base.songs.has(name) || writeSong(theme.songs.get(name)) !== writeSong(base.songs.get(name));
   for (const [name, s] of theme.songs) {
-    const text = writeSong(s);
-    if (!base.songs.has(name) || text !== writeSong(base.songs.get(name))) out.push("", `song ${name}`, text);
+    // Where the night has a new song, the game would play it by day too, so then the one of the day is needed if it is another.
+    const night = nightOf(name), text = writeSong(s);
+    if (theme.songs.has(night) && changed(night) ? text !== writeSong(theme.songs.get(night)) : changed(name)) out.push("", `song ${name}`, text);
   }
   return `${out.join("\n")}\n`;
 }

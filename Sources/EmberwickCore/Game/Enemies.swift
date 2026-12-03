@@ -12,7 +12,7 @@ extension Game {
     /// Wandering monsters exist only near the player, and come back later.
     func updateSpawns() {
         guard tick % 12 == 0 else { return }
-        if activeShrine == nil && !bossActive {
+        if activeShrine == nil && activeSite == nil && !bossActive {
             for i in world.spawns.indices where !world.spawns[i].alive && world.spawns[i].readyAt <= tick {
                 let s = world.spawns[i], to = s.tile.center - player.pos
                 // Out of sight even in the largest view, whatever the window is.
@@ -26,7 +26,7 @@ extension Game {
         }
         enemies.removeAll { e in
             // Half a slime has no place to come back to.
-            guard e.shrine == nil, e.kind != .king, e.pos.distance(to: player.pos) > 420 else { return false }
+            guard !e.summoned, e.kind != .king, e.pos.distance(to: player.pos) > 420 else { return false }
             if let s = e.spawn { world.spawns[s].alive = false }
             return true
         }
@@ -84,7 +84,7 @@ extension Game {
     private func think(_ e: inout Enemy) {
         let to = player.body - e.body
         let dist = to.length
-        let sees = dist < (e.shrine != nil ? 400 : 165)
+        let sees = dist < (e.summoned ? 400 : 165)
         if e.timer > 0 { e.timer -= 1 }
         if e.cooldown > 0 { e.cooldown -= 1 }
         if e.state == .spawning {
@@ -227,6 +227,7 @@ extension Game {
         if enemies[i].kind == .king && bossIntro > 0 { return }
         // A golem that has run itself dizzy has its guard down.
         let dazed = enemies[i].kind == .golem && enemies[i].state == .recovering
+        let damage = player.charm == .glassHeart ? damage * 2 : damage
         enemies[i].hp -= dazed ? damage * 2 : damage
         enemies[i].flash = 7
         let dir = (enemies[i].body - from).normalized
@@ -250,6 +251,7 @@ extension Game {
             world.move(&half.pos, by: side * (6 * s), half: half.kind.half, flying: false)
             half.home = e.home
             half.shrine = e.shrine
+            half.site = e.site
             half.hp = 2
             // It was there all along, so it does not have to grow.
             half.age = 30

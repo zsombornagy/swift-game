@@ -19,7 +19,7 @@ final class WorldTests: XCTestCase {
             XCTAssertEqual(Set(w.shrines.map(\.biome)).count, 3)
             XCTAssertEqual(w.props.count { $0.kind == .house && $0.variant < Scenery.firstHut }, 5, "seed \(seed)")
             XCTAssertEqual(w.npcTiles.count, 8, "seed \(seed): no room for every hut")
-            XCTAssertEqual(w.props.count { $0.kind == .sign }, 3, "seed \(seed)")
+            XCTAssertEqual(w.props.count { $0.kind == .sign }, 4, "seed \(seed)")
             XCTAssertGreaterThan(w.spawns.count, 40, "seed \(seed)")
             let home = Tile(w.village.x, w.village.y + 2)
             XCTAssertFalse(w.blocksWalk(home), "seed \(seed)")
@@ -41,7 +41,7 @@ final class WorldTests: XCTestCase {
                 XCTAssertEqual(w.size, size)
                 XCTAssertGreaterThan(Double(land(w)), Double(land(small)) * times * 0.6)
                 XCTAssertGreaterThan(Double(w.spawns.count), Double(w.plan.monsters) * 0.95)
-                XCTAssertEqual(w.props.count { $0.kind == .chest }, w.plan.chests)
+                XCTAssertEqual(w.props.count { $0.kind == .chest && $0.variant == 0 }, w.plan.chests)
                 XCTAssertEqual(w.props.count { $0.kind == .house && $0.variant < Scenery.firstHut }, 5)
                 // The village meadow grows more slowly, because the village does not grow.
                 for b in [Biome.autumn, .fen, .snow] { XCTAssertGreaterThan(Double(w.biome.cells.count { $0 == b }), 12_000 * times / 25, "\(b)") }

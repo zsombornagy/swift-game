@@ -90,7 +90,7 @@ extension LowPolyRenderer {
             things.pose = at(V3(x, GroundBuilder.waterLevel + sin(now * 0.03 + drift) * 0.5 + 0.6, z))
             things.floating(p)
         // These never change, so `stand` is all there is to them.
-        case .tree, .rock, .bush, .stump, .tallGrass, .flower, .litter, .reeds, .clutter, .ruin, .sign, .wall, .gate: break
+        case .tree, .rock, .bush, .stump, .tallGrass, .flower, .litter, .reeds, .clutter, .ruin, .sign, .wall, .gate, .masonry, .boulder: break
         }
         things.pose = Pose()
     }
@@ -118,6 +118,31 @@ extension LowPolyRenderer {
         }
         sparks.glow = 0
         halo(p, 24 * k, Self.emberLight(b), 0.38)
+    }
+
+    /// The stones and the plates of a ruin, and what holds the chest shut.
+    func addCharmSite(_ site: CharmSite) {
+        if let p = site.puzzle {
+            for s in p.stones {
+                let prop = world.props[s.prop], off = s.slide(blend), f = foot(prop)
+                things.pose = at(f + V3(off.x, 0, off.y))
+                things.boulder(lit: settled(prop) ? 1 : 0)
+            }
+            for t in p.plates {
+                let lit: Float = game.pressed(t, p) ? 1 : 0, c = V3(t.center.x, 0, t.center.y)
+                sparks.pose = at(c)
+                sparks.plateSign(lit: lit)
+                shine(c + V3(0, 10, 12), 26 + lit * 24, Light.lantern, 0.5 + lit * 0.7)
+            }
+            sparks.pose = Pose()
+        }
+        if site.thorns > 0 {
+            for (j, p) in Self.thornsOfChest.enumerated() {
+                things.pose = at(spot(site.tile.center + p.at)).turned(Float(j) * 2).scaled(0.75)
+                things.thorn(site.thorns * p.high, j)
+            }
+        }
+        things.pose = Pose()
     }
 
     func addShrine(_ k: Int) {
@@ -338,7 +363,7 @@ extension LowPolyRenderer {
         figures.beam(hand + dir * 7.4 + side * 3.4, hand + dir * 7.4 - side * 3.4, 0.9, 0.9, Paint("O"))
         figures.beam(hand + dir * 3.6, hand + dir * 7, 0.7, 0.7, Paint("b"))
         // Light climbs from the hilt to the tip while it is held back.
-        let gathered = p.spinning ? 1 : min(1, (Float(p.charge) - 1 + blend) / Float(Player.chargeFrames))
+        let gathered = p.spinning ? 1 : min(1, (Float(p.charge) - 1 + blend) / Float(p.chargeTime))
         if p.charge > 0 || p.spinning {
             let lit = hand + dir * lerp(8, reach - 1, gathered)
             figures.glow = 1

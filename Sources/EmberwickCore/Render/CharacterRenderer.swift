@@ -99,7 +99,7 @@ extension PixelRenderer {
         canvas.line(origin + dir * 8 - n * 0.4, origin + dir * tip, blade[2])
         canvas.line(origin + dir * 9, origin + dir * (tip - 2), blade[1])
         // Light climbs from the hilt to the tip while it is held back.
-        let gathered = player.spinning ? 1 : min(1, Float(player.charge) / Float(Player.chargeFrames))
+        let gathered = player.spinning ? 1 : min(1, Float(player.charge) / Float(player.chargeTime))
         if gathered > 0 {
             let end = 8 + (tip - 8) * gathered
             canvas.glowing { c in

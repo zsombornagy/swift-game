@@ -111,7 +111,7 @@ public final class LowPolyRenderer: GameReader {
             let gone = w.to - w.from
             w.walk += min(gone.length, 3) * 0.28
             // They face whoever they are after, and otherwise the way they go.
-            let way: Vec2 = to.length < 165 || e.shrine != nil || e.kind == .king ? to : gone
+            let way: Vec2 = to.length < 165 || e.summoned || e.kind == .king ? to : gone
             if way.length > 0.05 { w.yaw += angleDelta(Self.yaw(way), w.yaw) * (e.kind == .golem ? 0.12 : 0.2) }
             w.seen = steps
             walkers[e.id] = w
@@ -357,7 +357,8 @@ public final class LowPolyRenderer: GameReader {
         case .greatLantern: return within(9, from: 0, to: 58)
         case .pedestal: return within(10, from: 0, to: 17)
         case .ruin: return within(5, from: 0, to: 20)
-        case .rock, .bush, .stump, .tallGrass, .flower, .litter, .reeds, .floating, .chest, .torch, .lamp, .ember, .clutter, .sign, .wall, .gate: return false
+        case .rock, .bush, .stump, .tallGrass, .flower, .litter, .reeds, .floating, .chest, .torch, .lamp, .ember, .clutter, .sign, .wall, .gate, .boulder: return false
+        case .masonry: return within(8, from: 0, to: 12)
         }
     }
 
@@ -446,6 +447,21 @@ public final class LowPolyRenderer: GameReader {
             }
             solids.append((buildings[id]!.slot, buildings[id]!.count, false))
         }
+        for (k, site) in world.charms.enumerated() {
+            let c = site.tile.center
+            guard c.x + 110 > area.west, c.x - 110 < area.east, c.y + 130 > area.north - 20, c.y - 40 < area.south + 40 else { continue }
+            if let p = site.puzzle {
+                let id = world.shrines.count + world.bridges.count + k
+                if buildings[id] == nil {
+                    var m = Mesh()
+                    m.pose = m.pose.moved(Float(p.corner.x * 16), 0, Float(p.corner.y * 16))
+                    m.ruinFloor(p)
+                    buildings[id] = keep(m)
+                }
+                solids.append((buildings[id]!.slot, buildings[id]!.count, false))
+            }
+            addCharmSite(site)
+        }
         forget()
     }
 
@@ -523,6 +539,9 @@ public final class LowPolyRenderer: GameReader {
         case .clutter: m.clutter(p)
         case .ruin: m.ruin(p)
         case .sign: m.signpost()
+        case .masonry: m.masonry(p)
+        // It may be somewhere else by now, so it is drawn with its ruin.
+        case .boulder: break
         case .house:
             m.pose = plain.moved(Float(p.tile.x * 16 + 32), 0, Float(p.tile.y * 16 + 32))
             m.house(p.house)
@@ -535,7 +554,7 @@ public final class LowPolyRenderer: GameReader {
         case .ember: m.glowing(p)
         case .pedestal: m.altar(p.biome)
         case .greatLantern: m.greatLantern()
-        case .tree, .rock, .bush, .stump, .tallGrass, .flower, .litter, .reeds, .floating, .chest, .clutter, .ruin, .sign, .house, .wall, .gate: break
+        case .tree, .rock, .bush, .stump, .tallGrass, .flower, .litter, .reeds, .floating, .chest, .clutter, .ruin, .sign, .house, .wall, .gate, .masonry, .boulder: break
         }
     }
 

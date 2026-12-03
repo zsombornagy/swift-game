@@ -36,7 +36,7 @@ public final class PixelRenderer: GameReader {
         makeCanvases()
     }
 
-    enum Drawable { case prop(Int), enemy(Int), npc(Int), pickup(Int), player, fallenKing, wall(Int, Int), thorn(Int, Int), briar(Int), beacon(Int, Int), rail(Int, Int) }
+    enum Drawable { case prop(Int), enemy(Int), npc(Int), pickup(Int), player, fallenKing, wall(Int, Int), thorn(Int, Int), briar(Int), chestThorn(Int, Int), beacon(Int, Int), rail(Int, Int) }
 
     public func render() {
         let cx = Int(camera.x.rounded(.down)) - viewWidth / 2 - PixelRenderer.margin
@@ -55,6 +55,7 @@ public final class PixelRenderer: GameReader {
         frontCanvas.clear()
         mirrorCanvas.clear()
         painter.draw(world, into: &canvas, camX: cx, camY: cy)
+        drawRuins(cx, cy)
         drawHazards(cx, cy)
         drawScene(cx, cy)
         // Everything from here on belongs to the front layer.
@@ -93,7 +94,7 @@ public final class PixelRenderer: GameReader {
     /// Draws whatever lies flat on the ground, gathers light and shadow, and
     /// returns everything that stands up, from back to front.
     private func collectScene(_ cx: Int, _ cy: Int) -> [Drawable] {
-        var list = collectShrines(cx, cy) + collectBridges(cx, cy)
+        var list = collectShrines(cx, cy) + collectBridges(cx, cy) + collectChestThorns(cx, cy)
         let x0 = cx / tileSize - 5, x1 = (cx + canvas.width) / tileSize + 2
         let y0 = cy / tileSize - 2, y1 = (cy + canvas.height) / tileSize + 4
         // Lamps and tall things far outside the view still throw light and shadow into it.
@@ -159,6 +160,7 @@ public final class PixelRenderer: GameReader {
             case .wall(let s, let k): drawWall(s, k, cx, cy)
             case .thorn(let s, let k): drawThorn(s, k, cx, cy)
             case .briar(let i): drawThorns(hazards[i], cx, cy)
+            case .chestThorn(let k, let j): drawChestThorn(k, j, cx, cy)
             case .beacon(let s, let k): drawBeacon(s, k, cx, cy)
             case .rail(let b, let k): drawRail(b, k, cx, cy)
             case .player:

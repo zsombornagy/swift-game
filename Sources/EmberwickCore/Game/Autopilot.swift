@@ -68,10 +68,10 @@ public struct Autopilot {
         return near.filter { e in watched.contains { $0.id == e.id && $0.from <= g.tick } }
     }
 
-    /// Surrounded in a shrine, it holds the sword back, keeps away from the nearest until the light is gathered, and then goes in.
+    /// Surrounded in a shrine or by guards, it holds the sword back, keeps away from the nearest until the light is gathered, and then goes in.
     private mutating func spin(_ g: Game) -> Input? {
         let p = g.player
-        guard g.activeShrine != nil, p.roll == 0, p.drinking == 0 else { return nil }
+        guard g.activeShrine != nil || g.activeSite != nil, p.roll == 0, p.drinking == 0 else { return nil }
         let live = g.enemies.filter { $0.state != .spawning && $0.body.distance(to: p.body) < 110 }
         guard live.count >= 3 || p.charge > 0 && !live.isEmpty, p.charge > 0 || p.swing > 0,
               let near = live.min(by: { $0.body.distance(to: p.body) < $1.body.distance(to: p.body) }) else { return nil }
@@ -87,15 +87,15 @@ public struct Autopilot {
 
     private mutating func fight(_ g: Game) -> Input? {
         let p = g.player
-        let range: Float = g.activeShrine != nil || g.bossActive ? 500 : 80
+        let range: Float = g.activeShrine != nil || g.activeSite != nil || g.bossActive ? 500 : 80
         let live = notice(g, within: range)
         let ready = p.rollCooldown == 0 && p.invulnerable == 0
-        if p.drinking == 0, p.potions > 0, p.hp <= 5, !g.enemies.contains(where: { $0.body.distance(to: p.body) < 55 }) {
+        if p.drinking == 0, p.potions > 0, p.hp <= min(5, p.maxHP / 2 + 1), !g.enemies.contains(where: { $0.body.distance(to: p.body) < 55 }) {
             return Input(held: g.tick % 2 == 0 ? .drink : [])
         }
         // Now and then it knocks a bolt back. A person does not manage that every time either.
         if p.swing == 0, p.roll == 0, p.drinking == 0, g.tick / 40 % 2 == 0,
-           let s = g.projectiles.first(where: { !$0.friendly && $0.pos.distance(to: p.body) < Game.swordReach + 4 && ($0.pos - p.body).normalized.distance(to: $0.vel.normalized * -1) < 0.5 }) {
+           let s = g.projectiles.first(where: { !$0.friendly && $0.pos.distance(to: p.body) < p.swingReach + 4 && ($0.pos - p.body).normalized.distance(to: $0.vel.normalized * -1) < 0.5 }) {
             return Input(move: (s.pos - p.body).normalized, held: g.tick % 2 == 0 ? .attack : [])
         }
         // Roll across the path of anything about to connect.
@@ -119,7 +119,7 @@ public struct Autopilot {
             let away = to.normalized * -1 + to.normalized.perpendicular * 0.5
             return Input(move: to.length < 60 ? away : .zero)
         }
-        if to.length < Game.swordReach + e.radius - 4 {
+        if to.length < p.swingReach + e.radius - 4 {
             if p.swing <= 3 {
                 if rng.chance(0.4) { retreat = 14 }
                 return Input(move: to.normalized, held: g.tick % 2 == 0 ? .attack : [])
@@ -154,11 +154,11 @@ public struct Autopilot {
         retreat = 0
         let p = g.player
         if let ember = g.pickups.first(where: { $0.isEmber }) { return follow(g, Tile(ember.pos), refresh: 60, finish: ember.pos) }
-        if g.activeShrine == nil, let near = g.pickups.filter({ $0.pos.distance(to: p.pos) < 70 && clear(g, p.pos, $0.pos) })
+        if g.activeShrine == nil, g.activeSite == nil, let near = g.pickups.filter({ $0.pos.distance(to: p.pos) < 70 && clear(g, p.pos, $0.pos) })
             .min(by: { $0.pos.distance(to: p.pos) < $1.pos.distance(to: p.pos) }) {
             return Input(move: (near.pos - p.pos).normalized)
         }
-        if g.activeShrine != nil || g.bossActive { return Input() }
+        if g.activeShrine != nil || g.activeSite != nil || g.bossActive { return Input() }
 
         if let purse = g.pickups.first(where: { $0.lasts && !givenUp.contains($0.pos) }) {
             let way = follow(g, Tile(purse.pos), refresh: 60, finish: purse.pos), here = Tile(p.pos)

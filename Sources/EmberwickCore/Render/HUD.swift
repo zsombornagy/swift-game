@@ -128,6 +128,8 @@ public final class Interface: GameReader {
             let has = player.embers.contains(b)
             ui.blit(has ? ItemArt.ember : ItemArt.emberEmpty, viewWidth - hidden.right - 48 + k * 14, y + 5, remap: has ? ItemArt.emberTints[b] : nil)
         }
+        // Beside the embers, once it has landed there.
+        if let c = player.charm, game.charmAge >= Game.heartLanding { ui.blit(ItemArt.charms[c.rawValue], charmSlot.x, charmSlot.y) }
         if let king = enemies.first(where: { $0.kind == .king }) {
             let w = 220, x = (viewWidth - w) / 2, y = viewHeight - 16
             ui.text("The Hollow King", viewWidth / 2, y - 11, Pal.ramp("WSV"), align: .center)
@@ -139,6 +141,7 @@ public final class Interface: GameReader {
             ui.rect(x, y, fill, 2, Pal.index("V"))
         }
         drawNewHeart()
+        if let c = player.charm { drawArrival(ItemArt.charms[c.rawValue], age: Float(game.charmAge), from: 0, to: Vec2(Float(charmSlot.x + 5), Float(charmSlot.y + 5))) }
         for k in 0..<giftCount {
             let s = ItemArt.potion, apart = Float(k * 2 - giftCount + 1) * 24
             drawArrival(s, age: Float(giftAge - k * Game.giftGap), from: apart, to: Vec2(Float(x + 6 + s.width / 2), Float(y + 28 + s.height / 2)))
@@ -151,6 +154,8 @@ public final class Interface: GameReader {
             if !banner.sub.isEmpty { ui.text(banner.sub, viewWidth / 2, 56 - slide, Pal.ramp("S"), align: .center) }
         }
     }
+
+    private var charmSlot: (x: Int, y: Int) { (viewWidth - hidden.right - 65, hidden.top + 6) }
 
     private func drawNewHeart() {
         let k = player.maxHP / 2 - 1, s = ItemArt.heartFull
@@ -230,7 +235,14 @@ public final class Interface: GameReader {
             ui.text(String(line.prefix(max(0, budget))), x + 13, y + 11 + k * 11, [Pal.white], outline: nil)
             budget -= line.count + 1
         }
+        if case .wear(let c)? = d.offer {
+            // What this is about, large.
+            let s = ItemArt.charms[c.rawValue], cx = viewWidth / 2 - 23, cy = y - 62
+            panel(cx, cy, 46, 46)
+            for py in 0..<33 { for px in 0..<33 { if s[px / 3, py / 3] != 0 { ui.set(cx + 7 + px, cy + 7 + py, s[px / 3, py / 3]) } } }
+        }
         guard d.shown >= d.pages[d.page].count else { return }
+        if game.offersCharms { drawWardrobe() }
         if offers && game.controls == .touch {
             for (box, word) in [(answers.yes, "Yes"), (answers.no, "No")] {
                 panel(box.x, box.y, box.w, box.h)
@@ -241,6 +253,18 @@ public final class Interface: GameReader {
         } else {
             let bob = Int((sin(Float(tick) * 0.08) * 1.2).rounded())
             for k in 0..<4 { ui.rect(x + w - 17 + k, y + h - 12 + k + bob, 8 - 2 * k, 1, Pal.index("y")) }
+        }
+    }
+
+    private func drawWardrobe() {
+        let r = wardrobeRow(0)
+        panel(r.x - 6, r.y - 5, r.w + 12, game.wardrobe.charms.count * r.h + 10)
+        for (k, c) in game.wardrobe.charms.enumerated() {
+            let r = wardrobeRow(k), chosen = k == game.wardrobe.choice
+            if chosen { ui.rect(r.x, r.y, r.w, r.h, Pal.index("n")) }
+            if let c { ui.blit(ItemArt.charms[c.rawValue], r.x + 4, r.y + 2) }
+            ui.text(c?.name ?? "No charm", r.x + 21, r.y + 4, Pal.ramp(chosen ? "YyO" : "S"), outline: nil)
+            if c == player.charm { ui.text("worn", r.x + r.w - 4, r.y + 4, Pal.ramp("l"), outline: nil, align: .right) }
         }
     }
 
@@ -378,6 +402,10 @@ public final class Interface: GameReader {
             let (x, y) = spot(hut)
             ui.blit(ItemArt.potion, x - 4, y - 8)
         }
+        for s in world.charms where explored[s.tile] && !player.charms.contains(s.charm) {
+            let (x, y) = spot(s.tile)
+            ui.blit(ItemArt.secret, x - 4, y - 5)
+        }
         for p in pickups where p.lasts && !p.isEmber {
             let (x, y) = spot(Tile(p.pos))
             ui.blit(ItemArt.purse, x - 5, y - 8)
@@ -394,13 +422,14 @@ public final class Interface: GameReader {
             ui.text(s.biome.name, tx, y)
             let state = s.cleared ? stats.shrines[s.biome].map { "Cleansed at " + Self.time($0) } ?? "Cleansed" : found(s) ? "Ember waits" : "Not found yet"
             ui.text(state, tx, y + 10, Pal.ramp(s.cleared ? "H" : found(s) ? "O" : "N"))
-            y += 23
+            y += 21
         }
         if let king = stats.king { ui.text("Dawn came at " + Self.time(king), tx, y, Pal.ramp("y")) }
-        y += 11
+        y += 9
         for (name, value) in [("Time", Self.time(stats.ticks)), ("Foes felled", "\(stats.kills)"), ("Lights out", "\(stats.deaths)"),
                               ("Hearts lost", "\(stats.damageTaken / 2)"), ("Potions drunk", "\(stats.potions)"),
-                              ("Glimmers found", "\(stats.earned)"), ("Chests", "\(stats.chests) of \(chestCount)")] {
+                              ("Glimmers found", "\(stats.earned)"), ("Chests", "\(stats.chests) of \(chestCount)"),
+                              ("Charms", "\(player.charms.count) of \(world.charms.count)")] {
             ui.text(name, tx, y, Pal.ramp("s"))
             ui.text(value, tx + 122, y, align: .right)
             y += 10

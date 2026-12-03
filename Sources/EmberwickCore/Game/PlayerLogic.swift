@@ -21,7 +21,7 @@ extension Game {
         if player.roll > 0 {
             player.roll -= 1
             let t = Float(player.roll) / Float(Player.rollFrames)
-            world.slip(&player.pos, by: player.rollDir * (1.1 + 2.3 * t), half: Player.half)
+            world.slip(&player.pos, by: player.rollDir * ((1.1 + 2.3 * t) * (player.charm == .feather ? 1.35 : 1)), half: Player.half)
             if tick % 4 == 0 { dust(player.pos) }
             if player.embers.contains(.fen) { thornRoll() }
             cutGrass(at: player.pos)
@@ -35,7 +35,7 @@ extension Game {
             } else if pressed.contains(.roll) && player.rollCooldown == 0 {
                 player.rollDir = move.length > 0.15 ? move.normalized : player.facing.vector
                 player.roll = Player.rollFrames
-                player.rollCooldown = Player.rollFrames + 14
+                player.rollCooldown = Player.rollFrames + (player.charm == .feather ? 3 : 14)
                 player.invulnerable = max(player.invulnerable, Player.rollFrames - 2)
                 player.swing = 0
                 player.spinning = false
@@ -48,12 +48,13 @@ extension Game {
             let speed: Float = player.swing > 4 || player.drinking > 0 ? 0.55 : lerp(1.35, 0.85, min(1, Float(player.charge) / 14))
             player.moving = move.length > 0.15
             if player.moving {
-                world.slip(&player.pos, by: move * speed, half: Player.half)
+                if let way = push(move) { world.move(&player.pos, by: way, half: Player.half) } else { world.slip(&player.pos, by: move * speed, half: Player.half) }
                 let before = Int(player.walk)
                 player.walk += speed * 0.1
                 if Int(player.walk) != before, Int(player.walk) & 1 == 0 { play(footstep) }
             } else {
                 player.walk = 0
+                player.pushing = 0
             }
         }
 
@@ -232,7 +233,7 @@ extension Game {
 
     /// Whatever pressing "interact" would use right now.
     var interactTarget: Target? {
-        guard !bossActive, activeShrine == nil else { return nil }
+        guard !bossActive, activeShrine == nil, activeSite == nil else { return nil }
         let nearest = npcs.indices.min { npcs[$0].pos.distance(to: player.pos) < npcs[$1].pos.distance(to: player.pos) }
         if let i = nearest, npcs[i].pos.distance(to: player.pos) < 20 { return .npc(i) }
         let t = Tile(player.pos)
@@ -260,7 +261,8 @@ extension Game {
             return true
         case .prop(let id):
             switch world.props[id].kind {
-            case .chest: openChest(id)
+            case .chest:
+                if let k = world.charms.firstIndex(where: { $0.chest == id }) { openCharm(k) } else { openChest(id) }
             case .sign: say("Signpost", [world.signText[id] ?? "The paint has worn away."])
             default: touchLantern()
             }

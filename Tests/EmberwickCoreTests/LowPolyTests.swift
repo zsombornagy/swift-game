@@ -283,15 +283,21 @@ final class LowPolyTests: XCTestCase {
         check("sign") { $0.signpost() }
         check("chest") { $0.chest(open: 0) }
         check("open chest") { $0.chest(open: 1) }
+        for lit: Float in [0, 1] {
+            check("boulder") { $0.boulder(lit: lit) }
+            check("plate") { $0.plateSign(lit: lit) }
+        }
+        for site in w.charms { if let p = site.puzzle { check("floor of a ruin") { $0.ruinFloor(p) } } }
         var seen: [String: Int] = [:]
         for p in w.props {
             let name = "\(p.kind) \(p.biome)"
-            guard [.clutter, .ruin, .litter, .stump, .rock, .ember, .floating, .flower].contains(p.kind), seen[name, default: 0] < 12 else { continue }
+            guard [.clutter, .ruin, .masonry, .litter, .stump, .rock, .ember, .floating, .flower].contains(p.kind), seen[name, default: 0] < 12 else { continue }
             seen[name, default: 0] += 1
             check(name) { m in
                 switch p.kind {
                 case .clutter: m.clutter(p)
                 case .ruin: m.ruin(p)
+                case .masonry: m.masonry(p)
                 case .litter: m.litter(p)
                 case .stump: m.stump()
                 case .rock: m.rock(p)

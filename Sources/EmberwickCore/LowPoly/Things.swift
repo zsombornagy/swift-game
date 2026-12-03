@@ -148,6 +148,61 @@ extension Mesh {
         pose = was
     }
 
+    // MARK: - Ruins
+
+    /// Part of a wall that fills its tile.
+    mutating func masonry(_ p: Prop) {
+        let h = p.look, high: Float = [14, 16, 12, 15, 8, 14][h % 6], stone = Paint.ramp("nNsS")
+        box(V3(-7.8, -3, -11.8), V3(7.8, high * 0.5, 3.8), stone[1], top: stone[1])
+        box(V3(-7.4, high * 0.5, -11.4), V3(7.4, high, 3.4), stone[1].mixed(stone[2], 0.6), top: stone[2], taper: 0.5)
+        if h & 64 != 0 { block(V3(Float(h >> 8 & 7) - 3.5, high + 1, Float(h >> 12 & 7) - 8), V3(3, 1.3, 2.6), stone[2], top: stone[3]) }
+        if h & 128 != 0 { blob(V3(Float(h >> 9 & 7) - 4, high, -3), V3(5, 1.6, 4.4), Paint.ramp("hwH"), seed: h & 7, lumps: 0.25, detail: 2) }
+    }
+
+    private mutating func sign(_ lit: Float, _ dark: Paint, at: (Float, Float) -> (V3, V3, V3, V3)) {
+        glow = lit
+        for (j, row) in RuinArt.sign.enumerated() {
+            for (i, mark) in row.utf8.enumerated() where mark == 35 {
+                let q = at(Float(i - 2) * 2, Float(j - 2) * 2)
+                quad(q.0, q.1, q.2, q.3, dark.mixed(Paint("Y"), lit))
+            }
+        }
+        glow = 0
+    }
+
+    /// A stone to push, with its sign in front and on top.
+    mutating func boulder(lit: Float) {
+        let c = Paint.ramp("789jJ")
+        box(V3(-7.2, -1, -11.2), V3(7.2, 2.5, 3.2), c[1])
+        box(V3(-7, 2.5, -11), V3(7, 13, 3), c[2])
+        box(V3(-7, 13, -11), V3(7, 15.5, 3), c[3], top: c[3], taper: 1.4)
+        sign(lit, c[0]) { x, y in (V3(x - 1, 8 - y + 1, 3.2), V3(x - 1, 8 - y - 1, 3.2), V3(x + 1, 8 - y - 1, 3.2), V3(x + 1, 8 - y + 1, 3.2)) }
+        sign(lit, c[0]) { x, y in (V3(x - 1, 15.7, y - 5), V3(x - 1, 15.7, y - 3), V3(x + 1, 15.7, y - 3), V3(x + 1, 15.7, y - 5)) }
+    }
+
+    /// The floor of a ruin, with the top left corner of the room at the origin.
+    mutating func ruinFloor(_ p: StonePuzzle) {
+        let noise = Noise(seed: 909), stone = Paint.ramp("nNsS")
+        for y in 0...StonePuzzle.rows {
+            for x in 0..<StonePuzzle.columns where y < StonePuzzle.rows || StonePuzzle.door.contains(x) {
+                let t = Tile(p.corner.x + x, p.corner.y + y), h = Int(noise.hash(t.x, t.y) & 0xffffff), a = V3(Float(x) * 16, 0, Float(y) * 16)
+                if p.plates.contains(t) {
+                    box(a + V3(0.4, -2, 0.4), a + V3(15.6, 0.5, 15.6), stone[0], top: stone[1])
+                    box(a + V3(1.6, 0, 1.6), a + V3(14.4, 0.8, 14.4), Paint("k"), top: Paint("k"))
+                } else if h % 11 != 0 {
+                    // Some have sunk a little, and moss has settled on them.
+                    let lid = h >> 4 & 7 == 0 ? stone[1] : h >> 4 & 7 == 1 ? stone[2].mixed(Paint("w"), 0.45) : stone[2].mixed(stone[1], Float(h >> 8 & 3) * 0.15)
+                    box(a + V3(0.6, -2, 0.6), a + V3(15.4, 0.4 + Float(h >> 12 & 3) * 0.16, 15.4), stone[0], top: lid)
+                }
+            }
+        }
+    }
+
+    /// The sign on a plate, with the middle of the plate at the origin.
+    mutating func plateSign(lit: Float) {
+        sign(max(0.25, lit), Paint("O")) { x, y in (V3(x - 1, 1, y - 1), V3(x - 1, 1, y + 1), V3(x + 1, 1, y + 1), V3(x + 1, 1, y - 1)) }
+    }
+
     // MARK: - Bridges
 
     /// With the first corner of its first tile at the origin, running along x.

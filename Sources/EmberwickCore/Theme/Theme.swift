@@ -51,10 +51,11 @@ public struct Theme {
         _ = (CharacterArt.legsStand, CharacterArt.legsStep, CharacterArt.legsSideStand, CharacterArt.legsSideStep, CharacterArt.hero, CharacterArt.heroCast)
         _ = (CharacterArt.elder, CharacterArt.smith, CharacterArt.baker, CharacterArt.child, CharacterArt.traders)
         _ = (MonsterArt.slime, MonsterArt.bigSlime, MonsterArt.bat, MonsterArt.husk, MonsterArt.golem, MonsterArt.golemRaised, MonsterArt.king)
-        _ = (ItemArt.heartFull, ItemArt.heartEmpty, ItemArt.coin, ItemArt.coinThin, ItemArt.potion, ItemArt.purse, ItemArt.ember, ItemArt.lantern)
+        _ = (ItemArt.heartFull, ItemArt.heartEmpty, ItemArt.coin, ItemArt.coinThin, ItemArt.potion, ItemArt.purse, ItemArt.ember, ItemArt.charms, ItemArt.secret, ItemArt.lantern)
         _ = (Scenery.chest, Scenery.chestOpen, Scenery.sign, Scenery.houses, Scenery.greatLantern, Scenery.lamp, Scenery.clutter)
         _ = (BridgeArt.bridgePosts, BridgeArt.bridgePiles, BridgeArt.bridgeRails, BridgeArt.bridgeSideRails)
         _ = (ShrineArt.altars, ShrineArt.brazier, Scenery.gate)
+        _ = (RuinArt.ruinFloor, RuinArt.ruinPlates, RuinArt.masonry, RuinArt.boulder)
         _ = (Scenery.trees, Scenery.bushes, Scenery.stump, Scenery.tallGrass, Scenery.stubble, Scenery.flowers)
         _ = (Scenery.mushrooms, Scenery.embers, Scenery.reeds, Scenery.lilies, Scenery.rocks, Scenery.litter, Scenery.ruins, Scenery.floes)
         for name in current.sprites.keys where !originals.contains(where: { $0.name == name }) {

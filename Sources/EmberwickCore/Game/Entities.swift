@@ -40,6 +40,10 @@ struct Enemy: Sendable {
     /// Index into `World.spawns`, or the shrine being fought over.
     var spawn: Int?
     var shrine: Int?
+    /// Index into `World.charms`, for those who guard one.
+    var site: Int?
+    /// Called up for a fight. They see further, and nobody but the fight sends them away.
+    var summoned: Bool { shrine != nil || site != nil }
     var lastSwing = -1
     /// Which attack is running, for the king and for golems: 0 is a charge and 1 a slam.
     var move = 0
@@ -125,7 +129,19 @@ struct Player: Sendable {
     var aim = Vec2(0, 1)
     var knock = Vec2.zero
     var hp = 8
-    var maxHP = 8
+    /// Half hearts that were won for good. A charm may hold some of them back.
+    var vessel = 8
+    var maxHP: Int {
+        switch charm {
+        case .feather: max(2, vessel - 2)
+        // Half of them, and never half a heart.
+        case .glassHeart: (vessel / 2 + 1) / 2 * 2
+        case .whirlwind, nil: vessel
+        }
+    }
+    /// The charms that were found, and the one that is worn.
+    var charms: Set<Charm> = []
+    var charm: Charm?
     var coins = 0
     var damage = 1
     var cakes = 0
@@ -143,18 +159,22 @@ struct Player: Sendable {
     var attackBuffer = 0
     /// The swing that is out goes all the way round.
     var spinning = false
-    /// Counts up while the sword is held back, and stays at `chargeFrames` until it is let go.
+    /// Counts up while the sword is held back, and stays at `chargeTime` until it is let go.
     var charge = 0
-    var charged: Bool { charge >= Self.chargeFrames }
+    var charged: Bool { charge >= chargeTime }
+    var chargeTime: Int { charm == .whirlwind ? Self.chargeFrames / 2 : Self.chargeFrames }
     var swingLength: Int { spinning ? Self.spinFrames : Self.swingFrames }
     /// How far the blade gets, from the middle of the body.
-    var reach: Float { spinning ? Game.swordReach + 8 : Game.swordReach }
+    var reach: Float { spinning ? Game.swordReach + 8 : swingReach }
+    var swingReach: Float { charm == .whirlwind ? Game.swordReach - 6 : Game.swordReach }
     /// What it does to whoever it hits. In the time that a spin takes, there could be five swings.
     var blow: Int { spinning ? damage * 3 : damage }
 
     var roll = 0
     var rollCooldown = 0
     var rollDir = Vec2.zero
+    /// For how many steps they have leaned against a stone.
+    var pushing = 0
     var invulnerable = 0
     var hurtFlash = 0
     /// The ember being held aloft while its description is read.
@@ -183,7 +203,7 @@ struct NPC: Sendable {
 }
 
 struct Dialogue: Sendable {
-    enum Offer: Sendable { case whetstone, heartCake, potion, lightLantern }
+    enum Offer: Sendable { case whetstone, heartCake, potion, lightLantern, wear(Charm), charms, sendHome(Int) }
     var speaker: String
     var pages: [String]
     var page = 0

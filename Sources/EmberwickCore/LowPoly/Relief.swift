@@ -24,6 +24,7 @@ struct Relief {
         for p in world.props where p.kind == .house { flatten(Tile(p.tile.x - 1, p.tile.y - 1), 6, 4) }
         for s in world.shrines { flatten(Tile(s.center.x - 9, s.center.y - 9), 19, 19) }
         for b in world.bridges { flatten(Tile(b.tile.x - 1, b.tile.y - 1), b.columns + 2, b.rows + 2) }
+        for s in world.charms { if let p = s.puzzle { flatten(Tile(p.corner.x - 2, p.corner.y - 2), StonePuzzle.columns + 4, StonePuzzle.rows + 5) } }
         flatten(Tile(world.village.x - 3, world.village.y - 3), 7, 7)
         inland = Self.spread(level)
         offshore = Self.spread(land)

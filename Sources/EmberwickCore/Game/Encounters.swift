@@ -85,10 +85,10 @@ extension Game {
     // MARK: - The Hollow King
 
     func touchLantern() {
-        if lanternLit { return say("Great Lantern", ["It is warm to the touch."]) }
-        if player.embers.count < 3 {
-            return say("Great Lantern", ["Cold iron and old soot. Three sockets sit empty beneath the cage.",
-                                         "Embers placed: \(player.embers.count) of 3."])
+        if lanternLit || player.embers.count < 3 {
+            let pages = lanternLit ? ["It is warm to the touch."]
+                : ["Cold iron and old soot. Three sockets sit empty beneath the cage.", "Embers placed: \(player.embers.count) of 3."]
+            return player.charms.isEmpty ? say("Great Lantern", pages) : askForCharm(after: pages)
         }
         say("Great Lantern", ["Three embers pull toward three sockets. Something in the dark is holding its breath.",
                               "Light the Great Lantern?"], offer: .lightLantern)

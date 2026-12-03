@@ -87,6 +87,19 @@ extension GameReader {
     static func shrineColors(_ b: Biome) -> [UInt8] { Pal.ramp(b == .fen ? "GHl" : b == .snow ? "cCi" : "oOy") }
 
     /// Runes lit so far: two for every wave beaten, all of them once cleansed.
+    /// How far a stone still is from where it slides to. `blend` runs from the last step but one (0) to the last (1).
+    func slide(_ p: Prop, _ id: Int, blend: Float = 1) -> Vec2 {
+        guard p.kind == .boulder else { return .zero }
+        for s in world.charms { if let stone = s.puzzle?.stones.first(where: { $0.prop == id }) { return stone.slide(blend) } }
+        return .zero
+    }
+
+    /// Whether a stone lies on a plate.
+    func settled(_ p: Prop) -> Bool { world.charms.contains { $0.puzzle.map { $0.plates.contains(p.tile) && game.pressed(p.tile, $0) } ?? false } }
+
+    /// Where thorns hold a chest shut, as seen from its middle, and how high they are. One has to see what is behind them.
+    static var thornsOfChest: [(at: Vec2, high: Float)] { [(Vec2(-12, 6), 1), (Vec2(12, 6), 1), (Vec2(0, 10), 0.5)] }
+
     func runesLit(_ s: Int) -> Int {
         if world.shrines[s].cleared { return ShrineArt.runes.count }
         guard activeShrine == s else { return 0 }

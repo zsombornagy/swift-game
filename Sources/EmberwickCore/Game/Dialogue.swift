@@ -11,10 +11,12 @@ extension Game {
         enter(.dialogue)
     }
 
-    var heartNews: (text: String, sub: String) { ("+1 heart", "You now have \(player.maxHP / 2)") }
+    var heartNews: (text: String, sub: String) { ("+1 heart", player.charm == .glassHeart ? "Your Glass Heart holds \(player.maxHP / 2)" : "You now have \(player.maxHP / 2)") }
 
-    func updateDialogue() {
+    func updateDialogue(_ input: Input) {
         guard var d = dialogue else { return enter(.playing) }
+        let way = input.move.y > 0.5 ? 1 : input.move.y < -0.5 ? -1 : 0, turned = way != titleWay
+        titleWay = way
         let length = d.pages[d.page].count
         if d.shown < length {
             d.shown += 1
@@ -22,6 +24,7 @@ extension Game {
         }
         let yes = !pressed.isDisjoint(with: [.interact, .confirm, .attack])
         let no = !pressed.isDisjoint(with: [.roll, .pause])
+        if offersCharms, d.shown >= length, turned, way != 0, !yes, !no { return chooseCharm(wardrobe.choice + way) }
         if yes || no {
             if d.shown < length {
                 d.shown = length
@@ -42,7 +45,9 @@ extension Game {
                     // A heart still on its way goes first.
                     banner.age = min(0, heartAge - Self.heartLanding)
                 }
-                if let offer = d.offer, yes { accept(offer, from: d.speaker) }
+                if let offer = d.offer {
+                    if yes { accept(offer, from: d.speaker) } else { decline(offer) }
+                }
                 return
             }
         }
@@ -81,9 +86,32 @@ extension Game {
             if player.coins < potionPrice { return say(seller, [line]) }
             say(seller, [player.potions == 1 ? line : "You have \(player.potions) now.",
                            "Another, for \(potionPrice) glimmers?"], offer: .potion)
-        case .lightLantern:
-            beginBoss()
+        case .lightLantern: beginBoss()
+        case .wear(let charm): wear(charm)
+        case .sendHome(let k): sendHome(k)
+        case .charms: wear(wardrobe.charms[wardrobe.choice])
         }
+    }
+
+    private func decline(_ offer: Dialogue.Offer) {
+        switch offer {
+        // Whoever is not ready yet may want to change first.
+        case .lightLantern: if !player.charms.isEmpty { askForCharm() }
+        case .wear(let charm): showBanner(charm.name, "It waits at the Great Lantern")
+        case .whetstone, .heartCake, .potion, .charms, .sendHome: break
+        }
+    }
+
+    /// Where the nearest charm is that has not been found yet.
+    private var charmRumor: String {
+        let home = world.village
+        guard let site = world.charms.filter({ !player.charms.contains($0.charm) }).min(by: { $0.tile.distance(to: home) < $1.tile.distance(to: home) }) else {
+            return "You found all the charms? Can I wear the Feather? Just once? Just until supper?"
+        }
+        let way = WorldGenerator.compass((site.tile.center - home.center).normalized)
+        if site.puzzle != nil { return "There's an old ruin \(way) of here, off the path. The stones in it move! I pushed one. It went clunk!" }
+        let land = ["in the meadow", "in the Cinderwood", "in Mirefen", "up on Rimefell"][world.biome(site.tile).rawValue]
+        return "There's a ring of stones \(land), \(way) of here. There's a chest in the middle, and nobody near it. Nobody you can see!"
     }
 
     /// Where the nearest hut is that has not been found yet.
@@ -145,6 +173,7 @@ extension Game {
                          "One for \(potionPrice) glimmers?"], offer: .potion)
         case .child:
             let lines = ["Stone golems can't turn when they charge. I saw one run into a wall! It just sat there! Hit it then, it cracks!",
+                         charmRumor,
                          hutRumor,
                          "If you roll at just the right time nothing can touch you. Not even the ice that golems knock out of the ground on Rimefell! I practise on the chickens.",
                          "I bet there's treasure off the path. There's always treasure off the path.",

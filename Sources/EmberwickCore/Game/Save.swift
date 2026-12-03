@@ -35,7 +35,10 @@ extension Game {
         let fighting = bossActive || bossNight || phase == .kingFalls, p = restingPlace, won = lanternLit || phase == .kingFalls
         line("at", [Int(p.x), Int(p.y)])
         line("time", [Int((fighting ? (won ? 0.30 : 0.36) : timeOfDay) * 10_000)])
-        line("health", [player.hp > 0 && phase != .dead ? player.hp : player.maxHP, player.maxHP])
+        line("health", [player.hp > 0 && phase != .dead ? player.hp : player.maxHP, player.vessel])
+        // The one that is worn, and then all of them.
+        line("charms", [player.charm?.rawValue ?? -1] + Charm.allCases.filter(player.charms.contains).map { $0.rawValue })
+        line("freed", world.charms.filter { $0.free }.map { $0.charm.rawValue })
         // A gift that is still being talked about counts as given, because it is only offered once.
         line("belongings", [player.coins, player.damage, player.cakes, min(Player.potionLimit, player.potions + (dialogue?.gift ?? 0))])
         line("embers", lands(player.embers.contains))
@@ -45,7 +48,7 @@ extension Game {
         line("stats", [stats.ticks, stats.kills, stats.deaths, stats.damageTaken, stats.grassCut, stats.chests, stats.potions, stats.earned, stats.king ?? -1])
         for b in Biome.allCases { if let t = stats.shrines[b] { line("shrine", [b.rawValue, t]) } }
         for item in pickups { if case .purse(let coins) = item.kind { line("purse", [coins, Int(item.pos.x), Int(item.pos.y)]) } }
-        line("chests", world.props.filter { $0.kind == .chest && !$0.active }.map { $0.tile.y * world.size + $0.tile.x })
+        line("chests", world.props.filter { $0.kind == .chest && $0.variant == 0 && !$0.active }.map { $0.tile.y * world.size + $0.tile.x })
         // How many tiles in a row are unknown, then known, and so on.
         var runs: [Int] = [], known = false, n = 0
         for seen in explored.cells {
@@ -60,6 +63,15 @@ extension Game {
     /// Where the journey goes on: here, unless there is a fight.
     private var restingPlace: Vec2 {
         if phase == .dead || player.hp <= 0 || bossActive || phase == .kingFalls || phase == .victory { return villageRespawn }
+        if let k = activeSite {
+            // Out of sight of its guards.
+            let c = world.charms[k].tile.center
+            for n in 0..<32 {
+                let p = c + Vec2(angle: Float(n) * .pi / 4, length: 92 + Float(n / 8) * 16)
+                if !world.blocked(p, half: Player.half, flying: false) { return p }
+            }
+            return villageRespawn
+        }
         guard let s = activeShrine else { return player.pos }
         // The first open spot outside the gate.
         let shrine = world.shrines[s]
@@ -93,7 +105,17 @@ extension Game {
         hasSave = true
 
         let most = 1_000_000
-        player.maxHP = clamp(health[1], 2, 40) / 2 * 2
+        player.vessel = clamp(health[1], 2, 40) / 2 * 2
+        if let worn = values("charms", 1) {
+            player.charms = Set(worn.dropFirst().compactMap { Charm(rawValue: $0) })
+            player.charm = Charm(rawValue: worn[0]).flatMap { player.charms.contains($0) ? $0 : nil }
+        }
+        let freed = values("freed", 0) ?? []
+        for k in world.charms.indices {
+            let found = player.charms.contains(world.charms[k].charm)
+            if found { world.props[world.charms[k].chest].active = false }
+            if found || freed.contains(world.charms[k].charm.rawValue) { unseal(k) }
+        }
         player.hp = clamp(health[0], 1, player.maxHP)
         player.coins = clamp(things[0], 0, most)
         player.damage = clamp(things[1], 1, 2)
@@ -129,7 +151,7 @@ extension Game {
         }
         if same {
             for i in values("chests", 0) ?? [] where i >= 0 && i < world.size * world.size {
-                if let id = world.prop(Tile(i % world.size, i / world.size)), world.props[id].kind == .chest { world.props[id].active = false }
+                if let id = world.prop(Tile(i % world.size, i / world.size)), world.props[id].kind == .chest, world.props[id].variant == 0 { world.props[id].active = false }
             }
             var i = 0, known = false
             for n in values("explored", 0) ?? [] {
@@ -149,7 +171,7 @@ extension Game {
     static func layout(of w: World) -> Int {
         var h: UInt32 = 2_166_136_261
         for g in w.ground.cells { h = (h ^ UInt32(g.rawValue)) &* 16_777_619 }
-        for p in w.props where p.kind == .chest { h = (h ^ UInt32(p.tile.y * w.size + p.tile.x)) &* 16_777_619 }
+        for p in w.props where p.kind == .chest && p.variant == 0 { h = (h ^ UInt32(p.tile.y * w.size + p.tile.x)) &* 16_777_619 }
         // Fits an `Int` everywhere.
         return Int(h >> 1)
     }

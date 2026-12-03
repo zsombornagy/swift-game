@@ -637,6 +637,60 @@ enum ItemArt {
         s.pixels = s.pixels.map { $0 == 0 || $0 == Pal.ink ? $0 : Pal.dusk }
         return s
     }()
+    /// In the order of `Charm`.
+    static let charms: [Sprite] = skin("charms", [
+        Sprite("""
+        .......KKK.
+        .....KKWWK.
+        ....KWWXWK.
+        ...KWXWXWK.
+        ..KWWXXWK..
+        ..KWXXWWK..
+        .KWXXWKK...
+        .KXXWK.....
+        .KXKK......
+        KxK........
+        KK.........
+        """),
+        Sprite("""
+        ...KKKKK...
+        .KKiCCCCKK.
+        KiCCKKKCCcK
+        KCK....KKCK
+        KK.KKKK.KCK
+        ..KiCCiKKCK
+        .KiCKKCKKCK
+        .KCK.KKKCcK
+        .KCCKKKCcK.
+        ..KCCCCcK..
+        ...KKKKK...
+        """),
+        Sprite("""
+        .KKK...KKK.
+        KiWiK.KiCiK
+        KWiiCKCCCcK
+        KiiCCCCCcUK
+        KiCCKCCcUUK
+        KCCCCKCcUUK
+        .KCCKCcUUK.
+        ..KCCKcUK..
+        ...KCcUK...
+        ....KUK....
+        .....K.....
+        """),
+    ])
+    /// Marks a place on the map where one still lies. The stones and the plates carry the same sign.
+    static let secret = skin("secret", Sprite("""
+    ....K....
+    ...KYK...
+    ..KYyOK..
+    .KYyKyOK.
+    KYyKWKyOK
+    .KOyKyoK.
+    ..KOyoK..
+    ...KoK...
+    ....K....
+    """))
     static let lantern = skin("lantern", Sprite("""
     ..K..
     .KNK.

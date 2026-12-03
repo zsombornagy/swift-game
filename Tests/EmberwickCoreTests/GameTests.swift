@@ -455,7 +455,7 @@ final class GameTests: XCTestCase {
 
     func testChestsShowWhatTheyGive() {
         let g = started()
-        for chest in g.world.props.filter({ $0.kind == .chest }) {
+        for chest in g.world.props.filter({ $0.kind == .chest && $0.variant == 0 }) {
             let middle = chest.tile.center, before = g.player.coins
             g.player.pos = middle + Vec2(0, 14)
             g.update(Input())

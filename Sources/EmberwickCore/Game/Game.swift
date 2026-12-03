@@ -111,6 +111,12 @@ public final class Game {
     var activeShrine: Int?
     var wave = 0
     var waveDelay = 0
+    /// The charm whose guards are being fought.
+    var activeSite: Int?
+    /// What can be worn, while that is being decided at the lantern.
+    var wardrobe: (charms: [Charm?], choice: Int) = ([nil], 0)
+    /// Steps since a charm was put on, which flies to its place first.
+    var charmAge = 10_000
 
     var bossActive = false
     var bossIntro = 0
@@ -126,7 +132,7 @@ public final class Game {
         world = World(seed: seed, size: size ?? World.standardSize)
         explored = Grid(size: world.size, repeating: false)
         layout = Self.layout(of: world)
-        chestCount = world.props.count { $0.kind == .chest }
+        chestCount = world.props.count { $0.kind == .chest && $0.variant == 0 }
         rng = RNG(seed: seed ^ 0x5EED)
         player = Player(pos: .zero)
         camera = .zero
@@ -155,6 +161,7 @@ public final class Game {
         previousHeld = input.held
         banner.age += 1
         heartAge += 1
+        charmAge += 1
         if heartAge == Self.heartLanding { play(.heal) }
         let flying = giftsInFlight
         giftAge += 1
@@ -183,7 +190,7 @@ public final class Game {
             if hitStopRest > 0 { hitStopRest -= 1 }
             step(input)
         case .dialogue:
-            updateDialogue()
+            updateDialogue(input)
         case .map:
             if !pressed.isDisjoint(with: [.map, .pause, .roll, .confirm]) { enter(.playing); play(.blip) }
         case .paused:
@@ -213,11 +220,12 @@ public final class Game {
         updatePickups()
         updateParticles()
         updateShrines()
+        updateCharmSites()
         updateBoss()
         updateAmbient()
 
         let b = world.biome(Tile(player.pos))
-        if b != lastBiome, activeShrine == nil {
+        if b != lastBiome, activeShrine == nil, activeSite == nil {
             lastBiome = b
             showBanner(b.name, "")
         }
@@ -237,7 +245,7 @@ public final class Game {
 
     /// One more heart for good, and all of them full.
     func gainHeart() {
-        player.maxHP += 2
+        player.vessel += 2
         player.hp = player.maxHP
         heartAge = 0
     }
@@ -248,7 +256,7 @@ public final class Game {
         default: break
         }
         if bossActive { return .boss }
-        if activeShrine != nil { return .battle }
+        if activeShrine != nil || activeSite != nil { return .battle }
         switch songLand {
         case .meadow: return isDay ? .villageDay : .village
         case .autumn: return isDay ? .autumnDay : .autumn
@@ -395,6 +403,7 @@ public final class Game {
         hazards.removeAll()
         if let s = activeShrine { world.setGates(shrine: s, closed: false) }
         activeShrine = nil
+        activeSite = nil
         if bossActive || bossNight { timeOfDay = 0.36 }
         bossActive = false
         bossIntro = 0

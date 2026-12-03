@@ -12,7 +12,7 @@ public enum Cheat: Int, CaseIterable, Sendable {
         case .rimefell: "Rimefell shrine"
         case .boss: "Final boss"
         case .ending: "Ending"
-        case .chest: "Next chest"
+        case .chest: "Charms, then chests"
         case .riches: "Money, potions, health"
         case .time: "Next time of day"
         }
@@ -38,6 +38,10 @@ extension Game {
             summonKing()
             if let king = enemies.first(where: { $0.kind == .king }) { kingFalls(king) }
         case .chest:
+            if let site = world.charms.first(where: { world.props[$0.chest].active }) {
+                let below = site.puzzle == nil ? 110 : Float((StonePuzzle.rows + 2) * tileSize)
+                return jump(to: site.tile.center + Vec2(0, below), site.charm.name)
+            }
             let left = world.props.filter { $0.kind == .chest && $0.active }
             guard let next = left.min(by: { $0.tile.center.distance(to: player.pos) < $1.tile.center.distance(to: player.pos) }) else {
                 return showBanner("No chests left", "")
@@ -71,7 +75,7 @@ extension Game {
     private func visitShrine(_ b: Biome) {
         guard let s = world.shrines.firstIndex(where: { $0.biome == b }) else { return }
         world.shrines[s].cleared = false
-        if player.embers.remove(b) != nil { player.maxHP -= 2 }
+        if player.embers.remove(b) != nil { player.vessel -= 2 }
         let c = world.shrines[s].center, way = (world.village.center - c.center).normalized
         // The first open spot beyond the walls.
         var p = c.center + way * 140
@@ -82,7 +86,7 @@ extension Game {
     private func summonKing() {
         for s in world.shrines.indices {
             world.shrines[s].cleared = true
-            if player.embers.insert(world.shrines[s].biome).inserted { player.maxHP += 2 }
+            if player.embers.insert(world.shrines[s].biome).inserted { player.vessel += 2 }
         }
         lanternLit = false
         jump(to: villageRespawn, "")

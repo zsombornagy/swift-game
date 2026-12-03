@@ -251,6 +251,13 @@ The map shows only what you have seen, and next to it how the journey has gone s
 On Rimefell, golems strike the ground, and a ring of ice runs outward from them. Every attack shows itself before it hurts, and each has an answer: a
 swing, a spin or a roll. The Hollow King uses all three lands' powers once he is losing.
 
+**Charms change how you play.** There are three, and you wear one at a time. The Feather makes rolls longer and quicker but takes a
+heart, the Whirlwind charges a spin in half the time but shortens ordinary swings, and the Glass Heart doubles your damage and halves
+your hearts. One lies in a ruin in the meadow, behind a puzzle of stones to push onto plates. The other two are in chests that look
+unguarded. Change them at the Great Lantern, and ask Pip where to look.
+
+![The ruin in the meadow: one of three stones is on its plate, and thorns hold the chest shut](docs/ruin.png)
+
 **A bot that finishes the game.** The autopilot sends the same `Input` a player does. It explores, shops, dodges,
 clears the shrines and beats the boss. Like a person, it needs a moment to notice each monster.
 

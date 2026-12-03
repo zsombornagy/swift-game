@@ -16,6 +16,10 @@ extension Interface {
             for (box, button) in [(answers.yes, Buttons.interact), (answers.no, .roll)] where abs(x - box.x - box.w / 2) < box.w / 2 + 4 && abs(y - box.y - box.h / 2) < box.h / 2 + 8 {
                 return .press(button)
             }
+            for k in game.wardrobe.charms.indices where game.offersCharms {
+                let r = wardrobeRow(k)
+                if x >= r.x, x < r.x + r.w, y >= r.y, y < r.y + r.h { game.chooseCharm(k) }
+            }
             return .press([])
         case .map, .paused, .dead, .victory: return .press(.confirm)
         case .playing, .kingFalls: return .press([])
@@ -29,6 +33,11 @@ extension Interface {
 
     /// Whether the dialogue waits for a yes or a no.
     var offers: Bool { dialogue.map { $0.offer != nil && $0.page == $0.pages.count - 1 && $0.shown >= $0.pages[$0.page].count } ?? false }
+
+    /// Where a charm is in the list at the lantern.
+    func wardrobeRow(_ k: Int) -> (x: Int, y: Int, w: Int, h: Int) {
+        (viewWidth / 2 - 146, viewHeight - 88 - (game.wardrobe.charms.count - k) * 16, 130, 16)
+    }
 
     /// Where the two answers are, above the text.
     var answers: (yes: (x: Int, y: Int, w: Int, h: Int), no: (x: Int, y: Int, w: Int, h: Int)) {

@@ -22,14 +22,16 @@ extension PixelRenderer {
         case .pedestal: return (ShrineArt.altars[p.biome]!, false)
         case .sign: return (Scenery.sign, false)
         case .chest: return (p.active ? Scenery.chest : Scenery.chestOpen, false)
+        case .masonry: return pick(RuinArt.masonry, flips: false)
+        case .boulder: return (RuinArt.boulder[settled(p) ? 1 : 0], false)
         case .flower, .litter, .floating, .wall, .gate: return nil
         }
     }
 
     /// What a prop does to the light around it, whether or not it is in view itself.
     func emit(_ p: Prop, _ id: Int, _ cx: Int, _ cy: Int) {
-        let foot = Vec2(Float(p.tile.x * 16 + 8), Float(p.tile.y * 16 + 14))
-        let x = p.tile.x * 16 + 8 - cx, y = p.tile.y * 16 + 16 - cy
+        let slid = slide(p, id), foot = Vec2(Float(p.tile.x * 16 + 8), Float(p.tile.y * 16 + 14)) + slid
+        let x = p.tile.x * 16 + 8 - cx + Int(slid.x.rounded()), y = p.tile.y * 16 + 16 - cy + Int(slid.y.rounded())
         func glow(_ dx: Float, _ dy: Float, _ radius: Float, _ color: RGB, _ strength: Float) {
             let f = flicker(id)
             lights.append(Light(pos: foot + Vec2(dx, dy), radius: radius * f, color: color, strength: strength * f))
@@ -48,7 +50,7 @@ extension PixelRenderer {
             case .rock: 11
             case .bush, .stump, .chest, .clutter, .ruin: 8
             case .tallGrass, .ember: 6
-            case .torch: 8
+            case .torch, .boulder: 8
             case .sign, .lamp: 4
             default: 0
             }
@@ -56,7 +58,8 @@ extension PixelRenderer {
         }
         switch p.kind {
         case .tree: block(p.look % 12 == 11 || p.look % 12 == 10 ? 2.5 : 4)
-        case .rock, .ruin: block(6)
+        case .rock, .ruin, .boulder: block(6)
+        case .masonry: block(8, dy: -6)
         case .clutter: block(6)
         case .lamp:
             let level = lampLevel(p)
@@ -120,7 +123,7 @@ extension PixelRenderer {
     func drawProp(_ id: Int, _ cx: Int, _ cy: Int) {
         let p = world.props[id]
         guard let (s, flip) = look(p) else { return }
-        let x = p.tile.x * 16 + 8 - cx, y = p.tile.y * 16 + 16 - cy
+        let slid = slide(p, id), x = p.tile.x * 16 + 8 - cx + Int(slid.x.rounded()), y = p.tile.y * 16 + 16 - cy + Int(slid.y.rounded())
         canvas.stand(at: y - 2)
         defer { canvas.foot = Canvas.flat }
         func stand(dy: Int = 0, translucent: Bool = false) {
@@ -144,6 +147,15 @@ extension PixelRenderer {
             // Off the tile grid by a few pixels, or fields would show rows.
             let dx = p.kind == .tallGrass ? p.look / 4 % 5 - 2 : 0, dy = p.kind == .tallGrass ? p.look / 512 % 5 - 1 : 0
             canvas.blit(s, x - s.width / 2 + dx, y - s.height + dy, flip: flip, bend: bend)
+        case .masonry:
+            stand()
+            // Its outline goes around the whole wall, not around each piece.
+            func open(_ dx: Int, _ dy: Int) -> Bool { world.prop(Tile(p.tile.x + dx, p.tile.y + dy)).map { world.props[$0].kind != .masonry } ?? true }
+            let top = y - s.height + RuinArt.gapAbove(s), left = x - s.width / 2
+            if open(-1, 0) { canvas.rect(left, top, 1, y - top, Pal.ink) }
+            if open(1, 0) { canvas.rect(left + 15, top, 1, y - top, Pal.ink) }
+            if open(0, -1) { canvas.rect(left, top, 16, 1, Pal.ink) }
+            if open(0, 1) { canvas.rect(left, y - 1, 16, 1, Pal.ink) }
         case .torch:
             stand()
             if torchLit(p) { flame(x, y - 13, 2, seed: id) }

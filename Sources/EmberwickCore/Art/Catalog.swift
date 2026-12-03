@@ -221,6 +221,8 @@ public final class Catalog {
         add("Ember: Cinder, Thorn, Rime", "ItemArt.ember", [Biome.autumn, .fen, .snow].map { b in
             ItemArt.emberTints[b].map { Scenery.recolor(ItemArt.ember, $0) } ?? ItemArt.ember
         })
+        add("Charms", "ItemArt.charms", ItemArt.charms)
+        add("Where a charm lies", "ItemArt.secret", [ItemArt.secret])
         add("Healing potion", "ItemArt.potion", [ItemArt.potion])
         add("Dropped purse", "ItemArt.purse", [ItemArt.purse])
         add("Ember not found yet", "ItemArt.emberEmpty", [ItemArt.emberEmpty])
@@ -330,6 +332,10 @@ public final class Catalog {
         add("boulders", "Scenery.rocks", Scenery.rocks)
         add("ground litter", "Scenery.litter.log, litter.fern, litter.pebbles", Scenery.litter)
         add("Ruins", "Scenery.ruins", Scenery.ruins)
+        add("Walls of a ruin", "RuinArt.masonry", RuinArt.masonry)
+        add("Floor of a ruin", "RuinArt.ruinFloor", RuinArt.ruinFloor)
+        add("Plate: bare, pressed", "RuinArt.ruinPlates", RuinArt.ruinPlates)
+        add("Stone to push: waiting, in place", "RuinArt.boulder", RuinArt.boulder)
         add("Ice floes", "Scenery.floes", Scenery.floes)
     }
 }

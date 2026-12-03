@@ -49,6 +49,8 @@ enum PropKind: Sendable {
     // Decoration. The first three can be walked through or lie on water.
     case litter, reeds, floating
     case lamp, clutter, ruin, ember
+    // The walls of a ruin, and the stones in it that can be pushed.
+    case masonry, boulder
 
     /// What feet bump into: half the width, and the rows it covers, in pixels
     /// within the tile. It follows the foot of the drawing, so nobody gets caught
@@ -181,6 +183,7 @@ struct World: Sendable {
     var shrines: [Shrine] = []
     var bridges: [Bridge] = []
     var spawns: [Spawn] = []
+    var charms: [CharmSite] = []
     var signText: [Int: String] = [:]
     /// Where everyone stands: the villagers in the order of `NPC.Role`, then the traders in the order of `huts`.
     var npcTiles: [Tile] = []

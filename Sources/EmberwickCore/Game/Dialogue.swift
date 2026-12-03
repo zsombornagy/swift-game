@@ -53,7 +53,7 @@ extension Game {
         giftCount = min(n, Player.potionLimit - player.potions)
         giftAge = 0
         player.potions += giftCount
-        play(.chest)
+        play(.flask)
     }
 
     private func accept(_ offer: Dialogue.Offer, from seller: String) {
@@ -75,7 +75,7 @@ extension Game {
             guard player.coins >= potionPrice else { return say(seller, ["No glimmers, no flask. Herbs don't pick themselves."]) }
             player.coins -= potionPrice
             player.potions += 1
-            play(.chest)
+            play(.flask)
             let line = "There. Drink it with Q, somewhere quiet. One good knock and you'll be wearing it."
             if player.potions >= Player.potionLimit { return say(seller, [line, "That's all your belt will hold."]) }
             if player.coins < potionPrice { return say(seller, [line]) }

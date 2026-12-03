@@ -45,7 +45,7 @@ extension Game {
                 world.slip(&player.pos, by: move * speed, half: Player.half)
                 let before = Int(player.walk)
                 player.walk += speed * 0.1
-                if Int(player.walk) != before, Int(player.walk) & 1 == 0 { play(.step) }
+                if Int(player.walk) != before, Int(player.walk) & 1 == 0 { play(footstep) }
             } else {
                 player.walk = 0
             }
@@ -82,7 +82,7 @@ extension Game {
         } else if pressed.contains(.drink), player.potions > 0, player.hp < player.maxHP, player.roll == 0, player.swing == 0 {
             player.drinking = Player.drinkFrames
             player.attackBuffer = 0
-            play(.blip)
+            play(.drink)
         }
     }
 
@@ -136,6 +136,16 @@ extension Game {
             }
         }
         if tick % 2 == 0 { burst(player.body, "lhG", count: 1, speed: 0.8) }
+    }
+
+    private var footstep: Sound {
+        switch world.ground[Tile(player.pos)] {
+        case .snow: .stepSnow
+        case .fen: .stepWet
+        case .plank: .stepWood
+        case .stone: .stepStone
+        default: .stepSoft
+        }
     }
 
     func cutGrass(at p: Vec2) {

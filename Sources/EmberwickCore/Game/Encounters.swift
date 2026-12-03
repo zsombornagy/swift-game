@@ -62,6 +62,7 @@ extension Game {
         burst(c + Vec2(0, -12), "WYyO", count: 40, speed: 2.4)
         showBanner("Shrine cleansed", "Claim the ember")
         play(.gate)
+        play(.cleansed)
     }
 
     func gainEmber(_ b: Biome) {
@@ -136,7 +137,7 @@ extension Game {
                     let v = Vec2(angle: (Float(k) + offset) / Float(n) * 2 * .pi, length: 1.5)
                     projectiles.append(Projectile(kind: .dark, pos: e.body, vel: v, life: 150))
                 }
-                play(.shoot)
+                play(.dark)
                 e.timer = 25
             case 1:
                 e.vel = to.normalized * (enraged ? 3.8 : 3.3)
@@ -153,7 +154,7 @@ extension Game {
                 // A slow spiral aimed roughly at the player.
                 let a = to.angle + sin(Float(e.timer) * 0.11) * 0.7
                 projectiles.append(Projectile(kind: .dark, pos: e.body, vel: Vec2(angle: a, length: 2.1), life: 120))
-                play(.shoot)
+                play(.dark)
             }
             if e.timer == 0 {
                 e.state = .recovering

@@ -222,7 +222,12 @@ extension Game {
     private func reapDead() {
         for e in enemies where e.hp <= 0 {
             stats.kills += 1
-            play(.kill)
+            switch e.kind {
+            case .slime: play(.splat)
+            case .bat: play(.flutter)
+            case .husk: play(.rattle)
+            case .golem, .king: play(.crumble)
+            }
             let ramp: String = switch e.kind {
             case .slime: e.biome == .autumn ? "YyOo" : e.biome == .fen ? "WVvp" : e.biome == .snow ? "WZXx" : "lHwh"
             case .bat: "Vvpk"

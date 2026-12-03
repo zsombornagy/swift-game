@@ -85,6 +85,25 @@ final class PresentationTests: XCTestCase {
         }
     }
 
+    func testEffectsAreHeardAndVary() {
+        func sound(_ s: Sound, _ times: Int = 1, after: Int = 0) -> [Float] {
+            var synth = Synth()
+            synth.music.stopped = true
+            for _ in 0..<after { synth.trigger(s); _ = synth.render(Synth.sampleRate * 4) }
+            for _ in 0..<times { synth.trigger(s) }
+            return synth.render(Synth.sampleRate * 4)
+        }
+        for s in Sound.allCases {
+            let out = sound(s), peak = out.map(abs).max()!
+            XCTAssertGreaterThan(peak, 0.015, "\(s) is silent")
+            XCTAssertLessThan(peak, 0.75, "\(s) is too loud")
+            XCTAssertLessThan(out.suffix(400).map(abs).max()!, 0.02, "\(s) does not end")
+        }
+        XCTAssertNotEqual(sound(.stepSoft), sound(.stepSoft, after: 1))
+        XCTAssertEqual(sound(.hit), sound(.hit, 5), "five blows at once are no louder than one")
+        XCTAssertNotEqual(sound(.coin), sound(.coin, 5), "but every glimmer counts")
+    }
+
     func testEveryLandHasItsSong() {
         let g = Game(seed: 7, size: smallIsland)
         g.enter(.playing)

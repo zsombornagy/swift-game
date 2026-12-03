@@ -177,7 +177,7 @@ public final class Game {
         if heartAge == Self.heartLanding { play(.heal) }
         let flying = giftsInFlight
         giftAge += 1
-        if giftsInFlight < flying { play(.clink) }
+        if giftsInFlight < flying { play(.flask) }
 
         switch phase {
         case .title:

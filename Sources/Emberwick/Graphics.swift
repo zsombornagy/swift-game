@@ -1,4 +1,3 @@
-import CSDL2
 import EmberwickCore
 
 /// Shows either picture of the game: the layers of the pixel art, or the triangles of the low-poly world.
@@ -38,11 +37,12 @@ final class Graphics {
         shadowBuffer = gl.make(gl.genFramebuffers)
         gl.bindFramebuffer(GL.framebuffer, shadowBuffer)
         gl.framebufferTexture(GL.framebuffer, GL.depthAttachment, GL.texture2D, shadowMap, 0)
-        gl.drawBuffer(0)
+        gl.drawBuffers(1, [0])
         gl.readBuffer(0)
-        guard gl.checkFramebuffer(GL.framebuffer) == GL.framebufferComplete else { throw SDLError("Cannot draw shadows") }
+        guard gl.checkFramebuffer(GL.framebuffer) == GL.framebufferComplete else { throw GraphicsError("Cannot draw shadows") }
         gl.bindFramebuffer(GL.framebuffer, 0)
-        gl.enable(GL.multisample)
+        // Always on in OpenGL ES, which has no switch for it.
+        if !OpenGL.embedded { gl.enable(GL.multisample) }
     }
 
     // MARK: - Pictures
@@ -55,15 +55,21 @@ final class Graphics {
             for (what, value) in [(GL.minFilter, GL.nearest), (GL.magFilter, GL.nearest), (GL.wrapS, GL.clampToEdge), (GL.wrapT, GL.clampToEdge)] {
                 gl.texParameter(GL.texture2D, what, value)
             }
+            if OpenGL.embedded {
+                gl.texParameter(GL.texture2D, GL.swizzleRed, GL.blue)
+                gl.texParameter(GL.texture2D, GL.swizzleBlue, GL.red)
+            }
             layers.append((t, 0, 0))
         }
         let w = Int32(width), h = Int32(height)
+        // OpenGL ES cannot take blue first. There, the texture swaps it with red when it is read.
+        let order = OpenGL.embedded ? GL.rgba : GL.bgra
         gl.bindTexture(GL.texture2D, layers[k].texture)
         pixels.withUnsafeBytes { bytes in
             if layers[k].width == w && layers[k].height == h {
-                gl.texSubImage(GL.texture2D, 0, 0, 0, w, h, GL.bgra, GL.unsignedByte, bytes.baseAddress)
+                gl.texSubImage(GL.texture2D, 0, 0, 0, w, h, order, GL.unsignedByte, bytes.baseAddress)
             } else {
-                gl.texImage(GL.texture2D, 0, Int32(GL.rgba8), w, h, 0, GL.bgra, GL.unsignedByte, bytes.baseAddress)
+                gl.texImage(GL.texture2D, 0, Int32(GL.rgba8), w, h, 0, order, GL.unsignedByte, bytes.baseAddress)
                 layers[k].width = w
                 layers[k].height = h
             }

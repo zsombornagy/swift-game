@@ -262,7 +262,11 @@ public final class Interface: GameReader {
     }
 
     /// What there is to close.
+    #if os(iOS)
+    private let place = "game"
+    #else
     private var place: String { showsQuitKey ? "game" : "page" }
+    #endif
 
     private func drawTitleMenu() {
         if titleMenu.asking { ui.text("This gives up your journey on island \(seed) for good.", viewWidth / 2, top + 136, align: .center) }

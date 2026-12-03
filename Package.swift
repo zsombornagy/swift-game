@@ -14,7 +14,9 @@ if Context.environment["EMBERWICK_WEB"] != nil {
 } else {
     package = Package(
         name: "Emberwick",
-        platforms: [.macOS(.v13)],
+        platforms: [.macOS(.v13), .iOS(.v16)],
+        // For the iPhone app in iOS/, which is an Xcode project.
+        products: [.library(name: "EmberwickCore", targets: ["EmberwickCore"])],
         targets: [
             core,
             // SDL2 is the only dependency: window, input, and an audio queue.

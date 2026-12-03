@@ -95,6 +95,17 @@ To work on it in Xcode, open `Package.swift` and run the `Emberwick` scheme.
 
 On Debian 13 the equivalent is `sudo apt install swiftlang libsdl2-dev pkg-config`.
 
+## Build it for an iPhone
+
+You need Xcode 16 or later, an iPhone with iOS 16 or later, and an Apple ID. A free one will do. SDL is not needed.
+
+1. `open iOS/Emberwick.xcodeproj`
+2. Choose the target EmberwickPhone, then Signing & Capabilities, and pick your team. If the bundle identifier is taken, change it.
+3. Connect the phone, turn on Developer Mode in its Settings under Privacy & Security, choose it at the top of Xcode, and press Run.
+4. The first time, the phone also wants you to trust yourself: Settings, General, VPN & Device Management.
+
+With a free Apple ID, the app opens for seven days. Press Run again after that. Your journey stays.
+
 ## Play
 
 | Keys | Gamepad | |

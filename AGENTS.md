@@ -24,14 +24,17 @@ to get wrong and what no test or compiler would tell you.
 
 ## Adding things
 
+- The iPhone app in `iOS/` compiles `Graphics.swift`, `OpenGL.swift` and `SaveFile.swift` too. Keep SDL out of them, apart from what is
+  in `#if` already, and use only what OpenGL ES 3.0 also has. No test builds that app.
 - Everything needs a drawing in both looks, `PixelRenderer` and `LowPolyRenderer`. Switch over its kind without a `default`, so
   that the compiler asks for it. If it is tall enough to hide the player, add it to `LowPolyRenderer.fills`.
 - Every drawing in `Art/` goes through `skin("name", ...)`, into `Theme.drawEverything` and into `Art/Catalog.swift`. Renaming or
   resizing one breaks themes that replace it, such as those in `docs/themes`.
 - A solid prop needs a `footprint` in `World.swift` that matches the foot of its drawing, and must not cut a route: use the
   `roomy` or `replaceable` checks in `WorldGenerator.decorate`.
-- Some things exist twice and have to change together: 3D passes and vertex fields in `Graphics.swift` and `docs/lowpoly.js`, and
-  the theme format in `Theme.swift`, `Tracker.swift`, `docs/theme.js` and `docs/themes/README.md`.
+- Some things exist twice and have to change together: 3D passes and vertex fields in `Graphics.swift` and `docs/lowpoly.js`,
+  the touch
+  controls in `docs/touch.js` and `iOS/App/TouchControls.swift`, and the theme format in `Theme.swift`, `Tracker.swift`, `docs/theme.js` and `docs/themes/README.md`.
 - A seed does not have to keep its island from one version to the next, so change the generator freely.
 
 ## Checking your work

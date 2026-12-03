@@ -48,6 +48,7 @@ public struct Theme {
         _ = (MonsterArt.slime, MonsterArt.bat, MonsterArt.husk, MonsterArt.golem, MonsterArt.king)
         _ = (ItemArt.heartFull, ItemArt.heartEmpty, ItemArt.coin, ItemArt.coinThin, ItemArt.potion, ItemArt.purse, ItemArt.ember, ItemArt.lantern)
         _ = (Scenery.chest, Scenery.chestOpen, Scenery.sign, Scenery.houses, Scenery.greatLantern, Scenery.lamp, Scenery.clutter)
+        _ = (BridgeArt.bridgePosts, BridgeArt.bridgePiles, BridgeArt.bridgeRails, BridgeArt.bridgeSideRails)
         _ = (ShrineArt.altars, ShrineArt.brazier, Scenery.gate)
         _ = (Scenery.trees, Scenery.bushes, Scenery.stump, Scenery.tallGrass, Scenery.stubble, Scenery.flowers)
         _ = (Scenery.mushrooms, Scenery.embers, Scenery.reeds, Scenery.lilies, Scenery.rocks, Scenery.litter, Scenery.ruins, Scenery.floes)

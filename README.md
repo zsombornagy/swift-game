@@ -174,6 +174,7 @@ core.
 Trees, houses, ruins and terrain are painted by code, with several species and shapes in every land. Every villager
 has a house that suits them: the smith a forge, the baker a shop window full of loaves. Grass alone has six
 kinds per land, growing in patches. Boulders are cut by random planes, and each flat face is shaded by the way it points.
+Bridges are built from the wood of their land, with rope in the Cinderwood, moss in the fen and snow on the rails in Rimefell.
 The ground is coloured per pixel from noise-warped tile boundaries, which is why the coastlines do not look like a grid.
 
 **A synthesizer.** Pulse, triangle and noise voices with an echo, plus a small tracker with five songs that follow the

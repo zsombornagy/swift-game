@@ -54,7 +54,7 @@ final class PresentationTests: XCTestCase {
         let art = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../Sources/EmberwickCore/Art").standardized
         let list = try String(contentsOf: art.appendingPathComponent("Catalog.swift"), encoding: .utf8)
         // Numbers, color changes and parts that only appear inside other drawings.
-        let others: Set = ["pillarRadius", "grassSpecies", "slimeTints", "emberTints", "pebbles", "recolor", "shining"]
+        let others: Set = ["pillarRadius", "grassSpecies", "slimeTints", "emberTints", "pebbles", "recolor", "shining", "bay", "edgeRows"]
         for file in try FileManager.default.contentsOfDirectory(at: art, includingPropertiesForKeys: nil) where file.lastPathComponent != "Catalog.swift" {
             let source = try String(contentsOf: file, encoding: .utf8)
             for line in source.split(separator: "\n") {

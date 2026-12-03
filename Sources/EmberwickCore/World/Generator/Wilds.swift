@@ -87,7 +87,8 @@ extension WorldGenerator {
                 guard world.propAt[t] < 0 else { continue }
                 let out = t.distance(to: plan.center)
                 if g == .water {
-                    guard !world.sea[t] else { continue }
+                    // Nothing grows against a bridge, or it would stick out through the rails.
+                    guard !world.sea[t], (-2...1).allSatisfy({ dy in (-1...1).allSatisfy { world.ground(Tile(t.x + $0, t.y + dy)) != .plank } }) else { continue }
                     let nearLand = t.neighbors.contains { world.ground($0) == b.ground }
                     if nearLand && b != .snow && roll < (b == .fen ? 0.5 : 0.28) { place(.reeds, t) }
                     else if roll < (b == .fen ? 0.34 : b == .snow ? 0.22 : 0.14) { place(.floating, t) }

@@ -53,6 +53,30 @@ final class WorldTests: XCTestCase {
         }
     }
 
+    /// Bridges are straight, cross water, and can be walked from one end to the other.
+    func testBridgesCrossWater() {
+        var lands: Set<Biome> = []
+        for (size, seeds) in [(smallIsland, 1...30), (World.standardSize, 1...6)] {
+            for seed in seeds {
+                let w = World(seed: UInt64(seed), size: size), what = "seed \(seed), size \(size)"
+                let planks = w.ground.cells.count { $0 == .plank }
+                XCTAssertEqual(planks, w.bridges.reduce(0) { $0 + $1.length * Bridge.width }, "\(what): stray planks")
+                for b in w.bridges {
+                    lands.insert(b.land)
+                    XCTAssertTrue(b.length.isMultiple(of: 2) && b.length >= 4, what)
+                    let beside = (1..<(b.length - 1)).flatMap { [b.at($0, -1), b.at($0, Bridge.width)] }
+                    XCTAssertGreaterThan(beside.count { w.ground($0) == .water }, beside.count / 3, "\(what): \(b.tile) stands on land")
+                    var p = (b.at(0, 0).center + b.at(0, 1).center) * 0.5
+                    let goal = (b.at(b.length - 1, 0).center + b.at(b.length - 1, 1).center) * 0.5, way = (goal - p).normalized
+                    for end in [p - way * 16, goal + way * 16] { XCTAssertFalse(w.blocksWalk(Tile(end)), "\(what): \(b.tile) leads nowhere") }
+                    w.move(&p, by: goal - p, half: Player.half)
+                    XCTAssertLessThan(p.distance(to: goal), 1, "\(what): \(b.tile) is blocked")
+                }
+            }
+        }
+        XCTAssertEqual(lands.count, 4, "every land has some")
+    }
+
     func testEveryLandHidesAHutThatCanBeReached() {
         for (size, seeds) in [(smallIsland, 1...40), (World.standardSize, 1...6)] {
             for seed in seeds {

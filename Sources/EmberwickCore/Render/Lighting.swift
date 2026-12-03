@@ -257,6 +257,18 @@ struct Lighting {
         }
     }
 
+    /// A plain shadow, `left` to `right` of every row. Both may lie between two pixels.
+    mutating func darken(_ left: Float, _ right: Float, rows: Range<Int>, _ dark: Float) {
+        let x0 = max(0, Int(left.rounded(.down))), x1 = min(width, Int(right.rounded(.up)))
+        guard x0 < x1 else { return }
+        for y in rows where y >= 0 && y < height {
+            for x in x0..<x1 {
+                let covered = min(1, Float(x + 1) - left, right - Float(x))
+                shade[y * width + x] = max(shade[y * width + x], dark * covered)
+            }
+        }
+    }
+
     /// Takes the shadow off a ring on the ground, except where `gap` says so.
     mutating func clearRing(_ cx: Int, _ cy: Int, _ inner: Float, _ outer: Float, gap: (Vec2) -> Bool) {
         let reach = Int(outer) + 1

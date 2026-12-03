@@ -97,7 +97,7 @@ struct GroundPainter {
         let ix = Int(gx.rounded(.down)), iy = Int(gy.rounded(.down))
         let tx = gx - Float(ix), ty = gy - Float(iy)
         var best = here, bestWeight: Float = -1
-        let corners = (w.ground(Tile(ix, iy)), w.ground(Tile(ix + 1, iy)), w.ground(Tile(ix, iy + 1)), w.ground(Tile(ix + 1, iy + 1)))
+        let corners = (below(w, Tile(ix, iy)), below(w, Tile(ix + 1, iy)), below(w, Tile(ix, iy + 1)), below(w, Tile(ix + 1, iy + 1)))
         let weights = ((1 - tx) * (1 - ty), tx * (1 - ty), (1 - tx) * ty, tx * ty)
         func consider(_ g: Ground) {
             var sum: Float = 0
@@ -113,8 +113,14 @@ struct GroundPainter {
         if corners.3 != corners.0 { consider(corners.3) }
         // Man-made ground keeps its own crisp tiles; spill-over reads as dirt.
         if best == .stone { return here }
-        if best == .plank { return here }
         return best
+    }
+
+    /// The ground, or what a bridge there stands on.
+    private func below(_ w: World, _ t: Tile) -> Ground {
+        let g = w.ground(t)
+        guard g == .plank else { return g }
+        return t.neighbors.contains { w.ground($0) == .water } ? .water : .path
     }
 
     private struct Style {
@@ -134,6 +140,10 @@ struct GroundPainter {
         var kinds = [Ground](repeating: .water, count: n * n)
         for y in 0..<n { for x in 0..<n { kinds[y * n + x] = kind(w, ox + x - pad, oy + y - pad) } }
 
+        let bridges = w.bridges.filter { b in
+            let x = b.tile.x * 16 - ox, y = b.tile.y * 16 - oy
+            return x < s && y < s && x + b.columns * 16 > 0 && y + b.rows * 16 + BridgeArt.edgeRows > 0
+        }
         let shore = Self.distanceToLand(kinds, n)
         var out = [UInt8](repeating: 0, count: s * s), depth = out
         for y in 0..<s {
@@ -154,13 +164,11 @@ struct GroundPainter {
                     c = Pal.water
                     // Land above casts a bank; the renderer adds foam below it.
                     var bank = 0
-                    for k in 1...5 where kinds[i - k * n] != .water { bank = k; break }
+                    for k in 1...5 where kinds[i - k * n] != .water { bank = kinds[i - k * n] == .plank ? 0 : k; break }
                     if bank > 0 {
                         let land = kinds[i - bank * n]
                         let ls = Self.styles[Int(land.rawValue)]
                         c = bank <= 2 ? ls.deep : bank == 3 ? Pal.index("1") : c
-                        // Bridges stand on posts instead of earth.
-                        if land == .plank && bank <= 3 && wx & 15 > 2 { c = Pal.index("1") }
                     }
                     if c == Pal.water { depth[y * s + x] = UInt8(clamp(shore[i] - (bank > 0 ? 3 : 0), 1, Water.maxDepth)) }
                 case .stone:
@@ -169,11 +177,7 @@ struct GroundPainter {
                         let middle = w.shrines[s].center.center
                         c = floors[w.shrines[s].biome.rawValue].paving(wx - Int(middle.x), wy - Int(middle.y))
                     }
-                case .plank:
-                    let seam = wx & 7
-                    c = seam == 0 ? st.deep : seam == 1 ? st.light : st.base
-                    if noise.cell(wx >> 3, wy >> 1) > 0.82 { c = st.dark }
-                    if kinds[i - n] == .water || kinds[i + n] == .water { c = st.deep }
+                case .plank: break
                 case .path:
                     c = surface(wx, wy, st, scale: 0.09, speckle: h)
                     c = pebble(wx, wy) ?? c
@@ -190,12 +194,30 @@ struct GroundPainter {
                 out[y * s + x] = c
             }
         }
+        for b in bridges { paint(b, ox, oy, kinds, n, pad, &out, &depth) }
         return Chunk(pixels: out, depth: depth, used: frame)
+    }
+
+    /// The deck, and its side where there is water below.
+    private func paint(_ b: Bridge, _ ox: Int, _ oy: Int, _ kinds: [Ground], _ n: Int, _ pad: Int, _ out: inout [UInt8], _ depth: inout [UInt8]) {
+        let s = Self.chunk, left = b.tile.x * 16 - ox, top = b.tile.y * 16 - oy, wide = b.columns * 16, high = b.rows * 16
+        for y in max(0, top)..<max(0, max(top, min(s, top + high + BridgeArt.edgeRows))) {
+            for x in max(0, left)..<min(s, left + wide) {
+                let px = x - left, py = y - top, i = y * s + x
+                if py < high {
+                    out[i] = BridgeArt.deck(b.land, b.eastWest ? px : py, b.eastWest ? py : px, length: b.length * 16, at: b.tile.x + b.tile.y)
+                } else if b.eastWest, kinds[(y + pad) * n + x + pad] == .water {
+                    out[i] = BridgeArt.edge(b.land, px, py - high)
+                    depth[i] = 0
+                }
+            }
+        }
     }
 
     /// Steps to the nearest dry pixel, in two sweeps over a square of side `n`.
     private static func distanceToLand(_ kinds: [Ground], _ n: Int) -> [Int] {
-        var d = kinds.map { $0 == .water ? 10 * Water.maxDepth : 0 }
+        // Waves pass under bridges.
+        var d = kinds.map { $0 == .water || $0 == .plank ? 10 * Water.maxDepth : 0 }
         // Tenths of a pixel, so that diagonals come out about right.
         for y in 0..<n {
             for x in 0..<n where d[y * n + x] > 0 {

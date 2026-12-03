@@ -109,6 +109,26 @@ struct Shrine: Sendable {
     }
 }
 
+/// A straight bridge, which rests on land with its first and last tile.
+struct Bridge: Sendable {
+    /// In tiles, across.
+    static let width = 2
+
+    /// The top left tile.
+    let tile: Tile
+    /// In tiles. Always even, because the posts are two tiles apart.
+    let length: Int
+    /// East and west, or north and south.
+    let eastWest: Bool
+    let land: Biome
+
+    var columns: Int { eastWest ? length : Self.width }
+    var rows: Int { eastWest ? Self.width : length }
+    func contains(_ t: Tile) -> Bool { t.x >= tile.x && t.y >= tile.y && t.x < tile.x + columns && t.y < tile.y + rows }
+    /// The tile `along` steps from its start and `across` steps from its north or west side.
+    func at(_ along: Int, _ across: Int) -> Tile { eastWest ? Tile(tile.x + along, tile.y + across) : Tile(tile.x + across, tile.y + along) }
+}
+
 struct Spawn: Sendable {
     let kind: EnemyKind
     let tile: Tile
@@ -133,6 +153,7 @@ struct World: Sendable {
     var propAt: Grid<Int32>
     var props: [Prop] = []
     var shrines: [Shrine] = []
+    var bridges: [Bridge] = []
     var spawns: [Spawn] = []
     var signText: [Int: String] = [:]
     /// Where everyone stands: the villagers in the order of `NPC.Role`, then the traders in the order of `huts`.

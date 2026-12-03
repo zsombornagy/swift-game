@@ -48,6 +48,7 @@ public final class Catalog {
         addThings()
         addBuildings()
         addShrines()
+        addBridges()
         addNature()
     }
 
@@ -251,6 +252,29 @@ public final class Catalog {
                 for strip in art.wall(gate: gate) { g.canvas.blit(strip.sprite, cx + strip.x, cy + strip.foot - strip.sprite.height) }
             }
         }
+    }
+
+    private func addBridges() {
+        group = "Bridges"
+        for b in Biome.allCases {
+            live(Self.land(b) + " bridge", "BridgeArt.deck, edge, bridgePosts, bridgePiles, bridgeRails", width: 76, height: 64, below: 12, steps: 1) { g, foot, _, _ in
+                let left = Int(foot.x) - BridgeArt.bay, deep = Bridge.width * tileSize, top = Int(foot.y) - deep, wide = BridgeArt.bay * 2
+                for y in 0..<deep { for x in 0..<wide { g.canvas.set(left + x, top + y, BridgeArt.deck(b, x, y, length: wide, at: 0)) } }
+                for y in 0..<BridgeArt.edgeRows { for x in 0..<wide { g.canvas.set(left + x, top + deep + y, BridgeArt.edge(b, x, y)) } }
+                let post = BridgeArt.bridgePosts[b]!, rail = BridgeArt.bridgeRails[b]!
+                for base in [top + 2, top + deep + 1] {
+                    for x in [left, left + BridgeArt.bay] { g.canvas.blit(rail, x, base - rail.height) }
+                    for k in 0...2 {
+                        if base > top + 2 { g.canvas.blit(BridgeArt.bridgePiles[b]!, left + k * BridgeArt.bay - 3, base - 1) }
+                        g.canvas.blit(post, left + k * BridgeArt.bay - 3, base - post.height)
+                    }
+                }
+            }
+        }
+        add("bridge post", "BridgeArt.bridgePosts", BridgeArt.bridgePosts)
+        add("bridge pile", "BridgeArt.bridgePiles", BridgeArt.bridgePiles)
+        add("bridge rail", "BridgeArt.bridgeRails", BridgeArt.bridgeRails)
+        add("bridge rail from above", "BridgeArt.bridgeSideRails", BridgeArt.bridgeSideRails)
     }
 
     private func addNature() {

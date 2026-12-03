@@ -22,7 +22,7 @@ to get wrong.
   A new thing in the game needs a drawing in both. Switch over its kind without a `default`, so that the compiler asks for it.
   `LowPolyTests` checks that drawing leaves the game as it was.
 - The title screen shows both at once. `Looks` decides what is shown and `Interface` where the seam is. `Graphics.swift` and
-  `docs/emberwick.js` cut the pixel art off there. Without WebGL 2, there is only pixel art and no mention of the other.
+  `docs/emberwick.js` cut the pixel art off there. Without WebGL 2, there is only pixel art, and V tries again and says why.
 - The 3D world uses game pixels as units: x is east, y is up, and z is the game's y. Hills are only for show and stay out of the simulation.
 - `LowPolyRenderer` decides everything, shaders included. `Graphics.swift` (OpenGL) and `docs/lowpoly.js` (WebGL 2) only carry it out, so
   a new pass or vertex field has to go into both. The shaders have to compile as GLSL 3.30 and as GLSL ES 3.00.

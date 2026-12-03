@@ -14,11 +14,15 @@
   body { display: grid; place-items: center; font: 16px/1.5 system-ui, sans-serif; color: #e4ddd6; }
   canvas { display: block; image-rendering: pixelated; }
   #message { position: fixed; inset: auto 0 1rem; text-align: center; padding: 0 1rem; }
+  #note { position: fixed; top: 1rem; left: 50%; translate: -50%; max-width: 34rem; margin: 0; padding: .6rem 1rem; background: #1a1423; border: 2px solid #a3683f;
+    opacity: 0; transition: opacity .4s; pointer-events: none; }
+  #note.shown { opacity: 1; }
 </style>
 </head>
 <body>
 <canvas id="game" aria-label="Emberwick, a keyboard-controlled adventure game"></canvas>
 <p id="message" role="status">Loading…</p>
+<p id="note" role="status"></p>
 <script>
   // Most browsers refuse to load a game from a local file. Say so up front; the
   // game hides this if it starts after all.

@@ -6,15 +6,13 @@ const SHADOW = 0, SOLID = 1, OUTLINE = 2, CLEAR = 3, SIGN = 4;
 const STRIDE = 32;
 
 /**
- * @returns something with `draw`, which returns a canvas, and `works`, which says whether it still can. Null without WebGL 2.
+ * @returns something with `draw`, which returns a canvas, and `works`, which says whether it still can.
+ * @throws {Error} with the reason, in words for the player, if this browser cannot do it
  */
 export function openScene(game) {
   const canvas = document.createElement("canvas");
   const gl = canvas.getContext("webgl2", { alpha: false, antialias: true, powerPreference: "high-performance" });
-  if (!gl) {
-    console.warn("This browser has no WebGL 2, which the low-poly version needs.");
-    return null;
-  }
+  if (!gl) throw new Error("it needs WebGL 2, which this browser does not have or has switched off. Turning on hardware acceleration in its settings may help");
   let lost = false;
   canvas.addEventListener("webglcontextlost", () => { lost = true; });
 

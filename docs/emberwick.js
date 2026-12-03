@@ -228,6 +228,17 @@ function writeSave(game, now) {
 
 // MARK: Main loop
 
+let noteTimer;
+
+/** Tells the player something, for a while. */
+function say(text) {
+  const note = document.getElementById("note");
+  note.textContent = text;
+  note.classList.add("shown");
+  clearTimeout(noteTimer);
+  noteTimer = setTimeout(() => note.classList.remove("shown"), 10_000);
+}
+
 function fail(error) {
   console.error(error);
   message.hidden = false;
@@ -264,6 +275,18 @@ try {
   game.savesItself(!demo && canSave() ? 1 : 0);
   game.offerLooks(options.has("3d") || !demo && readLook() === "3d" ? 1 : 0);
   let layers, scale, fitted = "", scene, shown = 0;
+  /** Why there is only pixel art, if that is so. */
+  let no3D = "";
+  const startScene = () => {
+    try {
+      scene = openScene(game);
+      no3D = "";
+    } catch (error) {
+      scene = undefined;
+      no3D = error.message;
+      console.warn(`No low-poly 3D: ${no3D}`);
+    }
+  };
   let last = performance.now(), accumulator = STEP;
   const frame = (now) => {
     try {
@@ -293,17 +316,31 @@ try {
         layers = makeLayers(game);
       }
       if (swaps) {
-        game.changeLook();
-        // Where there is only pixel art, the choice made elsewhere stays as it was.
-        if (!demo && scene) writeLook(game);
+        if (no3D) {
+          // It may work by now, such as after the graphics card was reset.
+          startScene();
+          if (scene) {
+            game.offerLooks(1);
+            document.getElementById("note").classList.remove("shown");
+          } else say(`Low-poly 3D does not work here: ${no3D}.`);
+        } else game.changeLook();
+        // Where there is only pixel art, the choice made before stays as it was.
+        if (!demo && !no3D) writeLook(game);
       }
       swaps = false;
-      if (game.looks() & TRIANGLES) scene ??= openScene(game);
-      // Without WebGL 2, or after the browser has taken it away, there is still the pixel art.
-      if (game.looks() & TRIANGLES && !scene?.works()) {
-        game.onlyPixels();
-        scene = undefined;
-        game.closeScene();
+      if (game.looks() & TRIANGLES) {
+        if (!scene) startScene();
+        else if (!scene.works()) {
+          scene = undefined;
+          no3D = "the browser has stopped it";
+          console.warn(`No low-poly 3D: ${no3D}`);
+          if (game.lowPoly()) say("The browser has stopped low-poly 3D. Press V to try again.");
+        }
+        // There is still the pixel art.
+        if (!scene) {
+          game.onlyPixels();
+          game.closeScene();
+        }
       }
       const looks = game.looks();
       if (stepped || resized || shown !== looks) {

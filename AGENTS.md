@@ -40,6 +40,13 @@ to get wrong.
   and it is where the user looks up what things are called. A test fails if something is missing.
 - Choose between looks with `Prop.look`, not with more random numbers.
 
+## Saving
+
+- `Save.swift` writes the journey as text, and the desktop and the browser store it. Whatever should last belongs in it, with a check in `SaveTests`.
+- Read it defensively, like a theme. `layout` notices when a new version builds another island from the same seed; then only what is
+  carried along survives. Keep old saves readable: add lines, and do not change what existing ones mean.
+- Saving must not change the simulation. Demo and `--capture` never touch the player's save.
+
 ## Themes and the studio
 
 - A theme replaces drawings by name, so every drawing in `Art/` goes through `skin("name", ...)` and into `Theme.drawEverything`. A test

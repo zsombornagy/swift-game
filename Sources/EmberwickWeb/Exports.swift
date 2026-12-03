@@ -6,7 +6,7 @@ import EmberwickCore
 
 /// One running game, plus buffers whose addresses never change.
 private final class Session {
-    nonisolated(unsafe) static var current = Session(seed: 7, size: nil, demo: false)
+    nonisolated(unsafe) static var current = Session(Game(seed: 7), demo: false)
 
     let game: Game
     let demo: Bool
@@ -20,8 +20,8 @@ private final class Session {
     /// Back, player and front layers, then the interface, as RGBA bytes.
     nonisolated(unsafe) static let pixels = UnsafeMutablePointer<UInt32>.allocate(capacity: maxLayer * 3 + Game.maxWidth * Game.maxHeight)
 
-    init(seed: UInt64, size: Int?, demo: Bool) {
-        game = Game(seed: seed, size: size)
+    init(_ game: Game, demo: Bool) {
+        self.game = game
         game.showsQuitKey = false
         self.demo = demo
     }
@@ -44,7 +44,7 @@ private final class Session {
 /// `size` is the width of the map in tiles, or 0 for the usual one.
 @_expose(wasm, "start") @_cdecl("start")
 func start(seed: UInt32, size: Int32, demo: Int32) {
-    Session.current = Session(seed: UInt64(seed), size: size > 0 ? Int(size) : nil, demo: demo != 0)
+    Session.current = Session(Game(seed: UInt64(seed), size: size > 0 ? Int(size) : nil), demo: demo != 0)
 }
 
 /// Advances one sixtieth of a second. `held` uses the raw values of `Buttons`.
@@ -199,6 +199,26 @@ func useTheme(count: Int32) -> UnsafeMutablePointer<UInt8> {
 
 @_expose(wasm, "themeTemplate") @_cdecl("themeTemplate")
 func themeTemplate() -> UnsafeMutablePointer<UInt8> { Exchange.write(Theme.template()) }
+
+// MARK: - Saving
+
+/// Instead of `start`, with a save in the text buffer. Returns 0 if it cannot be read.
+@_expose(wasm, "resume") @_cdecl("resume")
+func resume(count: Int32) -> Int32 {
+    guard let game = Game(saved: Exchange.read(count)) else { return 0 }
+    Session.current = Session(game, demo: false)
+    return 1
+}
+/// Whether the player gave up the saved journey. The page then calls `start` and `begin`.
+@_expose(wasm, "wantsNewGame") @_cdecl("wantsNewGame") func wantsNewGame() -> Int32 { Session.current.game.wantsNewGame ? 1 : 0 }
+@_expose(wasm, "begin") @_cdecl("begin") func begin() { Session.current.game.begin() }
+
+/// The journey as text if it is time to save it, or `now` in any case. Otherwise, the text is empty.
+@_expose(wasm, "save") @_cdecl("save")
+func save(now: Int32) -> UnsafeMutablePointer<UInt8> {
+    let game = Session.current.game
+    return Exchange.write(now != 0 ? game.save() : game.saveIfDue() ?? [])
+}
 
 // MARK: - The music page
 

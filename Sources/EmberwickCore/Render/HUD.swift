@@ -190,12 +190,22 @@ extension Game {
         ui.text("EMBERWICK", viewWidth / 2 + 2, top + 35, [Pal.index("r")], align: .center, scale: 5)
         ui.text("EMBERWICK", viewWidth / 2, top + 32, Pal.ramp("WYyyOOoR"), align: .center, scale: 5)
         ui.text("The nights are getting longer", viewWidth / 2, top + 76, Pal.ramp("S"), align: .center)
-        ui.text("Press Enter", viewWidth / 2, top + 162, Pal.ramp("YyO"), align: .center)
+        if hasSave { drawTitleMenu() } else { ui.text("Press Enter", viewWidth / 2, top + 162, Pal.ramp("YyO"), align: .center) }
         ui.text("WASD move   J sword   K roll   Q potion   E talk   M map", viewWidth / 2, top + 186, Pal.ramp("s"), align: .center)
-        ui.text("Island \(seed)", viewWidth / 2, top + 200, Pal.ramp("N"), align: .center)
+        let journey = hasSave ? ", \(player.embers.count) of 3 embers, \(Self.time(stats.ticks))" : ""
+        ui.text("Island \(seed)" + journey, viewWidth / 2, top + 200, Pal.ramp(hasSave ? "s" : "N"), align: .center)
         let theme = Theme.current
         if !theme.name.isEmpty {
             ui.text(theme.name + (theme.author.isEmpty ? "" : " by " + theme.author), viewWidth / 2, top + 90, Pal.ramp("y"), align: .center)
+        }
+    }
+
+    private func drawTitleMenu() {
+        if titleMenu.asking { ui.text("This gives up your journey on island \(seed) for good.", viewWidth / 2, top + 136, align: .center) }
+        for (k, choice) in titleMenu.choices.enumerated() {
+            let y = top + 152 + k * 14, chosen = k == titleMenu.choice
+            ui.text(choice, viewWidth / 2, y, Pal.ramp(chosen ? "YyO" : "S"), align: .center)
+            if chosen { ui.blit(ItemArt.lantern, viewWidth / 2 - Font.width(choice) / 2 - 13, y) }
         }
     }
 

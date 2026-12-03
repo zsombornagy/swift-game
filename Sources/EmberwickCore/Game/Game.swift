@@ -77,6 +77,17 @@ public final class Game {
     var heartAge = 10_000
     /// On the whole island, opened or not.
     let chestCount: Int
+
+    /// Whether this is a journey that was saved, which the title screen offers to continue.
+    public internal(set) var hasSave = false
+    /// Set when the player chose to give it up. Whoever runs the game then starts another one and calls `begin`.
+    public internal(set) var wantsNewGame = false
+    var titleMenu = TitleMenu()
+    /// Up or down, while it is held.
+    var titleWay = 0
+    var savedAt = 0
+    var savedPhase = Phase.title
+    let layout: Int
     static let heartLanding = 84
 
     /// Shrine fight in progress.
@@ -123,6 +134,7 @@ public final class Game {
         self.seed = seed
         world = World(seed: seed, size: size ?? World.standardSize)
         explored = Grid(size: world.size, repeating: false)
+        layout = Self.layout(of: world)
         chestCount = world.props.count { $0.kind == .chest }
         painter = GroundPainter(seed: seed)
         rng = RNG(seed: seed ^ 0x5EED)
@@ -159,10 +171,10 @@ public final class Game {
         switch phase {
         case .title:
             updateAmbient()
-            if phaseTicks > 20, !pressed.isDisjoint(with: [.attack, .confirm, .interact]) {
-                play(.confirm)
-                enter(.playing)
-                showBanner(Biome.meadow.name, "Find the elder by the Great Lantern")
+            if hasSave {
+                updateTitleMenu(input)
+            } else if phaseTicks > 20, !pressed.isDisjoint(with: [.attack, .confirm, .interact]) {
+                begin()
             }
         case .playing:
             if pressed.contains(.pause) { enter(.paused); play(.blip); return }
@@ -270,7 +282,7 @@ public final class Game {
         camera += cameraVelocity
     }
 
-    private func snapCamera() {
+    func snapCamera() {
         camera = cameraTarget
         cameraVelocity = .zero
         previousCamera = camera

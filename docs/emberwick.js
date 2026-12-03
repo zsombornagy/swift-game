@@ -8,7 +8,7 @@
 //   ?theme=NAME  another look and other music, from themes/. Several, with commas between them, are layered.
 //                "draft" is whatever this browser has open in the studio
 
-import { load } from "./load.js";
+import { giveText, load, textAt } from "./load.js";
 import { readThemes } from "./theme.js";
 
 const STEP = 1 / 60;
@@ -158,6 +158,20 @@ function present(game, layers, scale, blend) {
   });
 }
 
+// MARK: Saving
+
+const SAVE = "emberwick-save";
+
+function readSave() {
+  try { return localStorage.getItem(SAVE) ?? ""; } catch { return ""; }
+}
+
+function writeSave(game, now) {
+  const text = textAt(game, game.save(now ? 1 : 0));
+  if (!text) return;
+  try { localStorage.setItem(SAVE, text); } catch (error) { console.warn("Cannot save the game.", error); }
+}
+
 // MARK: Main loop
 
 function fail(error) {
@@ -174,7 +188,11 @@ try {
   const noKeyboard = matchMedia("(hover: none) and (pointer: coarse)").matches;
   const seed = Number.parseInt(options.get("seed") ?? "", 10);
   const size = Number.parseInt(options.get("size") ?? "", 10) || 0;
-  game.start(Number.isFinite(seed) ? seed : 1 + Math.floor(Math.random() * 999_999), size, options.has("demo") || noKeyboard ? 1 : 0);
+  const demo = options.has("demo") || noKeyboard;
+  const startNew = () => game.start(Number.isFinite(seed) ? seed : 1 + Math.floor(Math.random() * 999_999), size, demo ? 1 : 0);
+  // The autopilot's journeys are not worth keeping, and must not replace the player's.
+  const saved = demo ? "" : readSave();
+  if (!saved || !game.resume(giveText(game, saved))) startNew();
   message.textContent = "Emberwick needs a keyboard or gamepad. Here is the autopilot playing it.";
   message.hidden = !noKeyboard;
 
@@ -185,6 +203,9 @@ try {
       if (digit && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) game.cheat(Number(digit[1]));
     });
   }
+
+  // Closing the tab or switching to another app may be the last that is heard of the player.
+  if (!demo) document.addEventListener("visibilitychange", () => { if (document.hidden) writeSave(game, true); });
 
   let layers, scale, fitted = "";
   let last = performance.now(), accumulator = STEP;
@@ -199,7 +220,14 @@ try {
         accumulator -= STEP;
         game.step(...readInput());
         stepped = true;
+        if (game.wantsNewGame()) {
+          startNew();
+          if (options.has("cheats")) game.allowCheats();
+          game.begin();
+          fitted = "";
+        }
       }
+      if (!demo) writeSave(game, false);
       pumpAudio(game);
       const size = windowSize();
       const resized = fitted !== size.join();

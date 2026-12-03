@@ -22,7 +22,9 @@ if !options.themes.isEmpty {
     for p in Theme.current.problems { FileHandle.standardError.write(Data("Theme: \(p)\n".utf8)) }
 }
 
-let game = Game(seed: options.seed, size: options.size)
+// The autopilot's journeys are not worth keeping, and must not replace the player's.
+let store = options.headlessDir == nil && !options.demo ? SaveFile() : nil
+var game = store?.read().flatMap { Game(saved: $0) } ?? Game(seed: options.seed, size: options.size)
 var autopilot = Autopilot()
 
 if let dir = options.headlessDir {
@@ -62,7 +64,13 @@ do {
             accumulator -= step
             game.update(options.demo ? autopilot.input(for: game) : platform.input())
             stepped = true
+            if game.wantsNewGame {
+                game = Game(seed: options.seed, size: options.size)
+                game.showsCheats = options.cheats
+                game.begin()
+            }
         }
+        if let store, let journey = game.saveIfDue() { store.write(journey) }
         platform.pumpAudio(game.drainSounds(), mood: game.mood)
         if try platform.fit(game) || stepped {
             game.render()
@@ -76,6 +84,7 @@ do {
         // Vsync normally paces this loop, but not while the window is hidden.
         if Double(SDL_GetPerformanceCounter() - now) / ticksPerSecond < 0.002 { SDL_Delay(2) }
     }
+    if let store, case let journey = game.save(), !journey.isEmpty { store.write(journey) }
     platform.shutdown()
 } catch {
     FileHandle.standardError.write(Data("Emberwick could not start. \(error)\n".utf8))

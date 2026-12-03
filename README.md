@@ -109,7 +109,12 @@ swift run -c release Emberwick --cheats     # number keys jump to shrines, the b
 
 With cheats on, the pause screen lists the keys. In the browser, add `?cheats` to the address.
 
-Every game starts on a new random island. Its number is on the title screen, so you can come back to it or share it.
+The game saves by itself every few seconds, and the title screen offers to continue. A new game replaces the old one, so it asks
+first. A fight that was cut short starts over. The save is in `Application Support/Emberwick` on a Mac, and in the browser's own storage on the web.
+
+The two small numbers in the corner are frames a second: the worst of the last three seconds, orange after a hitch, and the current rate.
+
+Every new game starts on a new random island. When there is a game to continue, `--seed` and `?seed=` choose the island of the next new one. Its number is on the title screen, so you can come back to it or share it.
 
 ## Redraw it and write its music
 

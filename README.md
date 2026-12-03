@@ -1,6 +1,8 @@
 # Emberwick
 
-**A pixel-art fantasy adventure in pure Swift, directed by me and written by AI.**
+**A fantasy adventure in pure Swift, in pixel art and in low-poly 3D. Directed by me and written by AI.**
+
+[![The title screen: the village as pixel art on the left and in low-poly 3D on the right, with the V key on the seam](docs/title.png)](https://zsombornagy.github.io/swift-game/)
 
 **[Play it in your browser](https://zsombornagy.github.io/swift-game/)** ·
 **[See every sprite](https://zsombornagy.github.io/swift-game/sprites.html)** ·
@@ -21,17 +23,16 @@ screenshots. It runs as a native Mac app and in the browser.
 The Great Lantern has gone cold and the nights are getting longer. Cross a procedurally generated island, win back
 three embers from three shrines, and relight it before the Hollow King stops you.
 
-| | |
-|---|---|
-| ![Title screen](docs/title.png) | ![The Cinderwood](docs/cinderwood.png) |
-| ![The shrine in Rimefell](docs/rimefell.png) | ![The Hollow King](docs/boss.png) |
+## One game, two looks
 
-**Press V, and the same game goes on in low-poly 3D.** Press it again to go back. The title screen shows both side by
-side, and the game remembers which one you chose. Only the drawing changes: the monsters, the hit boxes and the fight you are in stay as they are. These two are the same moment.
+**Press V at any time, and the same game goes on in the other look**, even in the middle of a fight. Only the drawing changes. The
+monsters, the hit boxes and your journey stay as they are, and the game remembers which look you chose. Each row is one moment:
 
-| | |
+| Pixel art | Low-poly 3D |
 |---|---|
-| ![The shrine in Rimefell as pixel art](docs/low-poly-off.png) | ![The same moment in low-poly 3D](docs/low-poly.png) |
+| ![The village beside the Cinderwood, as pixel art](docs/village.png) | ![The same moment in low-poly 3D](docs/village-3d.png) |
+| ![The shrine in Rimefell, as pixel art](docs/low-poly-off.png) | ![The same moment in low-poly 3D](docs/low-poly.png) |
+| ![The Hollow King, as pixel art](docs/boss.png) | ![The same moment in low-poly 3D](docs/boss-3d.png) |
 
 ## Play it in a browser
 
@@ -112,13 +113,13 @@ On Debian 13 the equivalent is `sudo apt install swiftlang libsdl2-dev pkg-confi
 swift run -c release Emberwick --demo       # watch the autopilot play
 swift run -c release Emberwick --seed 1234  # a particular island
 swift run -c release Emberwick --size 112   # a small island, for a short game
-swift run -c release Emberwick --3d          # start in low-poly 3D
+swift run -c release Emberwick --3d         # start in low-poly 3D
 swift run -c release Emberwick --cheats     # number keys jump to shrines, the boss, the ending and more
 ```
 
 With cheats on, the pause screen lists the keys. In the browser, add `?cheats` to the address.
 
-The game saves by itself every few seconds, so you can close it at any time, and the title screen offers to continue. A new game replaces the old one, so it asks
+**You can close the game at any time.** It saves by itself every few seconds, and the title screen offers to continue. A new game replaces the old one, so it asks
 first. A fight that was cut short starts over. The save is in `Application Support/Emberwick` on a Mac, and in the browser's own storage on the web.
 
 The two small numbers in the corner are frames a second: the worst of the last three seconds, orange after a hitch, and the current rate.

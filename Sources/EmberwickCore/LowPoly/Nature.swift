@@ -263,7 +263,7 @@ extension Mesh {
     mutating func mushrooms(_ cap: Paint, _ look: Int) {
         for k in 0..<3 {
             let h = Mesh.scatter(look, k), big: Float = k == 0 ? 1 : 0.6
-            let x = Float(h % 9) - 4 + Float(k) * 2, z = Float(h >> 8 & 7) - 3, up = 5 * big
+            let x = Float(h % 9) - 4 + Float(k) * 2, z = Float(h >> 8 & 7) - 3, up = 5 * big + Float(k) * 0.15
             post(x, z, from: -1, to: up, 1.2 * big, 0.9 * big, sides: 8, Paint("S"))
             post(x, z, from: up - 0.6, to: up + 2.6 * big, 3.5 * big, 1 * big, sides: 10, cap, top: cap)
             for j in 0..<3 {

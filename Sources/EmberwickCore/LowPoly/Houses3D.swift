@@ -34,8 +34,8 @@ extension Mesh {
         box(V3(x0, -2, -30), V3(x1, high, 0), paint)
         box(V3(x0 - 1, -3, -31), V3(x1 + 1, 4, 1), plinth, top: Paint("s"))
         guard let timber else { return }
-        for x in [x0, x1 - 2.6] { for z in [Float(-30.4), -2.2] { box(V3(x - 0.5, 3, z), V3(x + 3.1, high, z + 2.8), timber) } }
-        box(V3(x0 - 0.5, high - 3, -0.4), V3(x1 + 0.5, high, 0.7), timber)
+        for x in [x0, x1 - 2.6] { for z in [Float(-30.4), -2.2] { box(V3(x - 0.5, 3, z), V3(x + 3.1, high + 0.1, z + 2.8), timber) } }
+        box(V3(x0 - 0.5, high - 3, -0.4), V3(x1 + 0.5, high + 0.2, 0.75), timber)
     }
 
     /// Along x, with the ridge in the middle. Courses of shingles, each a little further out than the one above.
@@ -59,10 +59,13 @@ extension Mesh {
                     let paint = h == 0 ? plain.mixed(ramp[2], 0.75) : h < 3 ? plain.mixed(ramp[0], 0.45) : plain
                     let p = V3(lerp(a0, b0, u), yLow, zLow), q = V3(lerp(a0, b0, v), yLow, zLow)
                     quad(p, q, V3(lerp(a1, b1, v), yHigh, zHigh), V3(lerp(a1, b1, u), yHigh, zHigh), paint)
-                    quad(p - V3(0, 1.8, 0), q - V3(0, 1.8, 0), q, p, ramp[0])
+                    // Up to the top of the course below, or low light gets through and draws stripes on the ground.
+                    let up = V3(0, k == 0 ? 0 : 0.8, 0)
+                    quad(p - V3(0, 1.8, 0), q - V3(0, 1.8, 0), q + up, p + up, ramp[0])
                 }
                 if hip == 0 {
-                    for x in [x0, x1] { quad(V3(x, yLow, zLow), V3(x, yHigh, zHigh), V3(x, yHigh - 2.6, zHigh), V3(x, yLow - 2.6, zLow), ramp[0]) }
+                    // Deep enough that no light gets in between the courses.
+                    for x in [x0, x1] { quad(V3(x, yLow, zLow), V3(x, yHigh, zHigh), V3(x, yHigh - 4.2, zHigh), V3(x, yLow - 4.2, zLow), ramp[0]) }
                 }
             }
         }
@@ -79,7 +82,7 @@ extension Mesh {
             box(V3(a + 0.2, 0.5, 0.8), V3(a + w / 3 - 0.2, h, 1.9), paint)
         }
         block(V3(x + w / 2 - 2, h * 0.5, 2.2), V3(0.7, 0.7, 0.6), Paint("y"))
-        box(V3(x - w / 2 - 2, -2, 0), V3(x + w / 2 + 2, 1, 4.5), Paint("N"), top: Paint("s"))
+        box(V3(x - w / 2 - 2, -2, 0), V3(x + w / 2 + 2, 1.15, 4.5), Paint("N"), top: Paint("s"))
     }
 
     private mutating func window(_ x: Float, _ y: Float, _ w: Float = 9, _ h: Float = 8, z: Float = 0) {
@@ -128,7 +131,7 @@ extension Mesh {
                 quad(p + front, q + front, q + back, p + back, purple[k % 3 == 1 ? 2 : 1])
                 quad(p + front, p + front - V3(0, 2.6, 0), q + front - V3(0, 2.6, 0), q + front, purple[0])
             }
-            box(V3(side * 14 - 1.4, 0, 2), V3(side * 14 + 1.4, 33, 5), timber)
+            box(V3(side * 14 - 1.4, 0, 2), V3(side * 14 + 1.4, 33, 5.2), timber)
         }
         box(V3(-15, 32, 3.6), V3(15, 34.5, 5.4), timber)
         // Four colors of glass.
@@ -166,8 +169,9 @@ extension Mesh {
         box(V3(3, -2, -30), V3(30, 24, 0), stone[1])
         box(V3(-31, -3, -31), V3(31, 1, 1), stone[0], top: stone[1])
         for k in 0..<16 {
-            let h = Mesh.scatter(k, 5), x = 4 + Float(h % 24), y = 2 + Float(h >> 8 & 15) * 1.3
-            box(V3(x, y, -0.4), V3(min(29.5, x + 5), y + 2.8, 0.5), k % 3 == 0 ? stone[0] : stone[2])
+            let h = Mesh.scatter(k, 5), x = 4 + Float(h % 24), y = 2 + Float(h >> 8 & 15) * 1.3 + Float(k) * 0.05
+            // They overlap, so each sticks out a little more than the one before.
+            box(V3(x, y, -0.4), V3(min(29.5, x + 5), y + 2.8, 0.2 + Float(k) * 0.05), k % 3 == 0 ? stone[0] : stone[2])
         }
         box(V3(-31, 22, -1), V3(31, 25, 1.4), Paint("b"))
         box(V3(-12, 0, -2), V3(-9.4, 23, 0.6), Paint("b"))
@@ -202,8 +206,8 @@ extension Mesh {
         }
         door(10, 11, 19)
         // The oven.
-        box(V3(20, -2, -20), V3(32, 15, 1), Paint("R"), top: Paint("P"))
-        chimney(23, -10, 10, 57, 4.4, "rRP")
+        box(V3(20, -2, -20), V3(32, 15, 1.2), Paint("R"), top: Paint("P"))
+        chimney(23, -10, 10.6, 57, 4.4, "rRP")
         box(V3(22.5, 2, 0.6), V3(29.5, 9, 1.5), Paint("K"))
         glow = 1
         box(V3(23.6, 2.4, 1), V3(28.4, 6, 1.8), Paint("O"))
@@ -255,9 +259,9 @@ extension Mesh {
         // Doors with a cross each.
         for s in [Float(-1), 1] {
             let x = s * 8.2
-            box(V3(x - 7.6, 0, 0.3), V3(x + 7.6, 21, 1.2), Paint("R") * 1.06)
+            box(V3(x - 7.6, 0, 0.3), V3(x + 7.6, 20.8, 1.2), Paint("R") * 1.06)
             for y in [Float(0.6), 19.4] { box(V3(x - 7.8, y, 0.8), V3(x + 7.8, y + 1.6, 2), Paint("S")) }
-            for dx in [Float(-7.8), 6.2] { box(V3(x + dx, 0.6, 0.8), V3(x + dx + 1.6, 21, 2), Paint("S")) }
+            for dx in [Float(-7.8), 6.2] { box(V3(x + dx, 0.6, 0.8), V3(x + dx + 1.6, 20.9, 1.9), Paint("S")) }
             beam(V3(x - 6.6, 2, 1.5), V3(x + 6.6, 19.6, 1.5), 0.9, 0.9, Paint("S"))
             beam(V3(x - 6.6, 19.6, 1.5), V3(x + 6.6, 2, 1.5), 0.9, 0.9, Paint("S"))
         }
@@ -274,7 +278,7 @@ extension Mesh {
     private mutating func hut(_ land: Biome) {
         let roof = Paint.ramp(["GhwHl", "aoOOy", "mMGqQ", "xXXZW"][land.rawValue])
         walls(-26, 26, 20, Paint("B"), timber: Paint("d"))
-        for k in 0..<9 { box(V3(-25 + Float(k) * 5.8, 4, -0.1), V3(-24.3 + Float(k) * 5.8, 20, 0.5), Paint("b")) }
+        for k in 0..<9 { box(V3(-25 + Float(k) * 5.8, 4, -0.1), V3(-24.3 + Float(k) * 5.8, 19.5, 0.5), Paint("b")) }
         // High and short in front, or it would hide the shelf from above.
         blob(V3(0, 26, -16), V3(37, 20, 21), roof, seed: land.rawValue + 4, lumps: 0.05, detail: 4)
         // Straw hangs over the edge.

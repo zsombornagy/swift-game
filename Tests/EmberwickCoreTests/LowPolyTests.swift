@@ -190,9 +190,122 @@ final class LowPolyTests: XCTestCase {
         let moving = r.takeUploads().first { $0.slot == 0 }!.vertices, lines = r.draws.filter { $0.pass == .outline }
         XCTAssertEqual(lines.count, 1)
         XCTAssertEqual(lines[0].slot, 0)
-        XCTAssertTrue(moving[lines[0].first..<(lines[0].first + lines[0].count)].allSatisfy { $0.extra >> 24 == 255 })
+        // Less for strips that are seen from their edge.
+        let outlined = moving[lines[0].first..<(lines[0].first + lines[0].count)]
+        XCTAssertGreaterThan(outlined.filter { $0.extra >> 24 == 255 }.count * 2, outlined.count)
         XCTAssertTrue(moving[(lines[0].first + lines[0].count)...].allSatisfy { $0.extra >> 24 == 0 })
         XCTAssertEqual(r.draws.map(\.pass.rawValue), r.draws.map(\.pass.rawValue).sorted(), "passes come in order")
+    }
+
+    /// Two faces in the same plane flicker, since it is a matter of rounding which one is seen. This finds those that overlap, differ in
+    /// color, and are not behind anything.
+    private func flickering(_ m: Mesh) -> [String] {
+        struct Face { var a: V3, b: V3, c: V3, n: V3, d: Float, color: UInt32, low: V3, high: V3 }
+        func inside(_ p: V3, _ f: Face, _ margin: Float) -> Bool {
+            for (from, to) in [(f.a, f.b), (f.b, f.c), (f.c, f.a)] {
+                let side: V3 = f.n.cross(to - from).unit
+                if side.dot(p - from) <= margin { return false }
+            }
+            return true
+        }
+        var faces: [Face] = []
+        for k in stride(from: 0, to: m.vertices.count, by: 3) {
+            let v = m.vertices[k..<(k + 3)].map { V3($0.x, $0.y, $0.z) }, cross = (v[1] - v[0]).cross(v[2] - v[0])
+            let kind = m.vertices[k].extra >> 16 & 255
+            guard cross.length > 0.02, kind == Material.solid.rawValue || kind == Material.figure.rawValue else { continue }
+            let n = cross.unit
+            faces.append(Face(a: v[0], b: v[1], c: v[2], n: n, d: n.dot(v[0]), color: m.vertices[k].color,
+                              low: pointwiseMin(v[0], pointwiseMin(v[1], v[2])), high: pointwiseMax(v[0], pointwiseMax(v[1], v[2]))))
+        }
+        let back = LowPolyRenderer.back
+        func hidden(_ p: V3) -> Bool {
+            faces.contains { f in
+                let slope = f.n.dot(back)
+                guard abs(slope) > 0.001 else { return false }
+                let t = (f.d - f.n.dot(p)) / slope
+                return t > 0.06 && inside(p + back * t, f, 0)
+            }
+        }
+        func differ(_ x: UInt32, _ y: UInt32) -> Bool {
+            var sum = 0
+            for shift: UInt32 in [0, 8, 16] {
+                let a = Int(x >> shift & 255), b = Int(y >> shift & 255)
+                sum += abs(a - b)
+            }
+            return sum > 40
+        }
+        var found: [String] = []
+        for i in faces.indices {
+            let f = faces[i]
+            guard abs(f.n.dot(back)) > 0.05 else { continue }
+            for j in (i + 1)..<max(i + 1, faces.count) {
+                let g = faces[j]
+                let apart = V3(repeating: 0.03)
+                if any(f.low .> g.high + apart) || any(g.low .> f.high + apart) { continue }
+                guard abs(f.n.dot(g.n)) > 0.9998, differ(f.color, g.color) else { continue }
+                if [g.a, g.b, g.c].contains(where: { abs(f.n.dot($0) - f.d) > 0.03 }) { continue }
+                search: for (one, other) in [(f, g), (g, f)] {
+                    for u in 1..<12 {
+                        for w in 1..<(12 - u) {
+                            let s = Float(u) / 12, t = Float(w) / 12, p: V3 = one.a * (1 - s - t) + one.b * s + one.c * t
+                            if inside(p, one, 0.04), inside(p, other, 0.04), !hidden(p) {
+                                found.append("(\(Int(p.x * 10)), \(Int(p.y * 10)), \(Int(p.z * 10)))/10")
+                                break search
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return found
+    }
+
+    func testNothingFlickers() {
+        func check(_ what: String, _ draw: (inout Mesh) -> Void) {
+            var m = Mesh()
+            draw(&m)
+            let found = flickering(m)
+            XCTAssertTrue(found.isEmpty, "\(what): \(found.count) at \(found.prefix(12).joined(separator: " "))")
+        }
+        for k in HouseKind.allCases { check("house \(k)") { $0.house(k) } }
+        let w = Game(seed: 3, size: smallIsland).world
+        for s in w.shrines { check("shrine \(s.biome)") { $0.shrine(s) } }
+        for b in w.bridges.prefix(6) { check("bridge \(b.columns) x \(b.rows)") { $0.bridge(b) } }
+        for b in Biome.allCases { check("altar \(b)") { $0.altar(b) } }
+        check("lantern") { $0.greatLantern() }
+        check("lamp") { $0.lamp() }
+        check("brazier") { $0.brazier() }
+        check("sign") { $0.signpost() }
+        check("chest") { $0.chest(open: 0) }
+        check("open chest") { $0.chest(open: 1) }
+        var seen: [String: Int] = [:]
+        for p in w.props {
+            let name = "\(p.kind) \(p.biome)"
+            guard [.clutter, .ruin, .litter, .stump, .rock, .ember, .floating, .flower].contains(p.kind), seen[name, default: 0] < 12 else { continue }
+            seen[name, default: 0] += 1
+            check(name) { m in
+                switch p.kind {
+                case .clutter: m.clutter(p)
+                case .ruin: m.ruin(p)
+                case .litter: m.litter(p)
+                case .stump: m.stump()
+                case .rock: m.rock(p)
+                case .ember: m.glowing(p)
+                case .flower: m.flower(p)
+                default: m.floating(p)
+                }
+            }
+        }
+        // Seen from all sides.
+        for turn in 0..<6 {
+            let pose = Pose().turned(Float(turn) * 1.05 + 0.2)
+            for n in Game(seed: 3, size: smallIsland).npcs { check("\(n.name), turn \(turn)") { $0.pose = pose; $0.villager(n, look: 0, tick: 0, blink: false) } }
+            for b in Biome.allCases { check("slime \(b), turn \(turn)") { $0.pose = pose; $0.slime(b, stretch: 1) } }
+            check("bat, turn \(turn)") { $0.pose = pose; $0.bat(flap: 0.4, dive: false) }
+            check("husk, turn \(turn)") { $0.pose = pose; $0.husk(walk: 0.4, casting: 0.6) }
+            check("golem, turn \(turn)") { $0.pose = pose; $0.golem(walk: 0.4, coiled: 0, dazed: false) }
+            check("king, turn \(turn)") { $0.pose = pose; $0.king(tick: 10, rage: 0.3) }
+        }
     }
 
     /// The platforms read vertices by these offsets.

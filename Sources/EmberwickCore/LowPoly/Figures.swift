@@ -90,6 +90,10 @@ extension Mesh {
     mutating func piece(_ root: V3, _ along: V3, _ across: V3, _ normal: V3, _ from: Paint, _ to: Paint) {
         let mid = root + along * 0.5, n = (pose(normal) - pose.o + LowPolyRenderer.back * 0.2).unit, between = from.mixed(to, 0.5)
         func put(_ p: V3, _ c: Paint) -> Soft { (pose(p), n, c) }
+        // Seen from its edge, a strip would be cut up by its own line.
+        let was = outline, facing = abs((pose(along.cross(across)) - pose.o).unit.dot(LowPolyRenderer.back))
+        outline *= smoothstep(0.15, 0.5, facing)
+        defer { outline = was }
         let a = put(root - across * 0.6, from), b = put(root + across * 0.6, from), c = put(mid + across, between), d = put(mid - across, between)
         soft(a, b, c)
         soft(a, c, d)
@@ -101,7 +105,8 @@ extension Mesh {
         for k in 0..<n {
             let a = (Float(k) + 0.5) / Float(n) * 2 * .pi, out = V3(sin(a), 0, cos(a)), h = Float(Self.scatter(seed, k) & 255) / 255
             let wide = .pi * (r + flare * 0.5) / Float(n) * 1.5, long = down * (k % 2 == 0 ? 1 : 0.84) * (0.94 + h * 0.1)
-            let bend = V3(0, 0, sway * (0.6 + h))
+            // Every other one lies on top of its neighbors.
+            let bend = V3(0, 0, sway * (0.6 + h)), r = k % 2 == 0 ? r : r + 0.15
             let p = paints[k % paints.count]
             piece(V3(out.x * r, y, out.z * r), out * flare + bend - V3(0, long, 0), V3(out.z, 0, -out.x) * wide, (out + V3(0, 0.35, 0)).unit, p * 0.92, p * 1.08)
         }
@@ -115,7 +120,7 @@ extension Mesh {
             guard y > low else { break }
             let h = Self.scatter(seed, k), h1 = Float(h & 255) / 255, h2 = Float(h >> 8 & 255) / 255
             let a = Float(k) * 2.399963 + h1 * 0.4, flat = (1 - y * y).squareRoot(), dir = V3(sin(a) * flat, y, cos(a) * flat)
-            if dir.z > open && y < 0.72 { continue }
+            if dir.z > open * (y < 0.72 ? 1 : 0.6) && y < 0.93 { continue }
             let out = (dir / r).unit
             // The viewer sees nothing of the far side.
             if (pose(out) - pose.o).unit.dot(LowPolyRenderer.back) < -0.35 { continue }
@@ -250,7 +255,7 @@ extension Mesh {
             // Tatters hang from the sleeves.
             for k in 0..<4 {
                 let p = arm + (hand - arm) * (0.35 + Float(k) * 0.2)
-                piece(p, V3(s * 0.5, -3.6 - Float(k % 2), drag * 0.5 - 0.4), V3(0.9, 0, 0.5), V3(s * 0.4, 0.4, 0.8).unit, cloth[2], cloth[1])
+                piece(p + V3(0, 0, Float(k) * 0.15), V3(s * 0.5, -3.6 - Float(k % 2), drag * 0.5 - 0.4), V3(0.9, 0, 0.5), V3(s * 0.4, 0.4, 0.8).unit, cloth[2], cloth[1])
             }
             blob(hand + V3(0, casting > 0.5 ? 1.4 : -0.8, 0), 1.2, [Paint("S")], lumps: 0, detail: 2)
         }
@@ -307,7 +312,7 @@ extension Mesh {
         drape(at: 15, 6.8, down: 9, flare: 3.2, count: 17, [plum, dark, violet], sway: drift * 1.2, seed: 62)
         drape(at: 19.5, 6.6, down: 8.4, flare: 3.8, count: 16, [plum, violet, plum], sway: drift * 0.7, seed: 63)
         drape(at: 24, 5.2, down: 8, flare: 5.4, count: 15, [violet, plum, violet], sway: drift * 0.3, seed: 64)
-        block(V3(0, 21.5, 8.6), V3(1.5, 1.5, 0.8), cloth("y"))
+        block(V3(0, 21.5, 7.4), V3(1.5, 1.5, 0.8), cloth("y"))
         for s in [Float(-1), 1] {
             let lift = rage * 9 + sin(tick * 0.04 + s) * 1.2
             blob(V3(s * 9, 22, 0), V3(4.4, 3.8, 4.2), [dark, plum], seed: 7, lumps: 0.12, detail: 2)

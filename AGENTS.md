@@ -19,6 +19,8 @@ to get wrong and what no test or compiler would tell you.
 - Nothing blinks in and out of existence: not text, not markers, not the player after a hit. Use smooth movement instead.
 - Compute light, shadow, fog and water at fixed world positions, never screen positions.
 - In 3D the ground is smooth and calm, and only people and monsters have an outline, so that they stand out. Facets are for things.
+- Plants, people and monsters are covered in small overlapping pieces (`crown`, `coat` and `drape`), never smooth balls.
+- No two faces of different colors in one plane, or they flicker. `testNothingFlickers` looks for them: add new models to it.
 - Anything that follows something in the world goes on a world layer. The interface layer moves in whole pixels, so it
   would visibly shake there.
 

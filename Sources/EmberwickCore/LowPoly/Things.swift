@@ -92,7 +92,7 @@ extension Mesh {
             post(0, 0, from: 3, to: high, 4.8, 4.4, sides: 12, Paint("s"), top: Paint("N"))
             // Broken off at a slant.
             for k in 0..<3 { let a = Float(k) * 2.1 + Float(v); block(V3(sin(a) * 2.5, high + 0.8, cos(a) * 2.5), V3(1.5, 1.4 + Float(k), 1.5), Paint("S")) }
-            block(V3(8, 1, 5), V3(2.6, 2, 2), Paint("N"))
+            block(V3(8, 0.7, 5), V3(2.6, 2, 2), Paint("N"))
         } else {
             box(V3(-6, -1, -2.5), V3(6, 15, 2.5), Paint("N"), top: Paint("s"), taper: 0.6)
             prism([V3(-5.4, 15, 0), V3(5.4, 15, 0), V3(0, 21, 0)], from: -1.9, to: 1.9, Paint("s"))

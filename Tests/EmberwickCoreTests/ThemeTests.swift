@@ -111,6 +111,20 @@ final class ThemeTests: XCTestCase {
         XCTAssertEqual(starts[7]!.volume, 0.1 * 8 / 15, accuracy: 0.001)
     }
 
+    /// Fights are driven: something strikes on every row, there is a kick on every first beat, and they are faster than any other song.
+    func testFightsHaveABeat() {
+        let calm = Mood.allCases.filter { $0 != .battle && $0 != .boss }.map { Music.original($0).bpm }.max()!
+        for m in [Mood.battle, .boss] {
+            let s = Music.original(m)
+            XCTAssertNil(s.problem)
+            XCTAssertGreaterThan(s.bpm, calm)
+            for p in s.order.indices {
+                XCTAssertEqual(s.instruments[s.cell(p, 0, 3).instrument].name, "Kick", "\(m), bar \(p)")
+                for row in 0..<s.rows { XCTAssertGreaterThanOrEqual(s.cell(p, row, 4).note, 0, "\(m), bar \(p), row \(row)") }
+            }
+        }
+    }
+
     func testTheJukeboxPlaysAndStops() {
         var j = Jukebox()
         XCTAssertNil(j.load(Array(Music.original(.boss).lines.joined(separator: "\n").utf8)))

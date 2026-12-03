@@ -5,3 +5,4 @@
 !/iOS/Emberwick.xcodeproj
 xcuserdata/
 *.bmp
+/iOS/Team.xcconfig

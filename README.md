@@ -101,6 +101,7 @@ You need Xcode 16 or later, an iPhone with iOS 16 or later, and an Apple ID. A f
 
 1. `open iOS/Emberwick.xcodeproj`
 2. Choose the target EmberwickPhone, then Signing & Capabilities, and pick your team. If the bundle identifier is taken, change it.
+   To keep your team out of Git, put it in a file instead, as `iOS/Signing.xcconfig` says.
 3. Connect the phone, turn on Developer Mode in its Settings under Privacy & Security, choose it at the top of Xcode, and press Run.
 4. The first time, the phone also wants you to trust yourself: Settings, General, VPN & Device Management.
 

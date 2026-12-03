@@ -1,0 +1,4 @@
+// Who signs the app is nobody else's business, so it is in a file that Git ignores. Make it once, next to this one:
+//     echo "DEVELOPMENT_TEAM = YOURTEAMID" > iOS/Team.xcconfig
+// Choosing a team in Xcode instead writes it into the project, where it is easily committed.
+#include? "Team.xcconfig"

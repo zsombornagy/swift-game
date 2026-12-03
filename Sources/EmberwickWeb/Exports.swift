@@ -148,10 +148,10 @@ func drawData() -> UnsafeRawPointer? { Session.current.draws.withUnsafeBytes { $
 func uniformData() -> UnsafeRawPointer? { Session.current.world?.uniforms.withUnsafeBytes { $0.baseAddress } }
 @_expose(wasm, "shadowSize") @_cdecl("shadowSize") func shadowSize() -> Int32 { Int32(LowPolyRenderer.shadowSize) }
 
-/// 0 and 1 are the two shaders for shadows, 2 and 3 those for everything else.
+/// 0 and 1 are the two shaders for shadows, 2 and 3 those for everything else, and 4 takes the place of 3 for what may turn to glass.
 @_expose(wasm, "shaderText") @_cdecl("shaderText")
 func shaderText(_ i: Int32) -> UnsafeMutablePointer<UInt8> {
-    Exchange.write(Array([Shaders.shadowVertex, Shaders.shadowFragment, Shaders.vertex, Shaders.fragment][Int(i)].utf8))
+    Exchange.write(Array([Shaders.shadowVertex, Shaders.shadowFragment, Shaders.vertex, Shaders.fragment, Shaders.glassFragment][Int(i)].utf8))
 }
 
 // MARK: - Cheats and measuring

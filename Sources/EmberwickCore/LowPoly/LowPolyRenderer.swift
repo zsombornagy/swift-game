@@ -25,6 +25,9 @@ public final class LowPolyRenderer: GameReader {
         case clear = 6
         /// The same, but in front of everything.
         case sign = 7
+
+        /// Drawn with `Shaders.glassFragment`.
+        public var mayBeGlass: Bool { self == .cut || self == .veil || self == .glass }
     }
     public struct Draw { public let pass: Pass, slot: Int, first: Int, count: Int }
 
@@ -46,6 +49,8 @@ public final class LowPolyRenderer: GameReader {
     var playerYaw: (from: Float, to: Float) = (0, 0)
     var lids: [Int: Float] = [:]
     private var mist: Float = 0.5
+    /// How much of each land there is in the light. It changes slowly on the way from one to another.
+    private var lands: SIMD4<Float>
     private var steps = 0
 
     // MARK: The frame being put together
@@ -71,9 +76,17 @@ public final class LowPolyRenderer: GameReader {
     static let pitch: Float = .pi / 4 + 0.03, lens: Float = 0.27
     static let right = V3(1, 0, 0), up = V3(0, cos(pitch), -sin(pitch)), back = V3(0, sin(pitch), cos(pitch))
 
+    /// Meadow, autumn, fen and snow.
+    private static let shadeByDay = [V3(0.075, 0.190, 0.300), V3(0.235, 0.095, 0.235), V3(0.045, 0.165, 0.190), V3(0.190, 0.260, 0.480)]
+    private static let lightByDay = [V3(1.00, 0.930, 0.720), V3(1.00, 0.780, 0.500), V3(0.840, 0.930, 0.620), V3(1.00, 0.900, 0.860)]
+    private static let shadeAtNight = [V3(0.030, 0.060, 0.150), V3(0.095, 0.035, 0.135), V3(0.015, 0.075, 0.095), V3(0.060, 0.085, 0.215)]
+    private static let lightAtNight = [V3(0.300, 0.440, 0.700), V3(0.500, 0.330, 0.620), V3(0.230, 0.520, 0.500), V3(0.480, 0.600, 0.900)]
+
     public init(_ game: Game) {
         self.game = game
         relief = Relief(game.world)
+        lands = .zero
+        lands[game.world.biome(Tile(game.camera)).rawValue] = 1
         builder = GroundBuilder(world: game.world, relief: relief, painter: GroundPainter(seed: game.seed))
     }
 
@@ -110,6 +123,10 @@ public final class LowPolyRenderer: GameReader {
         for (id, open) in lids where open < 1 { lids[id] = min(1, open + 0.06) }
         let here: Float = [0.42, 0.38, 1.15, 0.62][world.biome(Tile(camera)).rawValue]
         mist += (here - mist) * 0.01
+        let land = world.biome(Tile(camera))
+        var goal = SIMD4<Float>.zero
+        goal[land.rawValue] = 1
+        lands += (goal - lands) * 0.012
     }
 
     /// The turn that makes a figure look along `v`.
@@ -206,6 +223,15 @@ public final class LowPolyRenderer: GameReader {
         let who = previousPlayerPos + (player.pos - previousPlayerPos) * blend
         set(Uniforms.player, playerVisible ? who.x : -9999, who.y, 0)
         set(Uniforms.glint, sky.glint.r, sky.glint.g, sky.glint.b)
+        let day = clamp(ambient.r * 0.30 + ambient.g * 0.55 + ambient.b * 0.15, 0, 1)
+        func hour(_ night: [V3], _ noon: [V3]) -> V3 {
+            var sum = V3(0, 0, 0)
+            for k in 0..<4 { sum += (night[k] + (noon[k] - night[k]) * day) * lands[k] }
+            return sum
+        }
+        let shade = hour(Self.shadeAtNight, Self.shadeByDay), light = hour(Self.lightAtNight, Self.lightByDay)
+        set(Uniforms.shade, shade.x, shade.y, shade.z, lerp(1, 0.35, day))
+        set(Uniforms.light, light.x, light.y, light.z, lerp(0.55, 0.12, day))
         set(Uniforms.ring, ring.at.x, ring.at.y, ring.radius, ring.width)
         set(Uniforms.ringColor, ring.color.r, ring.color.g, ring.color.b)
 
@@ -376,7 +402,7 @@ public final class LowPolyRenderer: GameReader {
         func index(_ v: Float) -> Int { Int((v / s).rounded(.down)) }
         // Trees reach up into the view from below it, and long shadows into it from all sides.
         let x0 = index(area.west - 60), x1 = index(area.east + 60), y0 = index(area.north - 20), y1 = index(area.south + 90)
-        for y in y0...y1 {
+        for y in (y0...y1).reversed() {
             for x in x0...x1 {
                 let at = Tile(x, y)
                 if chunks[at] == nil { chunks[at] = build(at) }
@@ -458,17 +484,18 @@ public final class LowPolyRenderer: GameReader {
 
     private func build(_ at: Tile) -> Chunk {
         var c = Chunk(), ground = Mesh(), water = Mesh()
-        builder.build(at.x, at.y, ground: &ground, water: &water)
-        ground.grain = 0.05
+        // The nearest first and the ground last, so that what is hidden in the end is not painted before.
         ground.glassy = true
         let n = GroundBuilder.chunk
-        for y in (at.y * n)..<((at.y + 1) * n) {
+        for y in ((at.y * n)..<((at.y + 1) * n)).reversed() {
             for x in (at.x * n)..<((at.x + 1) * n) {
                 guard let id = world.prop(Tile(x, y)), world.props[id].tile == Tile(x, y) else { continue }
                 let p = world.props[id]
                 stand(p, id, &ground, &c)
             }
         }
+        ground.glassy = false
+        builder.build(at.x, at.y, ground: &ground, water: &water)
         for id in c.cuttable where world.props[id].active { c.standing += 1 }
         c.ground = keep(ground)
         c.water = keep(water)

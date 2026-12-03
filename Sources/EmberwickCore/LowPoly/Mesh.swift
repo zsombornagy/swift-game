@@ -25,6 +25,10 @@ enum Material: UInt32 {
     case water = 2
     /// Light that is added to whatever is behind it.
     case light = 3
+    /// People and monsters.
+    case figure = 4
+    /// Lit by the side of the crown it grows on, not by the way it happens to point.
+    case leaf = 5
 }
 
 /// A red, green and blue byte each, red in the lowest. Colors come from the palette, so a theme changes them here too.
@@ -99,6 +103,8 @@ struct Mesh {
     var glassy = false
     /// How thick the line around it is, 0 to 1. Only for people and monsters, and never together with `glassy`.
     var outline: Float = 0
+    /// Stones have edges. Everything else that comes as a `blob` is round.
+    var faceted = false
     /// Faces differ a little from one another, or large ones look like plastic.
     var grain: Float = 0.05
     private static let noise = Noise(seed: 977)
@@ -208,7 +214,7 @@ struct Mesh {
         // Broad lumps from the twelve corners it is made of, and small ones on top.
         var broad: [Float] = []
         for k in 0..<12 { broad.append((Self.noise.cell(k, seed + 700) - 0.5) * 2 * lumps) }
-        var places: [V3] = [], placed: [V3] = [], buried: [Bool] = []
+        var places: [V3] = [], placed: [V3] = [], buried: [Bool] = [], normals: [V3] = [], tones: [Paint] = []
         places.reserveCapacity(ball.points.count)
         placed.reserveCapacity(ball.points.count)
         for (k, p) in ball.points.enumerated() {
@@ -217,6 +223,11 @@ struct Mesh {
             let place: V3 = c + p.at * r * (1 + a + b + d + fine)
             places.append(place)
             placed.append(pose(place))
+            let out: V3 = p.at / r
+            normals.append((pose(out) - pose.o).unit)
+            let t = clamp((p.at.y + 1) / 2 + Self.noise.cell(k, seed) * 0.14 - 0.07, 0, 0.999) * Float(ramp.count) - 0.5
+            let low = max(0, Int(t)), high = min(ramp.count - 1, low + 1)
+            tones.append(ramp[low].mixed(ramp[high], clamp(t - Float(low), 0, 1)))
             if !others.isEmpty {
                 buried.append(others.contains { o in
                     let q: V3 = (place - o.at) / o.reach
@@ -226,15 +237,21 @@ struct Mesh {
         }
         var i = 0
         while i < ball.faces.count {
-            let a = ball.faces[i], b = ball.faces[i + 1], d = ball.faces[i + 2], k = i
+            let a = ball.faces[i], b = ball.faces[i + 1], d = ball.faces[i + 2]
             i += 3
             if !others.isEmpty && buried[a] && buried[b] && buried[d] { continue }
             // The viewer never turns, so they never see what faces down and away from them. The sun does not need it either.
             let p = placed[a], q = placed[b], s = placed[d], n = (q - p).cross(s - p).unit
             if n.y < -0.3 && n.dot(LowPolyRenderer.back) < -0.3 { continue }
-            let up = (ball.points[a].at.y + ball.points[b].at.y + ball.points[d].at.y) / 3, wobble = Self.noise.cell(k, seed) * 0.18 - 0.09
-            let t = clamp((up + 1) / 2 + wobble, 0, 0.999)
-            face((places[a], places[b], places[d]), (p, q, s), n, ramp[Int(t * Float(ramp.count))])
+            if faceted {
+                let up = (ball.points[a].at.y + ball.points[b].at.y + ball.points[d].at.y) / 3, wobble = Self.noise.cell(i, seed) * 0.18 - 0.09
+                face((places[a], places[b], places[d]), (p, q, s), n, ramp[Int(clamp((up + 1) / 2 + wobble, 0, 0.999) * Float(ramp.count))])
+                continue
+            }
+            for j in [a, b, d] {
+                let v = placed[j], m = normals[j]
+                vertices.append(Vertex(x: v.x, y: v.y, z: v.z, nx: m.x, ny: m.y, nz: m.z, color: packed(tones[j]), extra: extra(places[j].y, glassy ? 1 : outline)))
+            }
         }
     }
 
@@ -249,6 +266,49 @@ struct Mesh {
             for (j, o) in parts.enumerated() where j != k { others.append(o.0) }
             blob(p.0.at, p.0.reach, p.1, seed: seed + k, lumps: lumps, detail: detail, others: others)
         }
+    }
+
+    /// A crown of leaves: a dark inside, and many small leaves on it that stick out at the rim. `size` is how long one is.
+    mutating func crown(_ parts: [(Ball, [Paint])], seed: Int, size: Float = 4.6) {
+        var low = parts[0].0.at - parts[0].0.reach, high = parts[0].0.at + parts[0].0.reach
+        for p in parts { low = pointwiseMin(low, p.0.at - p.0.reach); high = pointwiseMax(high, p.0.at + p.0.reach) }
+        let middle = (low + high) * 0.5, half = (high - low) * 0.5
+        let was = material
+        material = .leaf
+        for (k, (ball, ramp)) in parts.enumerated() {
+            blob(ball.at, ball.reach * 0.88, [ramp[0] * 0.62, ramp[0] * 0.80, ramp[min(1, ramp.count - 1)] * 0.85], seed: seed + k, lumps: 0.12, detail: 2)
+            let r = ball.reach, n = max(16, Int((r.x * r.y + r.y * r.z + r.z * r.x) * 4.19 / (size * size * 0.50)))
+            for j in 0..<n {
+                // Evenly around a ball, and then a little off.
+                let h = Mesh.scatter(seed * 31 + k * 7 + 5, j), h1 = Float(h & 255) / 255, h2 = Float(h >> 8 & 255) / 255, h3 = Float(h >> 16 & 255) / 255
+                let y = 1 - 2 * (Float(j) + 0.5) / Float(n)
+                guard y > -0.75 else { continue }
+                let a = Float(j) * 2.399963 + h1 * 0.5, flat = (1 - y * y).squareRoot(), dir = V3(sin(a) * flat, y, cos(a) * flat)
+                let p: V3 = ball.at + dir * r * (0.90 + h2 * 0.16)
+                var buried = false
+                for (i, o) in parts.enumerated() where i != k {
+                    let q: V3 = (p - o.0.at) / o.0.reach
+                    if q.dot(q) < 0.72 { buried = true }
+                }
+                if buried { continue }
+                let out = (dir / r).unit, placedOut = (pose(out) - pose.o).unit
+                if placedOut.dot(LowPolyRenderer.back) < -0.45 { continue }
+                // It hangs: outward, down, and a little to one side.
+                let side = out.cross(abs(out.y) > 0.95 ? V3(1, 0, 0) : V3(0, 1, 0)).unit, down = side.cross(out)
+                let turn = (h3 - 0.5) * 3.4, flow: V3 = down * -cos(turn) + side * sin(turn)
+                let along: V3 = (flow + out * (0.15 + 0.55 * h1)).unit, across = along.cross(out).unit
+                let long = size * (0.75 + 0.5 * h2), wide = long * 0.36
+                let round = ((p - middle) / half + out * 0.7).unit, normal = (pose(round) - pose.o).unit
+                let t = clamp(((p.y - low.y) / (high.y - low.y)) * 0.80 + h3 * 0.32 - 0.06, 0, 0.999)
+                let tone = packed(ramp[Int(t * Float(ramp.count))] * (0.90 + 0.18 * h1))
+                let foot = p - along * (long * 0.4), tip = p + along * (long * 0.6), l = p - across * wide, m = p + across * wide
+                for v in [foot, l, tip, foot, tip, m] {
+                    let w = pose(v)
+                    vertices.append(Vertex(x: w.x, y: w.y, z: w.z, nx: normal.x, ny: normal.y, nz: normal.z, color: tone, extra: extra(v.y, glassy ? 1 : outline)))
+                }
+            }
+        }
+        material = was
     }
 
     /// An outline in x and y, drawn out along z: gables and roofs. The outline runs counterclockwise and bulges outward.

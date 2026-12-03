@@ -134,7 +134,30 @@ struct GroundBuilder {
                     face(a, d, b, &ground)
                     face(b, d, c, &ground)
                 }
-                if a.wet || b.wet || c.wet || d.wet { surface(i0 + i, j0 + j, &water) }
+                if a.wet || b.wet || c.wet || d.wet { surface(i0 + i, j0 + j, &water) } else {
+                    tuft(i0 + i, j0 + j, a, mixed: b.kind != a.kind || c.kind != a.kind || d.kind != a.kind, &ground)
+                }
+            }
+        }
+    }
+
+    /// Short grass, in the color of the ground it grows out of. It stands in loose patches and closely along the paths, whose edges
+    /// would otherwise look cut out.
+    private func tuft(_ i: Int, _ j: Int, _ near: Corner, mixed: Bool, _ ground: inout Mesh) {
+        let patch = noise.value(Float(i) * 0.11 + 300, Float(j) * 0.11)
+        for k in 0..<(mixed ? 3 : 1) {
+            let h = Mesh.scatter(i * 3 + k, j + 20_000)
+            guard mixed || Float(h >> 20 & 255) / 255 < smoothstep(0.45, 0.8, patch) * 0.55 else { continue }
+            let x = (Float(i) + Float(h & 255) / 255) * Self.step, z = (Float(j) + Float(h >> 8 & 255) / 255) * Self.step, k = kind(x, z)
+            guard k == .meadow || k == .autumn || k == .fen || k == .snow else { continue }
+            let y = relief.height(x, z), paint = tone(k, V3(x, y, z)), tip = paint.mixed(Self.tones[Int(k.rawValue)].2, 0.6) * 1.08
+            for b in 0..<3 {
+                let a = Float(h >> 4 & 63) / 10 + Float(b) * 2.1, high = 2.6 + Float(h >> (10 + b) & 7) * 0.32
+                let foot = V3(x + sin(a) * 1.1, y - 0.4, z + cos(a) * 1.1), side = V3(0.62, 0, 0.25 * cos(a))
+                ground.material = .grass
+                ground.wind = 0
+                ground.soft((foot - side, near.normal, paint), (foot + side, near.normal, paint), (foot + V3(sin(a) * 1.5, high, cos(a) * 1.5), near.normal, tip))
+                ground.material = .solid
             }
         }
     }

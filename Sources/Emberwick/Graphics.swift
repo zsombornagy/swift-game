@@ -6,8 +6,10 @@ import EmberwickCore
 @MainActor
 final class Graphics {
     private let gl: OpenGL
-    private let pictures: UInt32, scene: UInt32, shadows: UInt32
-    private let place: Int32, seam: Int32, sceneUniforms: Int32, scenePass: Int32, shadowUniforms: Int32
+    private let pictures: UInt32, shadows: UInt32
+    /// For what is simply there, and for what may turn to glass.
+    private let scenes: [(program: UInt32, uniforms: Int32, pass: Int32)]
+    private let place: Int32, seam: Int32, shadowUniforms: Int32
     private let shadowMap: UInt32, shadowBuffer: UInt32
     /// Pictures need no vertices, but OpenGL insists on having somewhere to keep them.
     private let nothing: UInt32
@@ -18,15 +20,18 @@ final class Graphics {
     init() throws {
         gl = try OpenGL()
         pictures = try gl.program(Shaders.pictureVertex, Shaders.pictureFragment)
-        scene = try gl.program(Shaders.vertex, Shaders.fragment)
+        var made: [(program: UInt32, uniforms: Int32, pass: Int32)] = []
+        for text in [Shaders.fragment, Shaders.glassFragment] {
+            let p = try gl.program(Shaders.vertex, text)
+            gl.useProgram(p)
+            gl.uniform1i(gl.uniformLocation(p, "shadowMap"), 0)
+            made.append((p, gl.uniformLocation(p, "u"), gl.uniformLocation(p, "pass")))
+        }
+        scenes = made
         shadows = try gl.program(Shaders.shadowVertex, Shaders.shadowFragment)
         place = gl.uniformLocation(pictures, "place")
         seam = gl.uniformLocation(pictures, "seam")
-        sceneUniforms = gl.uniformLocation(scene, "u")
-        scenePass = gl.uniformLocation(scene, "pass")
         shadowUniforms = gl.uniformLocation(shadows, "u")
-        gl.useProgram(scene)
-        gl.uniform1i(gl.uniformLocation(scene, "shadowMap"), 0)
         nothing = gl.make(gl.genVertexArrays)
 
         shadowMap = gl.make(gl.genTextures)
@@ -208,8 +213,10 @@ final class Graphics {
             gl.viewport(0, 0, width, height)
             gl.clearColor(0.1, 0.12, 0.2, 1)
             gl.clear(GL.colorBit | GL.depthBit)
-            gl.useProgram(scene)
-            gl.uniform4fv(sceneUniforms, Int32(Shaders.uniformCount), world.uniforms)
+            for s in scenes {
+                gl.useProgram(s.program)
+                gl.uniform4fv(s.uniforms, Int32(Shaders.uniformCount), world.uniforms)
+            }
             gl.bindTexture(GL.texture2D, shadowMap)
             gl.blendFunc(GL.one, GL.oneMinusAlpha)
         }
@@ -217,7 +224,9 @@ final class Graphics {
             if d.pass != pass {
                 if pass == .shadow { begin() }
                 pass = d.pass
-                gl.uniform1f(scenePass, Float(pass.rawValue))
+                let scene = scenes[pass.mayBeGlass ? 1 : 0]
+                gl.useProgram(scene.program)
+                gl.uniform1f(scene.pass, Float(pass.rawValue))
                 gl.depthMask(pass.rawValue <= LowPolyRenderer.Pass.veil.rawValue ? 1 : 0)
                 if pass.rawValue >= LowPolyRenderer.Pass.veil.rawValue { gl.enable(GL.blend) } else { gl.disable(GL.blend) }
                 if pass == .sign { gl.disable(GL.depthTest) }

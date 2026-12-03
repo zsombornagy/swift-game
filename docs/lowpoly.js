@@ -3,7 +3,7 @@
 // The game says what to draw, in LowPolyRenderer.swift, and brings its own shaders. This only passes it on.
 
 // The others are in LowPolyRenderer.Pass.
-const SHADOW = 0, OUTLINE = 2, VEIL = 4, SIGN = 7;
+const SHADOW = 0, OUTLINE = 2, CUT = 3, VEIL = 4, GLASS = 5, SIGN = 7;
 const OUTLINE_COPIES = 8;
 const STRIDE = 32;
 
@@ -22,11 +22,11 @@ export function openScene(game) {
     const pointer = game.shaderText(i);
     return new TextDecoder().decode(new Uint8Array(game.memory.buffer, pointer, game.textLength()).slice());
   };
-  const program = (first) => {
+  const program = (...texts) => {
     const p = gl.createProgram();
     for (const [k, kind] of [gl.VERTEX_SHADER, gl.FRAGMENT_SHADER].entries()) {
       const s = gl.createShader(kind);
-      gl.shaderSource(s, `#version 300 es\nprecision highp float;\nprecision highp int;\n${text(first + k)}`);
+      gl.shaderSource(s, `#version 300 es\nprecision highp float;\nprecision highp int;\n${text(texts[k])}`);
       gl.compileShader(s);
       if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(`A shader does not compile: ${gl.getShaderInfoLog(s)}`);
       gl.attachShader(p, s);
@@ -35,7 +35,7 @@ export function openScene(game) {
     if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(`The shaders do not fit together: ${gl.getProgramInfoLog(p)}`);
     return { program: p, uniforms: gl.getUniformLocation(p, "u"), pass: gl.getUniformLocation(p, "pass") };
   };
-  const shadows = program(0), scene = program(2);
+  const shadows = program(0, 1), solid = program(2, 3), glassy = program(2, 4);
 
   const size = game.shadowSize(), shadowMap = gl.createTexture(), shadowBuffer = gl.createFramebuffer();
   gl.bindTexture(gl.TEXTURE_2D, shadowMap);
@@ -112,12 +112,16 @@ export function openScene(game) {
             gl.viewport(0, 0, width, height);
             gl.clearColor(0.1, 0.12, 0.2, 1);
             gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-            gl.useProgram(scene.program);
-            gl.uniform4fv(scene.uniforms, uniforms);
+            for (const scene of [solid, glassy]) {
+              gl.useProgram(scene.program);
+              gl.uniform4fv(scene.uniforms, uniforms);
+            }
             gl.bindTexture(gl.TEXTURE_2D, shadowMap);
             gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
           }
           pass = draws[i];
+          const scene = pass >= CUT && pass <= GLASS ? glassy : solid;
+          gl.useProgram(scene.program);
           gl.uniform1f(scene.pass, pass);
           gl.depthMask(pass <= VEIL);
           if (pass >= VEIL) gl.enable(gl.BLEND); else gl.disable(gl.BLEND);

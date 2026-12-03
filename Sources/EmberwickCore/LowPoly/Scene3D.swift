@@ -26,7 +26,8 @@ extension LowPolyRenderer {
             let raw = now * 0.0035 + Float(k) / 6 + Float(seed % 17) / 17, age = raw - raw.rounded(.down)
             let r = (2.4 + age * 6) * min(1, age * 7) * (1 - age * age) * size
             guard r > 0.2 else { continue }
-            sparks.blob(from + V3(age * age * 24 + sin(age * 7 + Float(k)) * 2, age * 34, 0) * size, r, Paint.ramp("NsS"), seed: k, lumps: 0.15, detail: 2)
+            let pale = RGB(0.55, 0.58, 0.64) * (0.25 + 0.75 * ambient.g)
+            halo(from + V3(age * age * 24 + sin(age * 7 + Float(k)) * 2, age * 34, 0) * size, r * 1.9, pale, 0.42 * (1 - age))
         }
     }
 
@@ -151,6 +152,7 @@ extension LowPolyRenderer {
 
     func addFigures() {
         figures.outline = 1
+        figures.material = .figure
         if !bossActive {
             for n in npcs where n.pos.distance(to: lanternPos) < dawnReach && near(n.pos) {
                 let p = spot(n.pos), to = player.pos - n.pos, close = playerVisible && to.length < 70
@@ -450,7 +452,7 @@ extension LowPolyRenderer {
                 let k = min(1, min(high - (y - relief.height(x, z)), y - relief.height(x, z)) / 14), turn = now * 0.03 * (0.5 + s) + s * 40
                 sparks.pose = Pose().moved(x, y, z).turned(turn).pitched(turn * 0.8)
                 let r = (snow ? 0.7 + s * 0.6 : 1.7) * k
-                if snow { sparks.block(V3(0, 0, 0), V3(r, r, r) * 0.8, Paint("W")) } else {
+                if snow { sparks.glow = 0.5; sparks.block(V3(0, 0, 0), V3(r, r, r) * 0.8, Paint("W")); sparks.glow = 0 } else {
                     sparks.quad(V3(-r, 0, 0), V3(0, 0.3, r * 0.7), V3(r, 0, 0), V3(0, 0.3, -r * 0.7), Paint(["o", "O", "R", "y"][i & 3]))
                 }
             default:

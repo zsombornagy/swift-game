@@ -77,6 +77,60 @@ public enum Shaders {
     out vec3 face;
     out vec4 paint;
     out vec4 kind;
+    // The air between here and the viewer: its color, how much of it there is, and what the lamps add to it. And the shadow of clouds.
+    // All of this changes slowly from place to place, so the corners are enough, and the pixels are spared the work.
+    out vec4 mist;
+    out vec4 air;
+    uniform highp sampler2DShadow shadowMap;
+
+    // Along a straight line, the light that mist throws back has an exact answer.
+    vec3 litAir(vec3 toEye) {
+        vec3 sum = vec3(0.0);
+        int count = int(u[\(Uniforms.filter)].w);
+        for (int i = 0; i < count; i++) {
+            vec4 place = u[\(Uniforms.lamps) + i * 2];
+            vec3 to = place.xyz - at;
+            float along = dot(to, toEye), off2 = max(0.0, dot(to, to) - along * along), r2 = place.w * place.w;
+            if (off2 >= r2) continue;
+            float h = sqrt(off2 + r2 * 0.012), edge = 1.0 - off2 / r2;
+            sum += u[\(Uniforms.lamps) + 1 + i * 2].rgb * (atan((160.0 - along) / h) + atan(along / h)) / h * place.w * edge * edge;
+        }
+        sum *= 0.055;
+        // However many lamps there are, they never burn out to white.
+        return sum / (1.0 + 1.15 * max(sum.r, max(sum.g, sum.b)));
+    }
+
+    // How much of the way to the viewer lies in the sun: shafts between the trees.
+    float shafts(vec3 toEye) {
+        // Leaves are small and many. Half of it is enough for them.
+        int steps = extra.z > 0.018 ? 5 : 10;
+        float sum = 0.0, way = max(0.0, 70.0 - at.y) / max(toEye.y, 0.3);
+        for (int i = 0; i < steps; i++) {
+            vec3 s = shadowPlace(at + toEye * way * (float(i) + 0.5) / float(steps)) * 0.5 + 0.5;
+            sum += textureLod(shadowMap, vec3(s.xy, s.z - 0.002), 0.0);
+        }
+        return sum / float(steps);
+    }
+
+    void breathe() {
+        float time = u[\(Uniforms.origin)].w, strength = u[\(Uniforms.ambient)].w * 0.50;
+        vec3 eye = u[\(Uniforms.eye)].xyz, toEye = normalize(eye + u[\(Uniforms.origin)].xyz - at);
+        vec3 shade = u[\(Uniforms.shade)].rgb, light = u[\(Uniforms.light)].rgb;
+        // It lies low, drifts in banks, and parts around the player.
+        vec2 m = (at + toEye * 12.0).xz;
+        float bank = noise(vec2(m.x * 0.0085 - time * 0.0016, m.y * 0.013)) * 0.6 + noise(vec2(m.x * 0.022 + time * 0.0021, m.y * 0.033 + 7.0)) * 0.4;
+        float parted = smoothstep(22.0, 120.0, length(at.xz - u[\(Uniforms.player)].xy));
+        float column = exp(-max(at.y + 4.0, -6.0) / 15.0) / max(toEye.y, 0.3);
+        float fog = 1.0 - exp(-column * (0.15 + 1.35 * smoothstep(0.22, 0.80, bank)) * u[\(Uniforms.sun)].w * (0.25 + 0.75 * parted));
+        float depth = smoothstep(1.02, 1.55, distance(eye, at - u[\(Uniforms.origin)].xyz) / length(eye));
+        float beam = strength > 0.01 && pass != 2.0 ? shafts(toEye) : 0.0;
+        mist = vec4(mix(shade * 1.55 + 0.03, light * 0.94, beam * min(1.0, strength * 2.2)), max(fog * 0.85, max(depth * 0.50, beam * beam * strength * 0.30)));
+        air.rgb = litAir(toEye) * u[\(Uniforms.light)].w;
+        float clouds = u[\(Uniforms.sun)].z;
+        vec2 c = vec2(at.x * 0.0052 - time * 0.0011, at.z * 0.0075 + time * 0.0004);
+        air.a = clouds > 0.0 ? 1.0 - clouds * smoothstep(0.50, 0.68, noise(c) * 0.67 + noise(c * 2.0 + 17.3) * 0.33) : 1.0;
+    }
+
     void main() {
         at = moved();
         face = normal;
@@ -94,19 +148,28 @@ public enum Shaders {
             vec4 behind = view * vec4(p - back * 2.5, 1.0);
             gl_Position.z = behind.z / behind.w * gl_Position.w;
         }
+        mist = vec4(0.0);
+        air = vec4(0.0, 0.0, 0.0, 1.0);
+        // No triangle is so large that it reaches into the view from out there.
+        if (max(abs(gl_Position.x), abs(gl_Position.y)) < gl_Position.w * 1.7) breathe();
     }
     """
 
+    /// For the passes `cut`, `veil` and `glass`. A shader that may leave pixels out keeps the graphics card from skipping what is
+    /// hidden, so everything else has one that cannot.
+    public static let glassFragment = "#define GLASS\n" + fragment
     public static let fragment = shared + """
     uniform highp sampler2DShadow shadowMap;
     in vec3 at;
     in vec3 face;
     in vec4 paint;
     in vec4 kind;
+    in vec4 mist;
+    in vec4 air;
     out vec4 result;
 
     float clear(vec3 p, vec4 kind) {
-        if (kind.w < 0.5 || kind.z > 0.001) return 0.0;
+        if (kind.w < 0.5 || (kind.z > 0.001 && kind.z < 0.018)) return 0.0;
         float most = 0.0;
         for (int i = 0; i < \(Uniforms.windowLimit); i++) {
             vec4 w = u[\(Uniforms.windows) + i];
@@ -124,26 +187,35 @@ public enum Shaders {
         s.z -= 0.0022;
         vec2 t = 1.0 / vec2(textureSize(shadowMap, 0));
         float sum = 0.0;
-        for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) sum += texture(shadowMap, vec3(s.xy + vec2(x, y) * t * 1.3, s.z));
-        return sum / 9.0;
+        // Each of them blends four texels already.
+        for (int i = 0; i < 4; i++) sum += texture(shadowMap, vec3(s.xy + vec2(float(i & 1) - 0.5, float(i >> 1) - 0.5) * t * 2.2, s.z));
+        return sum / 4.0;
     }
+
+    float lum(vec3 c) { return dot(c, vec3(0.30, 0.55, 0.15)); }
 
     void main() {
         vec3 filterColor = u[\(Uniforms.filter)].rgb;
         float time = u[\(Uniforms.origin)].w, glow = kind.y, material = floor(kind.z * 255.0 + 0.5);
-        vec3 toEye = normalize(u[\(Uniforms.eye)].xyz + u[\(Uniforms.origin)].xyz - at);
-        if (material == 3.0) { result = vec4(paint.rgb * paint.a * filterColor, 0.0); return; }
+        if (material == 3.0) { result = vec4(paint.rgb * paint.a * filterColor * 0.75, 0.0); return; }
         // What hides the player turns to glass around them, the more the nearer to the middle. `cut` leaves out that part,
         // `veil` finds out which of its faces are in front, and `glass` draws those.
-        float glass = pass >= 3.0 && pass <= 5.0 ? clear(at, kind) : 0.0;
-        if (pass == 3.0 && glass > 0.0) discard;
-        if (pass == 4.0 || pass == 5.0) { if (glass <= 0.0) discard; }
+        float glass = 0.0;
+    #ifdef GLASS
+        glass = clear(at, kind);
+        if (pass == 3.0 ? glass > 0.0 : glass <= 0.0) discard;
         if (pass == 4.0) { result = vec4(0.0); return; }
+    #endif
 
+        vec3 shade = u[\(Uniforms.shade)].rgb, light = u[\(Uniforms.light)].rgb;
+        if (pass == 2.0) {
+            result = vec4(mix(shade * 0.35, mist.rgb, mist.a) * filterColor, 1.0);
+            return;
+        }
+        vec3 toEye = normalize(u[\(Uniforms.eye)].xyz + u[\(Uniforms.origin)].xyz - at);
+        bool figure = material == 4.0, leaf = material == 5.0, ground = material <= 1.0 && kind.w < 0.5;
         vec3 n = normalize(face), albedo = paint.rgb;
-        if (pass == 2.0) albedo = mix(albedo * 0.30, vec3(0.11, 0.07, 0.17), 0.4);
-        float alpha = paint.a * (1.0 - glass * 0.70), shine = 0.0;
-        vec3 ambient = u[\(Uniforms.ambient)].rgb;
+        float alpha = paint.a * (1.0 - glass * 0.70), shine = 0.0, foam = 0.0;
         vec2 slope = u[\(Uniforms.sun)].xy;
         vec3 sun = normalize(vec3(-slope.x, 1.0, -slope.y));
         if (material == 2.0) {
@@ -152,27 +224,15 @@ public enum Shaders {
             // Foam rolls in toward the shore, in broken lines.
             float shore = kind.w, broken = noise(at.xz * 0.09 + time * 0.004);
             float line = 0.5 + 0.5 * sin(shore * 13.0 - time * 0.03 + broken * 5.0);
-            float foam = smoothstep(0.86, 0.95, line * 0.45 + shore * 0.62 + (broken - 0.5) * 0.3) ;
-            float facet = clamp(0.5 + (n.x * 0.9 - n.z * 1.3) * 2.2, 0.0, 1.0);
-            albedo = mix(albedo * 0.86, albedo * 1.16 + 0.02, facet);
-            albedo = mix(albedo, vec3(0.92, 0.97, 0.98), foam * 0.8);
-            alpha = mix(alpha, 0.95, foam);
-            shine = pow(max(dot(reflect(-toEye, n), normalize(sun + vec3(0.0, 0.0, -0.9))), 0.0), 110.0);
-        } else if (dot(n, toEye) < 0.0) n = -n;
+            foam = smoothstep(0.86, 0.95, line * 0.45 + shore * 0.62 + (broken - 0.5) * 0.3);
+            n = normalize(mix(vec3(0.0, 1.0, 0.0), n, 0.5));
+            shine = pow(max(dot(reflect(-toEye, n), normalize(sun + vec3(0.0, 0.0, -0.9))), 0.0), 60.0);
+        } else if (!leaf && dot(n, toEye) < 0.0) n = -n;
 
-        // Level ground in the sun has exactly the color of the palette, as in the pixel art.
         float strength = u[\(Uniforms.ambient)].w * 0.50;
-        float direct = strength > 0.01 ? min(max(dot(n, sun), 0.0) / sun.y, 1.35) * sunlight(at, n) : 0.0;
+        float direct = strength > 0.01 ? min(max(dot(n, sun), 0.0) / sun.y, 1.35) * sunlight(at, n * (leaf ? 4.0 : 1.0)) : 0.0;
         float open = 0.76 + 0.26 * dot(n, normalize(vec3(-0.45, 0.85, 0.40)));
-        float shade = strength * 2.0 * (1.0 - min(direct, 1.0));
-        vec3 k = ambient * (open * (1.0 - strength) * mix(vec3(1.0), vec3(0.92, 0.96, 1.25), shade) + direct * strength);
-        // The blue of the sky lies over whatever is in the shade. Multiplying alone cannot do that: there is hardly any blue in grass.
-        vec3 skylight = ambient * vec3(0.035, 0.040, 0.115) * shade;
-
-        // Clouds drift over the land.
-        float clouds = u[\(Uniforms.sun)].z;
-        vec2 c = vec2(at.x * 0.0052 - time * 0.0011, at.z * 0.0075 + time * 0.0004);
-        if (clouds > 0.0) k *= 1.0 - clouds * smoothstep(0.50, 0.68, noise(c) * 0.67 + noise(c * 2.0 + 17.3) * 0.33);
+        float lit = direct * strength * 2.0 * air.a;
 
         vec3 lamps = vec3(0.0);
         int count = int(u[\(Uniforms.filter)].w);
@@ -182,7 +242,7 @@ public enum Shaders {
             float far = dot(to, to) / (place.w * place.w);
             if (far >= 1.0) continue;
             float fall = (1.0 - far) * (1.0 - far), facing = dot(n, normalize(to + vec3(0.0, 4.0, 0.0)));
-            lamps += u[\(Uniforms.lamps) + 1 + i * 2].rgb * fall * (0.35 + 0.65 * max(facing, 0.0));
+            lamps += u[\(Uniforms.lamps) + 1 + i * 2].rgb * fall * (0.2 + 0.8 * max(facing, 0.0));
         }
         // The wave of light in the ending.
         vec4 ring = u[\(Uniforms.ring)];
@@ -191,19 +251,26 @@ public enum Shaders {
             lamps += u[\(Uniforms.ringColor)].rgb * exp(-off * off * 3.0);
         }
         lamps /= 1.0 + 0.42 * max(lamps.r, lamps.g);
-        // Lamps fill in what daylight leaves dark, so they fade by day.
-        k += lamps * clamp(1.0 - k * 0.92, 0.0, 1.0);
-        k = mix(k, max(k, vec3(1.08)), glow);
-        vec3 lit = albedo * k + skylight * (1.0 - glow) + u[\(Uniforms.glint)].rgb * shine * 0.3 * (ambient.g * 0.7 + 0.3);
 
-        // Mist lies low and drifts. Far away, everything pales a little.
-        float wisps = noise(vec2(at.x * 0.014 - time * 0.0035, at.z * 0.022)) * 0.62 + noise(vec2(at.x * 0.031 + time * 0.0028, at.z * 0.045)) * 0.38;
-        float mist = u[\(Uniforms.sun)].w * smoothstep(0.20, 0.85, wisps) * (1.0 - smoothstep(2.0, 34.0, at.y)) * 0.62;
-        float away = distance(u[\(Uniforms.eye)].xyz, at - u[\(Uniforms.origin)].xyz) / length(u[\(Uniforms.eye)].xyz);
-        float haze = min(0.75, mist + smoothstep(1.12, 2.1, away) * 0.42) * (1.0 - glow * 0.65);
-        vec3 air = vec3(0.80, 0.84, 0.87) * (ambient * 0.92 + lamps * 0.6);
-        lit = mix(lit, air, haze);
-        result = vec4(lit * filterColor * alpha, alpha);
+        vec3 col;
+        if (material == 2.0) {
+            col = mix(shade * 0.9, light, 0.10 + 0.25 * kind.w + foam * 0.4 + shine * 0.9 + (n.x - n.z) * 0.12);
+            col = mix(col, albedo * (shade + light * 0.6), 0.35);
+            alpha = max(alpha, 0.9);
+        } else {
+            // Two colors to a land, one for light and one for shade, and everything moves between them, some of its own color kept.
+            float t = (0.20 + 0.80 * lum(albedo)) * (0.28 * open + lit * 0.80);
+            vec3 two = mix(shade, light, clamp(t * 1.25, 0.0, 1.0));
+            vec3 own = albedo * (mix(shade * 2.2 + 0.05, light * 1.14, clamp(0.10 * open + lit * 0.80, 0.0, 1.1)));
+            col = mix(two, own, figure ? 0.90 : 0.68);
+            float rim = pow(1.0 - clamp(dot(n, toEye), 0.0, 1.0), 2.5);
+            if (!ground) col += light * rim * (0.08 + 0.26 * lit);
+        }
+        col += albedo * lamps * u[\(Uniforms.shade)].w * (figure ? 0.62 : 1.0);
+        col = mix(col, max(col, albedo * 1.12), glow);
+        col = mix(col, mist.rgb, mist.a * (1.0 - glow * 0.7) * (figure ? 0.75 : 1.0));
+        col += air.rgb * (figure ? 0.30 : 1.0);
+        result = vec4(col * filterColor * alpha, alpha);
     }
     """
 
@@ -242,7 +309,9 @@ enum Uniforms {
     static let filter = 9
     static let player = 10, glint = 11, ring = 12, ringColor = 13
     /// Who must not be hidden, and how far around them everything in front turns to glass.
-    static let windows = 14, windowLimit = 2
+    /// The two colors of the land at this hour. With them, how strong lamps are on things (`shade`) and in the air (`light`).
+    static let shade = 14, light = 15
+    static let windows = 16, windowLimit = 2
     static let lamps = windows + windowLimit, lampLimit = 32
     static let count = lamps + lampLimit * 2
 }

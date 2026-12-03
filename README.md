@@ -49,8 +49,8 @@ python3 -m http.server 8000 --directory docs
 Opening `index.html` directly does not work in most browsers, which refuse to load the game from a local file.
 
 Add [`?demo`](https://zsombornagy.github.io/swift-game/?demo) to the address to watch the autopilot, or `?seed=1234` for a particular island
-(and `&size=112` for a small one). `?3d` starts in 3D. You need a keyboard or a
-gamepad. On a phone the page shows the autopilot playing, until you connect one and press a button.
+(and `&size=112` for a small one). `?3d` starts in 3D.
+It works with a keyboard, a gamepad, or your thumbs on a phone.
 
 <details>
 <summary>Rebuilding the web version</summary>
@@ -109,7 +109,9 @@ On Debian 13 the equivalent is `sudo apt install swiftlang libsdl2-dev pkg-confi
 | F / N | | Fullscreen / mute |
 | V | Right shoulder button | Pixel art / low-poly 3D |
 
-The texts in the game name the keys or the gamepad buttons, depending on which you touched last.
+On a touch screen, a joystick appears wherever your left thumb lands, and see-through buttons for everything else lie under the right
+one. Menus and dialogue are simply tapped. The texts in the game name the keys, the gamepad buttons or the touch buttons, depending on
+which you used last.
 
 ```sh
 swift run -c release Emberwick --demo       # watch the autopilot play

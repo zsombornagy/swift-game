@@ -158,8 +158,22 @@ func shaderText(_ i: Int32) -> UnsafeMutablePointer<UInt8> {
 
 @_expose(wasm, "allowCheats") @_cdecl("allowCheats")
 func allowCheats() { Session.current.game.showsCheats = true }
-/// Whether the player touched a gamepad last.
-@_expose(wasm, "usesPad") @_cdecl("usesPad") func usesPad(_ yes: Int32) { Session.current.game.usesPad = yes != 0 }
+/// What the player touched last: 0 for the keyboard, 1 for a gamepad, 2 for the screen.
+@_expose(wasm, "useControls") @_cdecl("useControls") func useControls(_ kind: Int32) { Session.current.game.controls = Game.Controls(rawValue: kind) ?? .keyboard }
+/// Which buttons a finger needs, added up: 1 while the player can act, 2 near something to use, 4 with a potion.
+@_expose(wasm, "touchState") @_cdecl("touchState")
+func touchState() -> Int32 {
+    let i = Session.current.view.interface
+    return (i.acts ? 1 : 0) + (i.canUse ? 2 : 0) + (i.hasPotion ? 4 : 0)
+}
+/// A finger came down at this game pixel, where there are no buttons. Returns the raw value of `Buttons`, or -1 to change the look.
+@_expose(wasm, "tap") @_cdecl("tap")
+func tap(x: Int32, y: Int32) -> Int32 {
+    switch Session.current.view.interface.tap(Int(x), Int(y)) {
+    case .press(let b): Int32(b.rawValue)
+    case .changeLook: -1
+    }
+}
 
 /// `digit` is the raw value of a `Cheat`.
 @_expose(wasm, "cheat") @_cdecl("cheat")

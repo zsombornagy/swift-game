@@ -37,8 +37,9 @@ public final class Game {
     public var showsQuitKey = true
     /// Whether the pause screen lists the cheat keys.
     public var showsCheats = false
-    /// Whether the player touched a gamepad last, so that the texts name its buttons. Only for drawing.
-    public var usesPad = false
+    public enum Controls: Int32, Sendable { case keyboard, pad, touch }
+    /// What the player touched last, so that the texts name the right buttons. Only for drawing.
+    public var controls = Controls.keyboard
     var invincible = false
 
     var world: World

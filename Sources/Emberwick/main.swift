@@ -90,7 +90,7 @@ do {
         var stepped = false
         while accumulator >= step {
             accumulator -= step
-            game.usesPad = platform.usesPad
+            game.controls = platform.usesPad ? .pad : .keyboard
             game.update(options.demo ? autopilot.input(for: game) : platform.input())
             // It keeps up even while it is not shown, so that it is in the right place when it is.
             world?.step()

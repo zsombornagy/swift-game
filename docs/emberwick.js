@@ -1,4 +1,4 @@
-// The browser's counterpart to the SDL layer: canvas, keyboard, gamepad, audio.
+// The browser's counterpart to the SDL layer: canvas, keyboard, gamepad, touch, audio.
 // The game itself is Swift, compiled to emberwick.wasm by scripts/build-web.sh.
 //
 //   ?seed=1234   play that island instead of a random one
@@ -12,6 +12,7 @@
 import { giveText, load, textAt } from "./load.js";
 import { openScene } from "./lowpoly.js";
 import { readThemes } from "./theme.js";
+import { openTouch } from "./touch.js";
 
 const STEP = 1 / 60;
 const SAMPLE_RATE = 44100;
@@ -39,26 +40,27 @@ const MOVES = {
 };
 const PAD = { 0: INTERACT, 1: ROLL, 2: ATTACK, 3: DRINK, 8: MAP, 9: PAUSE };
 const PAD_MOVES = { 12: [0, -1], 13: [0, 1], 14: [-1, 0], 15: [1, 0] };
+const TOUCH_BUTTONS = { attack: ATTACK, roll: ROLL, interact: INTERACT, drink: DRINK, map: MAP, pause: PAUSE };
 const PAD_LOOK = 5; // the right shoulder button
 
 const down = new Set();
 let tapped = 0; // presses since the last step, so that a quick tap is never lost
 let muted = false;
 let swaps = false; // the key that changes the look went down
-let usesPad = false; // rather than the keyboard, the last time
+// What was touched last, as in `Game.Controls`. A device without a mouse starts with the screen.
+const KEYBOARD = 0, PAD_BUTTONS = 1, TOUCH = 2;
+let controls = matchMedia("(hover: none) and (pointer: coarse)").matches ? TOUCH : KEYBOARD;
+let touch; // the buttons on the screen
 let padHeld = new Set(); // buttons of the gamepad in the last step
-let touched = false; // a key or button of the game went down
-let waiting = false; // nothing counts until everything is let go
 
 addEventListener("keydown", (e) => {
   startAudio();
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.code in KEYS || e.code in MOVES) e.preventDefault();
   if (e.repeat) return;
-  usesPad = false;
+  controls = KEYBOARD;
   down.add(e.code);
   tapped |= KEYS[e.code] ?? 0;
-  if (e.code in KEYS) touched = true;
   if (e.code === "KeyN") { muted = !muted; if (volume) volume.gain.value = muted ? 0 : 1; }
   if (e.code === "KeyV") swaps = !swaps;
   if (e.code === "KeyF") {
@@ -69,6 +71,7 @@ addEventListener("keydown", (e) => {
 addEventListener("keyup", (e) => down.delete(e.code));
 addEventListener("blur", () => down.clear());
 addEventListener("pointerdown", () => startAudio());
+addEventListener("pointerdown", (e) => { if (e.pointerType === "touch") controls = TOUCH; }, true);
 // On a touch screen, only this one counts as a click.
 addEventListener("pointerup", () => startAudio());
 
@@ -92,7 +95,7 @@ function readInput() {
   if (pad) {
     if (Math.hypot(pad.axes[0], pad.axes[1]) > 0.25) {
       [x, y] = pad.axes;
-      usesPad = true;
+      controls = PAD_BUTTONS;
     }
     pad.buttons.forEach((b, i) => { if (b.pressed) pressed.add(i); });
     for (const [button, bit] of Object.entries(PAD)) if (pressed.has(Number(button))) held |= bit;
@@ -101,16 +104,15 @@ function readInput() {
       if (moves.length) [x, y] = [0, 1].map((k) => moves.reduce((sum, [, move]) => sum + move[k], 0));
     }
     if ([...pressed].some((b) => !padHeld.has(b))) {
-      touched = usesPad = true;
+      controls = PAD_BUTTONS;
       askForSound();
     }
     if (pressed.has(PAD_LOOK) && !padHeld.has(PAD_LOOK)) swaps = !swaps;
   }
   padHeld = pressed;
-  if (waiting) {
-    waiting = held !== 0 || pressed.size > 0;
-    return [0, 0, 0];
-  }
+  const thumbs = touch.read();
+  if (thumbs.move.some((v) => v)) [x, y] = thumbs.move;
+  for (const name of thumbs.held) held |= TOUCH_BUTTONS[name];
   return [x, y, held];
 }
 
@@ -300,24 +302,19 @@ try {
   const problems = [];
   const game = await load(await readThemes(options.get("theme")), problems);
   for (const p of problems) console.warn(`Theme: ${p}`);
-  const noKeyboard = matchMedia("(hover: none) and (pointer: coarse)").matches;
   const seed = Number.parseInt(options.get("seed") ?? "", 10);
   const size = Number.parseInt(options.get("size") ?? "", 10) || 0;
-  let demo = options.has("demo") || noKeyboard;
+  const demo = options.has("demo");
   const startNew = () => game.start(Number.isFinite(seed) ? seed : 1 + Math.floor(Math.random() * 999_999), size, demo ? 1 : 0);
   /** Why there is only pixel art, if that is so. */
   let no3D = "";
-  const open = () => {
-    // The autopilot's journeys are not worth keeping, and must not replace the player's.
-    const saved = demo ? "" : readSave();
-    if (!saved || !game.resume(giveText(game, saved))) startNew();
-    if (options.has("cheats")) game.allowCheats();
-    game.savesItself(!demo && canSave() ? 1 : 0);
-    if (!no3D) game.offerLooks(options.has("3d") || !demo && readLook() === "3d" ? 1 : 0);
-  };
-  open();
-  message.textContent = "Emberwick needs a keyboard or gamepad. Here is the autopilot playing it. Connect one and press a button to play yourself.";
-  message.hidden = !demo || options.has("demo");
+  // The autopilot's journeys are not worth keeping, and must not replace the player's.
+  const saved = demo ? "" : readSave();
+  if (!saved || !game.resume(giveText(game, saved))) startNew();
+  if (options.has("cheats")) game.allowCheats();
+  game.savesItself(!demo && canSave() ? 1 : 0);
+  game.offerLooks(options.has("3d") || !demo && readLook() === "3d" ? 1 : 0);
+  message.hidden = true;
 
   if (options.has("cheats")) {
     addEventListener("keydown", (e) => {
@@ -330,6 +327,15 @@ try {
   document.addEventListener("visibilitychange", () => { if (!demo && document.hidden) writeSave(game, true); });
 
   let layers, scale, fitted = "", scene, shown = 0;
+  touch = openTouch(document.getElementById("touch"), (x, y) => {
+    const r = canvas.getBoundingClientRect(), pixel = r.width * scale / canvas.width;
+    const button = game.tap(Math.floor((x - r.x) / pixel), Math.floor((y - r.y) / pixel));
+    if (button < 0) swaps = !swaps;
+    else tapped |= button;
+  }, (name) => {
+    if (name === "look") swaps = !swaps;
+    else tapped |= TOUCH_BUTTONS[name];
+  });
   const startScene = () => {
     try {
       scene = openScene(game);
@@ -351,7 +357,7 @@ try {
       while (accumulator >= STEP) {
         accumulator -= STEP;
         const input = readInput();
-        game.usesPad(usesPad ? 1 : 0);
+        game.useControls(controls);
         game.step(...input);
         stepped = true;
         if (game.wantsNewGame()) {
@@ -361,17 +367,6 @@ try {
           fitted = "";
         }
       }
-      if (demo && touched && !options.has("demo")) {
-        // Somebody on a phone has connected something to play with. The press that says so does nothing else.
-        demo = false;
-        waiting = true;
-        swaps = false;
-        tapped = 0;
-        message.hidden = true;
-        open();
-        fitted = "";
-      }
-      touched = false;
       if (!demo) writeSave(game, false);
       pumpAudio(game);
       const size = windowSize();
@@ -400,7 +395,7 @@ try {
           scene = undefined;
           no3D = "the browser has stopped it";
           console.warn(`No low-poly 3D: ${no3D}`);
-          if (game.lowPoly()) say(`The browser has stopped low-poly 3D. Press ${usesPad ? "RB" : "V"} to try again.`);
+          if (game.lowPoly()) say(`The browser has stopped low-poly 3D. ${["Press V", "Press RB", "Tap the half circle"][controls]} to try again.`);
         }
         // There is still the pixel art.
         if (!scene) {
@@ -415,6 +410,8 @@ try {
       }
       shown = looks;
       present(game, scene, layers, scale, accumulator / STEP);
+      const needs = game.touchState();
+      touch.show(controls === TOUCH && !demo, { playing: needs & 1, target: needs & 2, potions: needs & 4 }, canvas.getBoundingClientRect().width * scale / canvas.width);
       requestAnimationFrame(frame);
     } catch (error) {
       fail(error);

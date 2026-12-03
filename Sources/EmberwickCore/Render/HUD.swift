@@ -61,8 +61,8 @@ public final class Interface: GameReader {
     private static let gold = Pal.ramp("YyyOO")
 
     /// Where full-screen texts laid out for the smallest view begin in this one.
-    private var left: Int { (viewWidth - Game.width) / 2 }
-    private var top: Int { (viewHeight - Game.height) / 2 }
+    var left: Int { (viewWidth - Game.width) / 2 }
+    var top: Int { (viewHeight - Game.height) / 2 }
 
     private func panel(_ x: Int, _ y: Int, _ w: Int, _ h: Int) {
         ui.rect(x + 1, y, w - 2, h, Pal.ink)
@@ -196,14 +196,20 @@ public final class Interface: GameReader {
         let nw = Font.width(d.speaker) + 14
         panel(x + 8, y - 9, nw, 16)
         ui.text(d.speaker, x + 15, y - 5, Self.gold, outline: nil)
-        var budget = d.shown
+        // With another name for a key, the text may be longer than the game thinks.
+        var budget = d.shown < d.pages[d.page].count ? d.shown : .max / 2
         for (k, line) in Font.wrap(keys.fill(d.pages[d.page]), width: w - 26).enumerated() {
             ui.text(String(line.prefix(max(0, budget))), x + 13, y + 11 + k * 11, [Pal.white], outline: nil)
             budget -= line.count + 1
         }
         guard d.shown >= d.pages[d.page].count else { return }
-        if d.offer != nil && d.page == d.pages.count - 1 {
-            ui.text(keys.talk + "  Yes     " + keys.roll + "  No", x + w - 12, y + h - 14, Pal.ramp("y"), outline: nil, align: .right)
+        if offers && game.controls == .touch {
+            for (box, word) in [(answers.yes, "Yes"), (answers.no, "No")] {
+                panel(box.x, box.y, box.w, box.h)
+                ui.text(word, box.x + box.w / 2, box.y + 8, Pal.ramp("y"), outline: nil, align: .center)
+            }
+        } else if offers {
+            ui.text(keys.answers, x + w - 12, y + h - 14, Pal.ramp("y"), outline: nil, align: .right)
         } else {
             let bob = Int((sin(Float(tick) * 0.08) * 1.2).rounded())
             for k in 0..<4 { ui.rect(x + w - 17 + k, y + h - 12 + k + bob, 8 - 2 * k, 1, Pal.index("y")) }
@@ -222,7 +228,7 @@ public final class Interface: GameReader {
             ui.rect(x - 1, y, 2, 1, Pal.index("T"))
         }
     }
-    private func seamAt(_ y: Int) -> Int { seam.top + (seam.bottom - seam.top) * y / max(1, viewHeight) }
+    func seamAt(_ y: Int) -> Int { seam.top + (seam.bottom - seam.top) * y / max(1, viewHeight) }
 
     /// Their names on both sides of the seam, and between them the key that changes it.
     private func drawLooks() {
@@ -238,7 +244,7 @@ public final class Interface: GameReader {
         ui.text("EMBERWICK", viewWidth / 2 + 2, top + 35, [Pal.index("r")], align: .center, scale: 5)
         ui.text("EMBERWICK", viewWidth / 2, top + 32, Pal.ramp("WYyyOOoR"), align: .center, scale: 5)
         ui.text("The nights are getting longer", viewWidth / 2, top + 76, Pal.ramp("S"), align: .center)
-        if hasSave { drawTitleMenu() } else { ui.text("Press " + keys.confirm, viewWidth / 2, top + 162, Pal.ramp("YyO"), align: .center) }
+        if hasSave { drawTitleMenu() } else { ui.text(keys.begin, viewWidth / 2, top + 162, Pal.ramp("YyO"), align: .center) }
         drawLooks()
         ui.text(keys.summary, viewWidth / 2, top + 181, Pal.ramp("s"), align: .center)
         if savesItself {
@@ -293,7 +299,7 @@ public final class Interface: GameReader {
         guard phaseTicks > 30 else { return }
         ui.text("Your light went out", viewWidth / 2, top + 80, Pal.ramp("WPR"), align: .center, scale: 2)
         if droppedCoins > 0 { ui.text("You dropped \(droppedCoins) glimmers", viewWidth / 2, top + 100, Self.gold, align: .center) }
-        if phaseTicks > 70 { ui.text("Press " + keys.confirm + " to rekindle it", viewWidth / 2, top + 116, Pal.ramp("S"), align: .center) }
+        if phaseTicks > 70 { ui.text(keys.go + " to rekindle it", viewWidth / 2, top + 116, Pal.ramp("S"), align: .center) }
     }
 
     func drawVictory() {
@@ -308,7 +314,7 @@ public final class Interface: GameReader {
             ui.text(r.1, left + 254, top + 142 + k * 12, [Pal.white], outline: nil, align: .right)
         }
         if phaseTicks > 260 {
-            ui.text("Press " + keys.confirm + " to keep exploring", viewWidth / 2, top + 120, Pal.ramp("YyO"), align: .center)
+            ui.text(keys.go + " to keep exploring", viewWidth / 2, top + 120, Pal.ramp("YyO"), align: .center)
         }
     }
 
@@ -367,7 +373,7 @@ public final class Interface: GameReader {
             ui.text(value, tx + 122, y, align: .right)
             y += 10
         }
-        ui.text(keys.map + "  Close", tx, y0 + size - 7, Pal.ramp("s"))
+        ui.text(keys.closeMap, tx, y0 + size - 7, Pal.ramp("s"))
     }
 
     /// Covers whatever the player has not seen yet.

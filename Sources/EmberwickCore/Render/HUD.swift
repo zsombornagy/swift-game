@@ -230,9 +230,8 @@ extension Game {
         guard phaseTicks > 120 else { return }
         ui.text("Dawn returns", viewWidth / 2, top + 24, Pal.ramp("WYyO"), align: .center, scale: 3)
         guard phaseTicks > 200 else { return }
-        let s = stats.ticks / 60
-        let rows = [("Time", "\(s / 60)m \(s % 60)s"), ("Foes felled", "\(stats.kills)"), ("Lights out", "\(stats.deaths)"),
-                    ("Chests", "\(stats.chests) of \(world.props.count { $0.kind == .chest })"), ("Grass cut", "\(stats.grassCut)")]
+        let rows = [("Time", Self.time(stats.king ?? stats.ticks)), ("Foes felled", "\(stats.kills)"), ("Lights out", "\(stats.deaths)"),
+                    ("Chests", "\(stats.chests) of \(chestCount)"), ("Grass cut", "\(stats.grassCut)")]
         panel(left + 118, top + 132, 148, 76)
         for (k, r) in rows.enumerated() {
             ui.text(r.0, left + 130, top + 142 + k * 12, Pal.ramp("y"), outline: nil)
@@ -241,6 +240,13 @@ extension Game {
         if phaseTicks > 260 {
             ui.text("Press Enter to keep exploring", viewWidth / 2, top + 120, Pal.ramp("YyO"), align: .center)
         }
+    }
+
+    /// Minutes and seconds, and hours if there are any.
+    static func time(_ ticks: Int) -> String {
+        func two(_ n: Int) -> String { (n < 10 ? "0" : "") + String(n) }
+        let s = ticks / 60, m = s / 60
+        return m < 60 ? String(m) + ":" + two(s % 60) : String(m / 60) + ":" + two(m % 60) + ":" + two(s % 60)
     }
 
     // MARK: - Map
@@ -274,14 +280,24 @@ extension Game {
         ui.disc(px, py, 2, Pal.ink)
         ui.disc(px, py, 1, Pal.white)
         let tx = x0 + size + 16
-        ui.text("Emberwick", tx, y0 + 2, Self.gold, scale: 2)
-        var y = y0 + 30
+        ui.text("Emberwick", tx, y0, Self.gold, scale: 2)
+        var y = y0 + 21
         for s in world.shrines {
             ui.text(s.biome.name, tx, y)
-            ui.text(s.cleared ? "Cleansed" : found(s) ? "Ember waits" : "Not found yet", tx, y + 10, Pal.ramp(s.cleared ? "H" : found(s) ? "O" : "N"))
-            y += 28
+            let state = s.cleared ? stats.shrines[s.biome].map { "Cleansed at " + Self.time($0) } ?? "Cleansed" : found(s) ? "Ember waits" : "Not found yet"
+            ui.text(state, tx, y + 10, Pal.ramp(s.cleared ? "H" : found(s) ? "O" : "N"))
+            y += 23
         }
-        ui.text("M  Close", tx, y0 + size - 10, Pal.ramp("s"))
+        if let king = stats.king { ui.text("Dawn came at " + Self.time(king), tx, y, Pal.ramp("y")) }
+        y += 11
+        for (name, value) in [("Time", Self.time(stats.ticks)), ("Foes felled", "\(stats.kills)"), ("Lights out", "\(stats.deaths)"),
+                              ("Hearts lost", "\(stats.damageTaken / 2)"), ("Potions drunk", "\(stats.potions)"),
+                              ("Glimmers found", "\(stats.earned)"), ("Chests", "\(stats.chests) of \(chestCount)")] {
+            ui.text(name, tx, y, Pal.ramp("s"))
+            ui.text(value, tx + 122, y, align: .right)
+            y += 10
+        }
+        ui.text("M  Close", tx, y0 + size - 7, Pal.ramp("s"))
     }
 
     /// Covers whatever the player has not seen yet.

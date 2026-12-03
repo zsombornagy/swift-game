@@ -54,6 +54,7 @@ extension Game {
 
     private func clearShrine(_ s: Int) {
         world.shrines[s].cleared = true
+        stats.shrines[world.shrines[s].biome] = stats.ticks
         world.setGates(shrine: s, closed: false)
         activeShrine = nil
         let c = world.shrines[s].center.center

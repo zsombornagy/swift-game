@@ -183,7 +183,7 @@ action. They are sparse and a little strange: bells and a flute over long open c
 **A world generator.** Every seed gives an island with a village, three biomes, three walled shrines, hidden potion sellers and bridged paths
 between them. They are 384 tiles wide, or anything from 112 to 512 if you ask, and the largest draws as fast as the smallest.
 
-The map shows only what you have seen.
+The map shows only what you have seen, and next to it how the journey has gone so far: when each shrine was cleansed, foes, hearts lost and more.
 
 ![The in-game map of one generated island, half explored](docs/map.png)
 

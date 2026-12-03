@@ -75,6 +75,7 @@ extension Game {
             player.drinking -= 1
             guard player.drinking == 0 else { return }
             player.potions -= 1
+            stats.potions += 1
             player.hp = min(player.maxHP, player.hp + Self.potionStrength)
             play(.heal)
             burst(player.body, "PRW", count: 14, speed: 1.4)

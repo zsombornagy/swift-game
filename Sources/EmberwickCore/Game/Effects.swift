@@ -56,7 +56,7 @@ extension Game {
                 p.age = -1
                 switch p.kind {
                 case .heart: player.hp = min(player.maxHP, player.hp + 2); play(.heal)
-                case .coin: player.coins += 1; play(.coin)
+                case .coin: player.coins += 1; stats.earned += 1; play(.coin)
                 case .ember(let b): claimed.append(b)
                 case .purse(let coins):
                     player.coins += coins

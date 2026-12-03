@@ -25,6 +25,7 @@ extension Game {
 
     func kingFalls(_ king: Enemy) {
         fallenKing = (king.pos, king.z)
+        stats.king = stats.ticks
         for e in enemies where e.kind != .king { burst(e.body, "WYyO", count: 12, speed: 1.5) }
         for p in projectiles { burst(p.pos, "WYyO", count: 5, speed: 1) }
         dismissEnemies()

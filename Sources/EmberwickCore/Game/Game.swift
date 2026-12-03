@@ -7,6 +7,12 @@ public struct Stats: Sendable {
     public var damageTaken = 0
     public var grassCut = 0
     public var chests = 0
+    public var potions = 0
+    /// Glimmers found, whatever became of them.
+    public var earned = 0
+    /// At how many `ticks` each shrine was cleansed, and the king beaten.
+    var shrines: [Biome: Int] = [:]
+    var king: Int?
 }
 
 /// The whole simulation. Advances in fixed 1/60 s steps and is deterministic:
@@ -69,6 +75,8 @@ public final class Game {
     var banner = (text: "", sub: "", age: 10_000)
     /// Steps since the last new heart, which flies to its place before it counts as landed.
     var heartAge = 10_000
+    /// On the whole island, opened or not.
+    let chestCount: Int
     static let heartLanding = 84
 
     /// Shrine fight in progress.
@@ -115,6 +123,7 @@ public final class Game {
         self.seed = seed
         world = World(seed: seed, size: size ?? World.standardSize)
         explored = Grid(size: world.size, repeating: false)
+        chestCount = world.props.count { $0.kind == .chest }
         painter = GroundPainter(seed: seed)
         rng = RNG(seed: seed ^ 0x5EED)
         player = Player(pos: .zero)

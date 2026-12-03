@@ -24,6 +24,12 @@ final class GameTests: XCTestCase {
         var bot = Autopilot()
         while g.phase != .victory && g.tick < 60 * 60 * 90 { g.update(bot.input(for: g)); _ = g.drainSounds() }
         XCTAssertEqual(g.phase, .victory, "embers \(g.player.embers), deaths \(g.stats.deaths), at \(Tile(g.player.pos))")
+        // Along the way it kept track.
+        XCTAssertEqual(g.stats.shrines.count, 3)
+        for t in g.stats.shrines.values { XCTAssertTrue(t > 0 && t < g.stats.king ?? 0) }
+        XCTAssertGreaterThan(g.stats.earned, g.player.coins)
+        XCTAssertEqual(Game.time(60 * 65), "1:05")
+        XCTAssertEqual(Game.time(60 * (3600 + 2 * 60 + 9)), "1:02:09")
     }
 
     /// It stands for a person, who does not react the moment a monster shows up.

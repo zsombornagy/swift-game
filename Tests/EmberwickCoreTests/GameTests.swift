@@ -32,6 +32,15 @@ final class GameTests: XCTestCase {
         XCTAssertEqual(Interface.time(60 * (3600 + 2 * 60 + 9)), "1:02:09")
     }
 
+    /// It goes from tile to tile, so a person can die in places that it finds no way to.
+    func testAutopilotGivesUpOnMoneyOutOfReach() {
+        let g = started(seed: 2)
+        g.pickups.append(Pickup(kind: .purse(50), pos: Tile(2, 2).center, vel: .zero))
+        var bot = Autopilot()
+        while g.phase != .victory && g.tick < 60 * 60 * 45 { g.update(bot.input(for: g)); _ = g.drainSounds() }
+        XCTAssertEqual(g.phase, .victory)
+    }
+
     /// It stands for a person, who does not react the moment a monster shows up.
     func testAutopilotTakesAMomentToNotice() {
         let g = started()

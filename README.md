@@ -178,7 +178,7 @@ Bridges are built from the wood of their land, with rope in the Cinderwood, moss
 The ground is coloured per pixel from noise-warped tile boundaries, which is why the coastlines do not look like a grid.
 
 **A synthesizer.** Pulse, triangle and noise voices with an echo, plus a small tracker with five songs that follow the
-action.
+action. They are sparse and a little strange: bells and a flute over long open chords, in old scales, and fights in 7/8 and 5/4.
 
 **A world generator.** Every seed gives an island with a village, three biomes, three walled shrines, hidden potion sellers and bridged paths
 between them. They are 384 tiles wide, or anything from 112 to 512 if you ask, and the largest draws as fast as the smallest.

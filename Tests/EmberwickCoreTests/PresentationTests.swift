@@ -85,6 +85,19 @@ final class PresentationTests: XCTestCase {
         }
     }
 
+    /// Out in the wild a chord lasts for many seconds. It must not go on under a fight, nor stop with a click.
+    func testLongNotesDieAwayWhenTheSongChanges() {
+        var synth = Synth()
+        synth.setMood(.wild)
+        _ = synth.render(Synth.sampleRate * 5)
+        synth.music.stopped = true
+        func loudness(_ out: [Float]) -> Float { out.map(abs).max()! }
+        let first = synth.render(Synth.sampleRate / 10)
+        XCTAssertGreaterThan(loudness(first), 0.02, "it should fade, not stop")
+        _ = synth.render(Synth.sampleRate * 3)
+        XCTAssertLessThan(loudness(synth.render(Synth.sampleRate / 10)), 0.001)
+    }
+
     func testTheViewFillsTheWindow() {
         let g = Game(seed: 7, size: smallIsland)
         g.enter(.playing)

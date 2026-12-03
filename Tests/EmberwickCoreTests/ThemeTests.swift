@@ -114,9 +114,9 @@ final class ThemeTests: XCTestCase {
     func testTheJukeboxPlaysAndStops() {
         var j = Jukebox()
         XCTAssertNil(j.load(Array(Music.original(.boss).lines.joined(separator: "\n").utf8)))
-        j.play(position: 2, row: 4, looping: true)
+        j.play(position: 2, row: 0, looping: true)
         XCTAssertGreaterThan(j.render(8000).map(abs).max()!, 0.02)
-        XCTAssertEqual(j.place / 16, 2)
+        XCTAssertEqual(j.place / Music.original(.boss).rows, 2)
         j.stop()
         _ = j.render(Synth.sampleRate * 3)
         XCTAssertEqual(j.place, -1)

@@ -14,90 +14,119 @@ public enum Mood: CaseIterable, Sendable {
 
 /// Plays the song that suits the mood.
 struct Music {
-    /// The game's own songs, in short: a chord progression plus a hand-written lead.
-    /// Bass, arpeggio and drums are derived from the chords.
+    /// The game's own songs, in short: a sparse melody over long, open chords. A quiet echo of the melody is
+    /// derived from it, and so is the pulse of the fights.
     private struct Sketch {
         let bpm: Int
-        /// Root (MIDI) and quality for each bar.
-        let chords: [(root: Int, minor: Bool)]
-        /// Eight characters per bar, one per eighth note. Hex digits count up
-        /// `scale` from `key`; '-' sustains and '.' rests.
-        let lead: [String]
+        /// One line per bar, one character per eighth note. Hex digits count up `scale` from an octave below `key`; '-' sustains
+        /// and '.' rests. The fights have bars of seven and ten.
+        let melody: [String]
         let key: Int
         let scale: [Int]
-        let drums: String
-        /// Volume of the arpeggio in percent.
-        let arp: Int
-        let drive: Bool
+        let voice: TrackerSong.Instrument
+        /// How many rows later the echo comes.
+        let echo: Int
+        /// Bass and two voices above it (MIDI), from the bar they start in until the next ones do.
+        let chords: [Int: (bass: Int, low: Int, high: Int)]
+        /// Where the bass strikes in every bar. Without it, the bass is a drone.
+        var pulse = ""
+        /// One bar after the other, over and over.
+        var drums: [String] = []
     }
 
-    private static let major = [0, 2, 4, 7, 9], minor = [0, 2, 3, 5, 7, 8, 10]
-
     private static func sketch(_ m: Mood) -> Sketch {
+        let bell = TrackerSong.Instrument(name: "Bell", wave: .triangle, volume: 17, attack: 4, ring: 10)
+        let flute = TrackerSong.Instrument(name: "Flute", wave: .pulse(0.5), volume: 7, attack: 70, ring: 2, hold: 35, vibrato: 16)
+        let reed = TrackerSong.Instrument(name: "Reed", wave: .pulse(0.25), volume: 10, attack: 25, ring: 2, hold: 30, vibrato: 12)
         switch m {
         case .title:
-            Sketch(bpm: 76, chords: [(50, false), (57, false), (59, true), (55, false)],
-                 lead: ["5---7---", "6-5-4---", "3---5---", "4-------", "5---7---", "8-7-6---", "5-3-4---", "3-------"],
-                 key: 62, scale: major, drums: "........", arp: 7, drive: false)
+            // Five notes with two half steps among them, and a D that never quite settles.
+            return Sketch(bpm: 60, melody: [
+                "5---8---", "7-------", "........", "4---3---", "5---9-8-", "7-6-----", "3-------", "........",
+                "8---A---", "9---7---", "6-------", "........"],
+                key: 74, scale: [0, 2, 3, 7, 8], voice: bell, echo: 3,
+                chords: [0: (38, 57, 64), 4: (46, 57, 65), 6: (43, 58, 62), 8: (38, 57, 65), 10: (45, 52, 64)])
         case .village:
-            Sketch(bpm: 96, chords: [(55, false), (52, true), (48, false), (50, false)],
-                 lead: ["3-5-6-5-", "4---3-2-", "3-4-5---", "4-------", "3-5-6-8-", "7---6-5-", "4-5-3---", "2-------"],
-                 key: 67, scale: major, drums: "k.h.s.h.", arp: 6, drive: false)
+            // The raised fourth keeps home a little strange.
+            return Sketch(bpm: 72, melody: [
+                "4---8---", "6-5-4---", "3-------", "........", "4---7---", "9---8-6-", "5-------", "........",
+                "2---4-3-", "1-------", "6---4---", "........", "5-4-2---", "3-------", "4-------", "........"],
+                key: 79, scale: [0, 2, 4, 6, 7, 9, 11], voice: bell, echo: 3,
+                chords: [0: (43, 62, 66), 2: (43, 61, 64), 4: (40, 59, 66), 6: (45, 61, 64), 8: (43, 59, 66), 10: (47, 62, 66), 12: (40, 59, 64),
+                         14: (38, 57, 62)])
         case .wild:
-            Sketch(bpm: 104, chords: [(45, true), (53, false), (48, false), (43, false)],
-                 lead: ["4---6-7-", "8---7-4-", "6---4-2-", "3-------", "4---6-7-", "9---8-7-", "6-7-4---", "........"],
-                 key: 57, scale: minor, drums: "k..hs..h", arp: 6, drive: false)
+            return Sketch(bpm: 66, melody: [
+                "7-----8-", "7-------", "4-------", "........", "7---9---", "8-7-----", "5-------", "........",
+                "4---5-7-", "B-------", "A-9-8---", "7-------", "........", "3---4---", "1-------", "0-------"],
+                key: 69, scale: [0, 1, 3, 5, 7, 8, 10], voice: flute, echo: 6,
+                chords: [0: (45, 52, 64), 4: (46, 57, 65), 6: (45, 52, 60), 8: (41, 57, 64), 10: (46, 53, 62), 12: (43, 58, 62), 14: (45, 52, 64)],
+                drums: ["k.......", "........", "k.....k.", "........"])
         case .battle:
-            Sketch(bpm: 138, chords: [(40, true), (40, true), (48, false), (50, false)],
-                 lead: ["7.7.9-7-", "6.6.7-4-", "5.5.7-9-", "8-7-6---", "7.7.9-B-", "A.9.7-4-", "5-6-7-9-", "8-------"],
-                 key: 64, scale: minor, drums: "khshkksh", arp: 8, drive: true)
+            return Sketch(bpm: 112, melody: [
+                "7--8--7", "-------", "5--4---", ".......", "7--8-A-", "9------", "8--7--5", "4------"],
+                key: 64, scale: [0, 1, 4, 5, 7, 8, 10], voice: reed, echo: 2,
+                chords: [0: (40, 52, 59), 2: (41, 53, 60), 3: (40, 52, 59), 6: (38, 53, 57), 7: (40, 52, 59)],
+                pulse: "x..x.x.", drums: ["k..h.s.", "k....s."])
         case .boss:
-            Sketch(bpm: 152, chords: [(38, true), (46, false), (43, true), (45, false)],
-                 lead: ["7-6-7-9-", "A---9-7-", "6-7-9-7-", "8-------", "E-D-B-9-", "A---C---", "B-A-9-7-", "8---6---"],
-                 key: 62, scale: minor, drums: "kkshkksh", arp: 9, drive: true)
+            return Sketch(bpm: 126, melody: [
+                "7---8-7---", "B-----A-9-", "8---------", "..........", "7---8-9---", "B---C-----", "B-A-9-8---", "7---------"],
+                key: 62, scale: [0, 1, 4, 5, 7, 8, 11], voice: reed, echo: 3,
+                chords: [0: (38, 50, 57), 2: (39, 51, 58), 3: (38, 50, 57), 5: (43, 50, 58), 6: (39, 51, 55), 7: (38, 50, 57)],
+                pulse: "x..x..x.x.", drums: ["k..h..k.s.", "k.....k.s."])
         }
     }
 
     /// Writes a sketch out as patterns, one for each bar.
     static func original(_ m: Mood) -> TrackerSong {
-        let s = sketch(m)
+        let s = sketch(m), driven = !s.pulse.isEmpty
         typealias Cell = TrackerSong.Cell
-        var song = TrackerSong(bpm: s.bpm, rows: 16, order: Array(s.lead.indices))
+        let rows = s.melody[0].count * 2, total = rows * s.melody.count
+        var song = TrackerSong(bpm: s.bpm, rows: rows, order: Array(s.melody.indices))
         song.instruments = [
-            .init(name: "Lead", wave: .pulse(0.25), volume: 12, attack: 11, ring: 2),
-            .init(name: "Arpeggio", wave: .pulse(0.125), volume: s.arp, attack: 5, ring: s.drive ? 2 : 1),
-            .init(name: "Bass", wave: .triangle, volume: 30, attack: 5, ring: s.drive ? 0 : 2),
-            .init(name: "Kick", wave: .triangle, volume: 45, attack: 1, drum: (150, 40, 118)),
-            .init(name: "Snare", wave: .noise, volume: 13, attack: 1, drum: (7000, 3000, 113)),
-            .init(name: "Hat", wave: .noise, volume: 5, attack: 1, drum: (16000, 14000, 34)),
+            s.voice,
+            .init(name: "Choir", wave: .triangle, volume: driven ? 6 : 8, attack: driven ? 250 : 1100, ring: 6, hold: 60, vibrato: 7),
+            driven ? .init(name: "Bass", wave: .triangle, volume: 30, attack: 5) : .init(name: "Drone", wave: .triangle, volume: 14, attack: 600, ring: 6, hold: 70),
+            .init(name: "Drum", wave: .triangle, volume: driven ? 42 : 26, attack: 2, drum: (driven ? 140 : 95, 38, driven ? 130 : 420)),
+            .init(name: "Snare", wave: .noise, volume: 9, attack: 1, drum: (5000, 2200, 110)),
+            .init(name: "Hat", wave: .noise, volume: 4, attack: 1, drum: (15000, 12000, 34)),
         ]
-        let drums = Array(s.drums)
-        for bar in s.lead.indices {
-            var cells = [Cell](repeating: Cell(), count: 16 * TrackerSong.channels)
-            let chord = s.chords[bar % s.chords.count], line = Array(s.lead[bar])
-            let tones = [0, chord.minor ? 3 : 4, 7, 12], pattern = [0, 1, 2, 3, 2, 1, 2, 1]
-            for row in 0..<16 {
-                let at = row * TrackerSong.channels
-                if row % 2 == 0 {
-                    if let degree = line[row / 2].hexDigitValue {
-                        cells[at] = Cell(note: s.key - 12 + degree / s.scale.count * 12 + s.scale[degree % s.scale.count], instrument: 0)
-                    } else if line[row / 2] == "." { cells[at] = Cell(note: Cell.off) }
-                    switch drums[row / 2] {
-                    case "k": cells[at + 3] = Cell(note: 60, instrument: 3)
-                    case "s": cells[at + 3] = Cell(note: 60, instrument: 4)
-                    case "h": cells[at + 3] = Cell(note: 60, instrument: 5)
-                    default: break
-                    }
-                }
-                if s.drive || row % 2 == 0 {
-                    cells[at + 1] = Cell(note: chord.root + 12 + tones[pattern[(s.drive ? row : row / 2) % 8]], instrument: 1)
-                }
-                if s.drive ? row % 2 == 0 : row == 0 || row == 10 {
-                    cells[at + 2] = Cell(note: chord.root - (chord.root > 47 ? 12 : 0) + (s.drive && row % 8 == 6 ? 12 : 0), instrument: 2)
-                } else if !s.drive && row == 6 { cells[at + 2] = Cell(note: Cell.off) }
+        // All bars in a row, because an echo may reach into the next one.
+        var cells = [Cell](repeating: Cell(), count: total * TrackerSong.channels)
+        func put(_ row: Int, _ channel: Int, _ c: Cell) { cells[row % total * TrackerSong.channels + channel] = c }
+        for (bar, text) in s.melody.enumerated() {
+            let start = bar * rows, strikes = Array(s.pulse)
+            let drums = s.drums.isEmpty ? [] : Array(s.drums[bar % s.drums.count])
+            let chord = s.chords[bar]
+            if let c = chord {
+                put(start, 4, Cell(note: c.low, instrument: 1))
+                put(start, 5, Cell(note: c.high, instrument: 1))
+                if !driven { put(start, 2, Cell(note: c.bass, instrument: 2)) }
             }
-            song.patterns.append(cells)
+            for (k, mark) in text.enumerated() {
+                let row = start + k * 2
+                if let degree = mark.hexDigitValue {
+                    let note = s.key - 12 + degree / s.scale.count * 12 + s.scale[degree % s.scale.count]
+                    put(row, 0, Cell(note: note, instrument: 0))
+                    put(row + s.echo, 1, Cell(note: note, instrument: 0, volume: 5))
+                } else if mark == "." && k == 0 {
+                    put(row, 0, Cell(note: Cell.off))
+                }
+                if driven && strikes[k] == "x" {
+                    // The chord that still sounds.
+                    let now = (0...bar).reversed().lazy.compactMap { s.chords[$0] }.first!
+                    put(row, 2, Cell(note: now.bass, instrument: 2, volume: k == 0 ? 15 : 11))
+                }
+                guard k < drums.count else { continue }
+                switch drums[k] {
+                case "k": put(row, 3, Cell(note: 60, instrument: 3))
+                case "s": put(row, 3, Cell(note: 60, instrument: 4))
+                case "h": put(row, 3, Cell(note: 60, instrument: 5))
+                default: break
+                }
+            }
         }
+        let size = rows * TrackerSong.channels
+        song.patterns = s.melody.indices.map { Array(cells[($0 * size)..<(($0 + 1) * size)]) }
         return song
     }
 
@@ -116,7 +145,9 @@ struct Music {
             if row >= s.rows { row = 0 }
         }
     }
-    var stopped = false
+    var stopped = false { didSet { if stopped { cut = true } } }
+    /// Set when the notes that still sound belong to a song that is over.
+    var cut = false
     /// The row that started last, counted from the start of the song.
     private(set) var sounding = 0
 
@@ -143,7 +174,10 @@ struct Music {
         if stopped { return [] }
         if countdown > 0 { countdown -= 1; return [] }
         // Change songs on a beat, immediately for urgent ones.
-        if mood != wanted && (row % 4 == 0 || mood == nil) && fixed == nil { (mood, position, row) = (wanted, 0, 0) }
+        if mood != wanted && (row % 4 == 0 || mood == nil) && fixed == nil {
+            (mood, position, row) = (wanted, 0, 0)
+            cut = true
+        }
         guard let s = fixed ?? Self.songs[mood ?? wanted] else { return [] }
         let samples = Self.rowSamples(s)
         countdown = samples - 1

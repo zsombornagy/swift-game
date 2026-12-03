@@ -70,11 +70,11 @@ struct TrackerSong {
         func samples(_ ms: Int) -> Int { ms * Synth.sampleRate / 1000 }
         let loud = Float(i.volume) / 100 * Float(volume) / 15
         if let d = i.drum {
-            return Synth.Voice(wave: i.wave, freq: Float(d.from), freqEnd: Float(d.to), duration: max(1, samples(d.ms)), volume: loud, attack: max(1, samples(i.attack)))
+            return Synth.Voice(wave: i.wave, freq: Float(d.from), freqEnd: Float(d.to), duration: max(1, samples(d.ms)), volume: loud, attack: max(1, samples(i.attack)), music: true)
         }
         let hz: Float = 440 * pow(2, Float(note - 69) / 12)
         return Synth.Voice(wave: i.wave, freq: hz, freqEnd: hz, duration: rowSamples * (rows + i.ring), volume: loud, attack: max(1, samples(i.attack)),
-                           hold: Float(i.hold) / 100, vibrato: Float(i.vibrato) / 100)
+                           hold: Float(i.hold) / 100, vibrato: Float(i.vibrato) / 100, music: true)
     }
 
     // MARK: - As text

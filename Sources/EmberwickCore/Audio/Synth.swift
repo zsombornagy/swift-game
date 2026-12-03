@@ -22,6 +22,9 @@ public struct Synth {
         var hold: Float = 0
         /// In semitones.
         var vibrato: Float = 0
+        /// Whether it belongs to a song, and how many samples are left once that song is over.
+        var music = false
+        var fading: Int?
         var age = 0
         var phase: Float = 0
         var lfsr: UInt32 = 0xACE1
@@ -50,9 +53,15 @@ public struct Synth {
             }
             var fade = (1 - t) * (1 - t * 0.4)
             if hold > 0 { fade += (min(1, (1 - t) * 8) - fade) * hold }
+            if let left = fading {
+                fade *= Float(left) / Float(Self.farewell)
+                fading = max(0, left - 1)
+            }
             return s * min(1, Float(age) / Float(attack)) * fade * volume
         }
-        var finished: Bool { age >= duration }
+        var finished: Bool { age >= duration || fading == 0 }
+        /// Long notes of the last song die away under the next.
+        static let farewell = Synth.sampleRate * 9 / 10
     }
 
     private var voices: [Voice] = []
@@ -76,6 +85,10 @@ public struct Synth {
         var out = [Float](repeating: 0, count: count)
         for i in 0..<count {
             let notes = music.advance()
+            if music.cut {
+                music.cut = false
+                for k in voices.indices where voices[k].music && voices[k].fading == nil { voices[k].fading = Voice.farewell }
+            }
             voices.append(contentsOf: notes)
             var dry: Float = 0
             for k in voices.indices { dry += voices[k].next() }

@@ -78,7 +78,7 @@ final class LowPolyTests: XCTestCase {
         func wait(_ steps: Int) { for _ in 0..<steps { g.update(Input()); view.interface.looks.step(g.phase) } }
         wait(30)
         XCTAssertFalse(view.interface.looks.shows.triangles, "nobody said that triangles can be drawn")
-        view.interface.looks.change(g.phase)
+        view.interface.looks.change()
         XCTAssertFalse(view.interface.looks.lowPoly)
 
         view.interface.looks.offer(lowPoly: false, g.phase)
@@ -86,7 +86,7 @@ final class LowPolyTests: XCTestCase {
         let before = view.interface.seam
         XCTAssertTrue(view.interface.looks.shows == (true, true))
         XCTAssertTrue((0..<Game.width).contains(before.top) && (0..<Game.width).contains(before.bottom))
-        view.interface.looks.change(g.phase)
+        view.interface.looks.change()
         wait(90)
         view.render()
         XCTAssertLessThan(view.interface.seam.top, before.top, "the chosen look has more room")
@@ -96,12 +96,15 @@ final class LowPolyTests: XCTestCase {
         var steps = 0
         while view.interface.looks.shows.pixels && steps < 200 { wait(1); steps += 1 }
         XCTAssertLessThan(steps, 60, "the seam should be out of the way within a second")
-        view.interface.looks.change(g.phase)
-        XCTAssertTrue(view.interface.looks.shows == (true, false), "in the game it changes at once")
+        view.interface.looks.change()
+        wait(10)
+        XCTAssertTrue(view.interface.looks.shows == (true, true), "in the game the seam crosses the view")
+        wait(50)
+        XCTAssertTrue(view.interface.looks.shows == (true, false), "and is gone within a second")
 
         // Another journey in the same window looks the same.
         let next = PixelRenderer(Game(seed: 4, size: smallIsland))
-        view.interface.looks.change(g.phase)
+        view.interface.looks.change()
         next.interface.carryOn(from: view.interface)
         XCTAssertTrue(next.interface.looks.lowPoly)
         next.interface.looks.onlyPixels()

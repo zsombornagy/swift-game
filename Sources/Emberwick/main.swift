@@ -84,10 +84,9 @@ do {
         last = now
 
         if platform.drainSwap() {
-            view.interface.looks.change(game.phase)
+            view.interface.looks.change()
             lookStore?.write(Array((view.interface.looks.lowPoly ? "3d" : "pixels").utf8))
         }
-        if view.interface.looks.shows.triangles && world == nil { world = LowPolyRenderer(game) }
         var stepped = false
         while accumulator >= step {
             accumulator -= step
@@ -110,6 +109,7 @@ do {
         if let store, let journey = game.saveIfDue() { view.interface.savesItself = store.write(journey) }
         platform.pumpAudio(game.drainSounds(), mood: game.mood)
         let shows = view.interface.looks.shows
+        if shows.triangles && world == nil { world = LowPolyRenderer(game) }
         if platform.fit(view) || stepped || shown != shows { platform.graphics.refresh(view) }
         shown = shows
         // Present on every refresh, blending between the last two steps.

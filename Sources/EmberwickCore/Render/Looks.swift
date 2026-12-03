@@ -1,7 +1,7 @@
 /// Which of the two looks is shown, and how they share the screen.
 ///
 /// The title screen shows both, with a slanted seam between them, and more of the one that is chosen. When the journey begins,
-/// the seam moves out of the way. The platform asks `shows` what to draw, and cuts the pixel art off at `Interface.seam`.
+/// the seam moves out of the way. Changing the look during the journey sends it across the whole view. The platform asks `shows` what to draw, and cuts the pixel art off at `Interface.seam`.
 public struct Looks {
     public private(set) var lowPoly = false
     /// Whether there is anything to choose from. Not every browser can draw triangles.
@@ -25,12 +25,8 @@ public struct Looks {
     /// Triangles cannot be drawn, or not any more.
     public mutating func onlyPixels() { self = Looks() }
 
-    /// The other one. On the title screen the seam glides there, and in the game it changes at once.
-    public mutating func change(_ phase: Phase) {
-        guard both else { return }
-        lowPoly.toggle()
-        if phase != .title { share = goal(phase) }
-    }
+    /// The other one. The seam glides there in the next steps.
+    public mutating func change() { if both { lowPoly.toggle() } }
 
     /// After every step of the game.
     public mutating func step(_ phase: Phase) {

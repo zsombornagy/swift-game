@@ -1,5 +1,50 @@
-/// Screen-space interface, drawn to the unlit `ui` layer.
-extension Game {
+/// Everything that lies over the world: hearts, texts, menus and the map. It does
+/// not care how the world beneath it is drawn.
+public final class Interface: GameReader {
+    public let game: Game
+    /// Fed by whoever shows the frames. It is hidden until then.
+    public var meter = FrameMeter()
+    var ui = Canvas(width: 0, height: 0)
+    /// How far the world is darkened behind a menu, 0 to 1.
+    private(set) var worldDim: Float = 0
+    private var mapImage: Sprite?
+    private let painter: GroundPainter
+
+    var viewWidth: Int { ui.width }
+    var viewHeight: Int { ui.height }
+
+    init(_ game: Game) {
+        self.game = game
+        painter = GroundPainter(seed: game.seed)
+    }
+
+    func resize(width: Int, height: Int) { ui = Canvas(width: width, height: height) }
+
+    func draw() {
+        ui.clear()
+        worldDim = 0
+        switch phase {
+        case .title: drawTitle()
+        case .kingFalls: break
+        case .victory: drawVictory()
+        default:
+            drawHUD()
+            if phase == .dialogue { drawDialogue() }
+            if phase == .map { drawMap() }
+            if phase == .paused { drawPause() }
+            if phase == .dead { drawDeath() }
+        }
+        drawMeter()
+    }
+
+    /// As ARGB pixels, or 0 where there is nothing.
+    func resolve(into out: inout [UInt32]) {
+        for i in ui.pixels.indices {
+            let c = Int(ui.pixels[i] & Pal.colorMask)
+            out[i] = c == 0 ? 0 : 0xFF00_0000 | Pal.baseRGB[c]
+        }
+    }
+
     private static let gold = Pal.ramp("YyyOO")
 
     /// Where full-screen texts laid out for the smallest view begin in this one.
@@ -23,7 +68,7 @@ extension Game {
 
     func drawHUD() {
         // A new heart is not in the row until it lands there.
-        let arriving = heartAge < Self.heartLanding
+        let arriving = heartAge < Game.heartLanding
         for k in 0..<(player.maxHP / 2 - (arriving ? 1 : 0)) {
             let v = player.hp - k * 2
             let pulse = player.hp <= 2 && k == 0 && (tick / 12) & 1 == 0 ? 1 : 0
@@ -55,7 +100,7 @@ extension Game {
         drawNewHeart()
         for k in 0..<giftCount {
             let s = ItemArt.potion, apart = Float(k * 2 - giftCount + 1) * 24
-            drawArrival(s, age: Float(giftAge - k * Self.giftGap), from: apart, to: Vec2(Float(6 + s.width / 2), Float(28 + s.height / 2)))
+            drawArrival(s, age: Float(giftAge - k * Game.giftGap), from: apart, to: Vec2(Float(6 + s.width / 2), Float(28 + s.height / 2)))
         }
         if banner.age >= 0 && banner.age < 170 && phase == .playing {
             // It settles in from above and leaves the same way.
@@ -73,7 +118,7 @@ extension Game {
 
     /// It swells above the player, `side` pixels from the middle, waits a moment, flies to its slot and lands with a burst.
     private func drawArrival(_ s: Sprite, age: Float, from side: Float, to slot: Vec2) {
-        let landing = Float(Self.heartLanding)
+        let landing = Float(Game.heartLanding)
         guard age >= 0, age < landing + 26 else { return }
         let gold = Pal.ramp("YyO")
         func sparks(_ c: Vec2, _ n: Int, _ radius: Float, _ turn: Float, _ size: Int) {
@@ -101,49 +146,6 @@ extension Game {
                 let c = s[x * s.width / w, y * s.height / h]
                 if c != 0 { ui.set(Int(at.x) - w / 2 + x, Int(at.y) - h / 2 + y, c) }
             }
-        }
-    }
-
-    /// Drawn into the world, not the interface, so that it stays put over its
-    /// subject while the camera glides. It glows, so it can be read at night.
-    func drawPrompt(_ cx: Int, _ cy: Int) {
-        guard phase == .playing, let target = interactTarget else { return }
-        // Where the pointer ends, just above whatever it is about.
-        let p: Vec2, label: String
-        switch target {
-        case .npc(let i): p = npcs[i].pos - Vec2(0, 20); label = "Talk"
-        case .prop(let id):
-            let foot = world.props[id].tile.center + Vec2(0, 8)
-            switch world.props[id].kind {
-            case .chest: p = foot - Vec2(0, 15); label = "Open"
-            case .sign: p = foot - Vec2(0, 13); label = "Read"
-            default: p = foot - Vec2(0, 24); label = "Examine"
-            }
-        }
-        let w = Font.width(label) + 25, h = 17
-        let x = Int(p.x) - cx - w / 2, y = Int(p.y) - cy - h - 3
-        let rim = Pal.index("t"), face = Pal.index("k"), middle = x + w / 2
-        /// A box without its corner pixels.
-        func box(_ c: inout Canvas, _ x: Int, _ y: Int, _ w: Int, _ h: Int, _ color: UInt8) {
-            c.rect(x + 1, y, w - 2, h, color)
-            c.rect(x, y + 1, w, h - 2, color)
-        }
-        canvas.glowing { c in
-            box(&c, x, y, w, h, Pal.ink)
-            box(&c, x + 1, y + 1, w - 2, h - 2, rim)
-            box(&c, x + 2, y + 2, w - 4, h - 4, face)
-            // The pointer grows out of the lower edge.
-            for k in 0..<4 {
-                c.rect(middle - 4 + k, y + h - 1 + k, 9 - 2 * k, 1, Pal.ink)
-                if k < 3 { c.rect(middle - 3 + k, y + h - 2 + k, 7 - 2 * k, 1, rim) }
-                if k < 2 { c.rect(middle - 2 + k, y + h - 3 + k, 5 - 2 * k, 1, face) }
-            }
-            // A key, seen a little from above.
-            box(&c, x + 4, y + 2, 11, 13, Pal.ink)
-            box(&c, x + 5, y + 3, 9, 11, Pal.index("N"))
-            box(&c, x + 5, y + 3, 9, 9, Pal.white)
-            c.text("E", x + 7, y + 4, [Pal.ink], outline: nil)
-            c.text(label, x + 19, y + 5, Pal.ramp("WWWJJT"), outline: nil)
         }
     }
 

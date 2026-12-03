@@ -9,6 +9,7 @@ private final class Session {
     nonisolated(unsafe) static var current = Session(Game(seed: 7), demo: false)
 
     let game: Game
+    let view: PixelRenderer
     let demo: Bool
     var autopilot = Autopilot()
     var synth = Synth()
@@ -16,19 +17,20 @@ private final class Session {
     static let maxSamples = 4096
     nonisolated(unsafe) static let samples = UnsafeMutablePointer<Float>.allocate(capacity: maxSamples)
     nonisolated(unsafe) static let offsets = UnsafeMutablePointer<Float>.allocate(capacity: 4)
-    private static let maxLayer = (Game.maxWidth + 2 * Game.margin) * (Game.maxHeight + 2 * Game.margin)
+    private static let maxLayer = (Game.maxWidth + 2 * PixelRenderer.margin) * (Game.maxHeight + 2 * PixelRenderer.margin)
     /// Back, player and front layers, then the interface, as RGBA bytes.
     nonisolated(unsafe) static let pixels = UnsafeMutablePointer<UInt32>.allocate(capacity: maxLayer * 3 + Game.maxWidth * Game.maxHeight)
 
     init(_ game: Game, demo: Bool) {
         self.game = game
+        view = PixelRenderer(game)
         game.showsQuitKey = false
         self.demo = demo
     }
 
     func export() {
         var out = Self.pixels
-        for layer in [game.layers.back, game.layers.player, game.layers.front, game.layers.ui] {
+        for layer in [view.layers.back, view.layers.player, view.layers.front, view.layers.ui] {
             layer.withUnsafeBufferPointer { src in
                 // Canvas wants red and blue the other way round from SDL.
                 for i in 0..<src.count {
@@ -58,7 +60,7 @@ func step(moveX: Float, moveY: Float, held: Int32) {
 
 @_expose(wasm, "render") @_cdecl("render")
 func render() -> UnsafeMutablePointer<UInt32> {
-    Session.current.game.render()
+    Session.current.view.render()
     Session.current.export()
     return Session.pixels
 }
@@ -74,12 +76,12 @@ func cheat(digit: Int32) {
 
 /// Once for every frame shown, with the time since the one before.
 @_expose(wasm, "countFrame") @_cdecl("countFrame")
-func countFrame(milliseconds: Float) { Session.current.game.meter.add(milliseconds: milliseconds) }
+func countFrame(milliseconds: Float) { Session.current.view.interface.meter.add(milliseconds: milliseconds) }
 
 /// World x, world y, player x, player y, in screen pixels.
 @_expose(wasm, "offsets") @_cdecl("offsets")
 func offsets(blend: Float, scale: Int32) -> UnsafeMutablePointer<Float> {
-    let o = Session.current.game.placement(blend: blend, scale: Int(scale))
+    let o = Session.current.view.placement(blend: blend, scale: Int(scale))
     Session.offsets[0] = o.world.x
     Session.offsets[1] = o.world.y
     Session.offsets[2] = o.player.x
@@ -107,7 +109,7 @@ func audio(count: Int32) -> UnsafeMutablePointer<Float> {
 /// Afterwards, the sizes below may have changed.
 @_expose(wasm, "fit") @_cdecl("fit")
 func fit(width: Int32, height: Int32) -> Int32 {
-    Int32(Session.current.game.fit(width: Int(width), height: Int(height)))
+    Int32(Session.current.view.fit(width: Int(width), height: Int(height)))
 }
 
 // MARK: - The sprite page
@@ -151,10 +153,10 @@ func sprite(_ i: Int32, look: Int32, step: Int32) -> UnsafeMutablePointer<UInt32
 @_expose(wasm, "spriteWidth") @_cdecl("spriteWidth") func spriteWidth() -> Int32 { Int32(Gallery.size.width) }
 @_expose(wasm, "spriteHeight") @_cdecl("spriteHeight") func spriteHeight() -> Int32 { Int32(Gallery.size.height) }
 
-@_expose(wasm, "viewWidth") @_cdecl("viewWidth") func viewWidth() -> Int32 { Int32(Session.current.game.layers.width) }
-@_expose(wasm, "viewHeight") @_cdecl("viewHeight") func viewHeight() -> Int32 { Int32(Session.current.game.layers.height) }
-@_expose(wasm, "layerWidth") @_cdecl("layerWidth") func layerWidth() -> Int32 { Int32(Session.current.game.layers.layerWidth) }
-@_expose(wasm, "layerHeight") @_cdecl("layerHeight") func layerHeight() -> Int32 { Int32(Session.current.game.layers.layerHeight) }
+@_expose(wasm, "viewWidth") @_cdecl("viewWidth") func viewWidth() -> Int32 { Int32(Session.current.view.layers.width) }
+@_expose(wasm, "viewHeight") @_cdecl("viewHeight") func viewHeight() -> Int32 { Int32(Session.current.view.layers.height) }
+@_expose(wasm, "layerWidth") @_cdecl("layerWidth") func layerWidth() -> Int32 { Int32(Session.current.view.layers.layerWidth) }
+@_expose(wasm, "layerHeight") @_cdecl("layerHeight") func layerHeight() -> Int32 { Int32(Session.current.view.layers.layerHeight) }
 
 // MARK: - Themes
 

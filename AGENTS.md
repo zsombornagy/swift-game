@@ -13,7 +13,7 @@ to get wrong.
 - Anything that follows something in the world, such as the "E Talk" sign, goes on a world layer. The interface layer
   moves in whole pixels, so it would visibly shake there.
 - The player has a layer of their own, and their shadow belongs on it, so both glide together.
-- The view grows with the window (`Game.fit`), from `Game.width` x `Game.height` up to `maxWidth` x `maxHeight`. Drawing
+- The view grows with the window (`PixelRenderer.fit`), from `Game.width` x `Game.height` up to `maxWidth` x `maxHeight`. Drawing
   code uses `viewWidth` and `viewHeight`; the simulation must not.
 
 ## Hard rules
@@ -74,7 +74,7 @@ to get wrong.
   It writes BMP files. This small island covers all three shrines, the boss and the ending. A full-size one takes the
   bot 20 to 45 minutes of play.
 - Still frames do not show motion. Say so instead of claiming that movement looks right.
-- Measure `Game.render()` in a release build after changing it. It took about 4 ms natively and 6 to 7 ms in
+- Measure `PixelRenderer.render()` in a release build after changing it. It took about 4 ms natively and 6 to 7 ms in
   WebAssembly when this was written. Standard library SIMD helpers such as `clamped` are very slow per pixel; use
   `bounded` in `Compositor.swift`.
 

@@ -131,7 +131,7 @@ final class Platform {
     // MARK: - Output
 
     /// Fits the game to the window. Returns whether it has to be drawn again.
-    func fit(_ game: Game) throws -> Bool {
+    func fit(_ game: PixelRenderer) throws -> Bool {
         var w: Int32 = 0, h: Int32 = 0
         SDL_GetRendererOutputSize(renderer, &w, &h)
         scale = game.fit(width: Int(w), height: Int(h))
@@ -159,7 +159,7 @@ final class Platform {
 
     /// Layers land on screen pixels, not game pixels, so scrolling is several
     /// times finer than the art itself.
-    func present(_ game: Game, blend: Float) {
+    func present(_ game: PixelRenderer, blend: Float) {
         let offsets = game.placement(blend: blend, scale: scale)
         var w: Int32 = 0, h: Int32 = 0
         SDL_GetRendererOutputSize(renderer, &w, &h)
@@ -170,7 +170,7 @@ final class Platform {
         SDL_RenderClear(renderer)
         SDL_RenderSetClipRect(renderer, &frame)
         for (i, offset) in [offsets.world, offsets.player, offsets.world, .zero].enumerated() {
-            let overhang = i < 3 ? Int32(Game.margin) * 2 * s : 0
+            let overhang = i < 3 ? Int32(PixelRenderer.margin) * 2 * s : 0
             var dst = SDL_Rect(x: frame.x + Int32(offset.x), y: frame.y + Int32(offset.y),
                                w: vw + overhang, h: vh + overhang)
             SDL_RenderCopy(renderer, textures[i], nil, &dst)

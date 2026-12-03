@@ -1,5 +1,5 @@
 /// Pickups, projectiles, particles and weather.
-extension Game {
+extension PixelRenderer {
     func drawPickup(_ p: Pickup, _ cx: Int, _ cy: Int) {
         let x = Int(p.pos.x) - cx, y = Int(p.pos.y) - cy
         canvas.stand(at: y)
@@ -47,7 +47,7 @@ extension Game {
 
     /// The king burns up from within.
     func drawFallenKing(_ cx: Int, _ cy: Int) {
-        let t = Float(phaseTicks) / Float(Self.sunBursts), p = fallenKing.pos
+        let t = Float(phaseTicks) / Float(Game.sunBursts), p = fallenKing.pos
         let x = Int(p.x.rounded()) - cx, y = Int(p.y.rounded()) - cy
         let s = ProjectileArt.burning(MonsterArt.king, t)
         canvas.stand(at: y)
@@ -60,8 +60,8 @@ extension Game {
     func drawSun(_ cx: Int, _ cy: Int) {
         let gold = RGB(1.0, 0.80, 0.42), t = Float(phaseTicks), turn = Float(tick) * 0.012
         if phase == .kingFalls {
-            let (pos, ground) = sun, since = t - Float(Self.sunBursts)
-            let building = smoothstep(0, Float(Self.sunBursts), t), gone = smoothstep(0, 90, since)
+            let (pos, ground) = sun, since = t - Float(Game.sunBursts)
+            let building = smoothstep(0, Float(Game.sunBursts), t), gone = smoothstep(0, 90, since)
             lights.append(Light(pos: ground, radius: lerp(92, 250, building), color: RGB.mix(Light.violet, Light.lantern, building),
                                 strength: lerp(1.3, 2.2, building)))
             // Beams come from his body, not his feet.
@@ -70,7 +70,7 @@ extension Game {
                               haze: 0.42 * swell * (1 - gone * 0.75))
             if since >= 0 { spread(ground, since, speed: 4.2, fadeBy: 95, gold) }
             // It shows through him before it is free.
-            let inside = 8 * smoothstep(50, Float(Self.sunBursts), t), landing = smoothstep(Float(Self.sunLeaves), Float(Self.sunLands), t)
+            let inside = 8 * smoothstep(50, Float(Game.sunBursts), t), landing = smoothstep(Float(Game.sunLeaves), Float(Game.sunLands), t)
             let radius = lerp(inside + 7 * smoothstep(0, 14, since), 6, landing)
             guard radius > 1 else { return }
             let s = ProjectileArt.sun(radius: radius, age: tick)
@@ -138,5 +138,12 @@ extension Game {
                 }
             }
         }
+    }
+
+    /// Drawn into the world, not the interface, so that it stays put over its
+    /// subject while the camera glides.
+    func drawPrompt(_ cx: Int, _ cy: Int) {
+        guard let p = prompt else { return }
+        canvas.blit(p.sign, Int(p.foot.x) - cx - p.sign.width / 2, Int(p.foot.y - p.height) - cy - p.sign.height)
     }
 }

@@ -138,20 +138,21 @@ final class PresentationTests: XCTestCase {
 
     func testTheViewFillsTheWindow() {
         let g = Game(seed: 7, size: smallIsland)
+        let view = PixelRenderer(g)
         g.enter(.playing)
         for (w, h) in [(1152, 648), (1920, 1080), (2560, 1440), (1920, 947), (3024, 1890), (3456, 2234), (3440, 1440), (2880, 1800), (1153, 649)] {
-            let scale = g.fit(width: w, height: h)
-            XCTAssertGreaterThanOrEqual(g.layers.width * scale, w, "border at the sides of \(w)x\(h)")
-            XCTAssertGreaterThanOrEqual(g.layers.height * scale, h, "border above and below \(w)x\(h)")
-            g.render()
-            XCTAssertEqual(g.snapshot().count, g.layers.width * g.layers.height)
+            let scale = view.fit(width: w, height: h)
+            XCTAssertGreaterThanOrEqual(view.layers.width * scale, w, "border at the sides of \(w)x\(h)")
+            XCTAssertGreaterThanOrEqual(view.layers.height * scale, h, "border above and below \(w)x\(h)")
+            view.render()
+            XCTAssertEqual(view.snapshot().count, view.layers.width * view.layers.height)
         }
         // The view must not leak into the simulation.
         let small = Game(seed: 7, size: smallIsland)
         small.enter(.playing)
         for _ in 0..<200 {
             for game in [g, small] { game.update(Input(move: Vec2(1, 0.3))) }
-            g.render()
+            view.render()
         }
         XCTAssertEqual(g.player.pos, small.player.pos)
         XCTAssertEqual(g.camera, small.camera)
@@ -162,16 +163,17 @@ final class PresentationTests: XCTestCase {
     /// the screen flickers as the camera scrolls.
     func testScrollingDoesNotFlicker() {
         let g = Game(seed: 7, size: smallIsland)
+        let view = PixelRenderer(g)
         g.enter(.playing)
         for night in [false, true] {
             g.ambient = night ? RGB(0.24, 0.27, 0.5) : RGB(1, 1, 1)
             for (dx, dy) in [(1, 0), (0, 1), (3, 2)] {
                 let start = g.camera
-                g.render()
-                let before = g.snapshot()
+                view.render()
+                let before = view.snapshot()
                 g.camera += Vec2(Float(dx), Float(dy))
-                g.render()
-                let after = g.snapshot()
+                view.render()
+                let after = view.snapshot()
                 var changed = 0, total = 0
                 // Skip the HUD at the top, and the edges where fireflies wrap.
                 for y in 70..<(Game.height - 20) {
@@ -192,16 +194,17 @@ final class PresentationTests: XCTestCase {
         for scale in [3, 4, 6] {
             for way in [Vec2(1, 0), Vec2(0.7, 0.7), Vec2(0, -1)] {
                 let g = Game(seed: 7, size: smallIsland)
+                let view = PixelRenderer(g)
                 g.enter(.playing)
                 for _ in 0..<37 { g.update(Input(move: way)) }
                 var spots: Set<[Float]> = [], views: Set<[Float]> = []
                 for _ in 0..<60 {
                     g.update(Input())
-                    g.render()
+                    view.render()
                     for blend in [Float(0.3), 0.7, 1] {
-                        let o = g.placement(blend: blend, scale: scale)
+                        let o = view.placement(blend: blend, scale: scale)
                         spots.insert([o.player.x - o.world.x, o.player.y - o.world.y])
-                        views.insert([o.world.x - Float(g.layerOrigin.x * scale), o.world.y - Float(g.layerOrigin.y * scale)])
+                        views.insert([o.world.x - Float(view.layerOrigin.x * scale), o.world.y - Float(view.layerOrigin.y * scale)])
                     }
                 }
                 XCTAssertGreaterThan(views.count, 4, "the camera should still be moving")
@@ -213,6 +216,7 @@ final class PresentationTests: XCTestCase {
     /// Runs, reverses, stops, swings and gets hit, watching what the display shows.
     func testCameraMovesSmoothly() {
         let g = Game(seed: 7, size: smallIsland)
+        let view = PixelRenderer(g)
         g.enter(.playing)
         for _ in 0..<120 { g.update(Input()) }
         g.spawn(.golem, biome: .meadow, at: g.player.pos + Vec2(26, 0))
@@ -220,11 +224,11 @@ final class PresentationTests: XCTestCase {
         for i in 0..<240 {
             let move = i < 60 ? Vec2(-1, 0) : i < 120 ? Vec2(1, 0) : i < 180 ? Vec2(0, 1) : .zero
             g.update(Input(move: move, held: i % 20 < 10 ? .attack : []))
-            g.render()
+            view.render()
             // A 120 Hz display samples every step twice.
             for blend in [Float(0.5), 1] {
-                let o = g.layerOffsets(blend: blend).world
-                views.append(Vec2(Float(g.layerOrigin.x) - o.x, Float(g.layerOrigin.y) - o.y))
+                let o = view.layerOffsets(blend: blend).world
+                views.append(Vec2(Float(view.layerOrigin.x) - o.x, Float(view.layerOrigin.y) - o.y))
             }
         }
         XCTAssertGreaterThan(views[0].distance(to: views[119]), 20, "the camera should follow at all")
@@ -236,28 +240,30 @@ final class PresentationTests: XCTestCase {
 
     func testNothingBlinks() {
         let g = Game(seed: 7, size: smallIsland)
+        let view = PixelRenderer(g)
         g.enter(.playing)
         g.hurtPlayer(1, from: g.player.pos + Vec2(5, 0))
         for _ in 0..<80 {
             g.update(Input())
-            g.render()
-            XCTAssertGreaterThan(g.playerCanvas.pixels.count { $0 != 0 }, 100, "the player vanished")
+            view.render()
+            XCTAssertGreaterThan(view.playerCanvas.pixels.count { $0 != 0 }, 100, "the player vanished")
         }
         // Prompts stay put for as long as they are up.
         g.enter(.dead)
         g.phaseTicks = 100
-        g.render()
-        let prompt = g.layers.ui
+        view.render()
+        let prompt = view.layers.ui
         for _ in 0..<80 {
             g.update(Input())
-            g.render()
-            XCTAssertEqual(g.layers.ui, prompt)
+            view.render()
+            XCTAssertEqual(view.layers.ui, prompt)
         }
     }
 
     /// The ending is bright, but it must swell and fade. Nothing may flash.
     func testTheKingFallsWithoutFlashing() {
         let g = Game(seed: 7, size: smallIsland)
+        let view = PixelRenderer(g)
         g.enter(.playing)
         g.beginBoss()
         for _ in 0..<200 { g.player.hp = g.player.maxHP; g.update(Input()) }
@@ -267,9 +273,9 @@ final class PresentationTests: XCTestCase {
         g.update(Input())
         XCTAssertEqual(g.phase, .kingFalls)
         func brightness() -> Double {
-            g.render()
-            let sum = g.layers.back.reduce(0) { $0 + Int($1 >> 16 & 255) + Int($1 >> 8 & 255) + Int($1 & 255) }
-            return Double(sum) / Double(g.layers.back.count * 3)
+            view.render()
+            let sum = view.layers.back.reduce(0) { $0 + Int($1 >> 16 & 255) + Int($1 >> 8 & 255) + Int($1 & 255) }
+            return Double(sum) / Double(view.layers.back.count * 3)
         }
         let watched = [0...5, 146...156, 225...282, 500...508]
         var last: Double? = brightness()
@@ -320,15 +326,16 @@ final class PresentationTests: XCTestCase {
     /// on the interface layer that tracks the world visibly shakes.
     func testInterfaceIgnoresTheCamera() {
         let g = Game(seed: 7, size: smallIsland)
+        let view = PixelRenderer(g)
         g.enter(.playing)
         g.player.pos = g.npcs[0].pos + Vec2(14, 0)
         g.camera = g.player.pos
         XCTAssertNotNil(g.interactTarget)
-        g.render()
-        let before = g.layers.ui
+        view.render()
+        let before = view.layers.ui
         g.camera += Vec2(3, 2)
-        g.render()
-        XCTAssertEqual(before, g.layers.ui)
+        view.render()
+        XCTAssertEqual(before, view.layers.ui)
     }
 
     /// The sun rises in the east, so shadows start out pointing west (left).

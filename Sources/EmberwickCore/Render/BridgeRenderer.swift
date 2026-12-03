@@ -1,5 +1,5 @@
 /// What stands on a bridge and below it. The deck itself is part of the ground.
-extension Game {
+extension PixelRenderer {
     /// Whatever has one place from back to front: a post with the rail that leads on from it, at one side of the deck.
     private struct RailPart { let x: Int, foot: Int, hasRail: Bool, inWater: Bool }
 

@@ -1,5 +1,5 @@
 /// The player, villagers and monsters.
-extension Game {
+extension PixelRenderer {
     func drawPlayer(_ cx: Int, _ cy: Int) {
         let x = Int(player.pos.x.rounded()) - cx, y = Int(player.pos.y.rounded()) - cy
         canvas.stand(at: y)
@@ -96,14 +96,6 @@ extension Game {
         canvas.line(origin + dir * 9, origin + dir * 22, blade[1])
         canvas.line(origin + dir * 8 - n * 3, origin + dir * 8 + n * 3, Pal.index("O"))
         canvas.line(origin + dir * 4, origin + dir * 7, Pal.index("b"))
-    }
-
-    /// Villagers look at the player when near, and now and then to one side otherwise.
-    private func gaze(_ n: NPC) -> Int {
-        let to = player.pos - n.pos
-        if playerVisible && to.length < 70 { return abs(to.x) < 7 ? 0 : to.x < 0 ? -1 : 1 }
-        let mood = Noise(seed: 8080).cell(n.role.rawValue, tick / 100)
-        return mood < 0.22 ? -1 : mood > 0.78 ? 1 : 0
     }
 
     func drawNPC(_ n: NPC, _ cx: Int, _ cy: Int) {

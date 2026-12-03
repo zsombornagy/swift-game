@@ -1,20 +1,5 @@
 /// The round walls of the shrines, the thorns in the gate and the runes on the floor.
-extension Game {
-    static func shrineColors(_ b: Biome) -> [UInt8] { Pal.ramp(b == .fen ? "GHl" : b == .snow ? "cCi" : "oOy") }
-
-    /// Runes lit so far: two for every wave beaten, all of them once cleansed.
-    func runesLit(_ s: Int) -> Int {
-        if world.shrines[s].cleared { return ShrineArt.runes.count }
-        guard activeShrine == s else { return 0 }
-        return min(ShrineArt.runes.count, 2 * max(0, enemies.isEmpty ? wave : wave - 1))
-    }
-
-    /// How far the thorns have grown out of the ground, 0 to 1.
-    private func thorns(_ s: Int) -> Float {
-        guard activeShrine == s else { return 0 }
-        return wave > 0 ? 1 : smoothstep(50, 34, Float(waveDelay))
-    }
-
+extension PixelRenderer {
     /// Shrines that are in view, or close enough to throw a shadow into it.
     private func shrinesInView(_ cx: Int, _ cy: Int) -> [Int] {
         world.shrines.indices.filter { s in
@@ -49,11 +34,6 @@ extension Game {
             drawRunes(s, x, y)
         }
         return list
-    }
-
-    private func thornSpot(_ s: Int, _ k: Int) -> Vec2 {
-        let gate = world.shrines[s].gate
-        return gate * (Shrine.wallMiddle + (k & 1 == 0 ? 3 : -3)) + gate.perpendicular * (Float(k - 3) * 9)
     }
 
     func drawWall(_ s: Int, _ k: Int, _ cx: Int, _ cy: Int) {
@@ -94,8 +74,6 @@ extension Game {
             lights.append(Light(pos: shrine.center.center + Self.runeSpot(k), radius: 26, color: Self.emberLight(shrine.biome), strength: 0.7, casts: false))
         }
     }
-
-    private static func runeSpot(_ k: Int) -> Vec2 { Vec2(angle: (Float(k) + 0.5) * .pi / 4 - .pi / 2, length: 63.5) }
 
     func paintRunes(_ b: Biome, _ x: Int, _ y: Int, lit: Int) {
         let c = Self.shrineColors(b), carved = Pal.index(b == .fen ? "K" : b == .snow ? "u" : "k")

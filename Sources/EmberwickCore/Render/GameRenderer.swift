@@ -1,13 +1,46 @@
-/// Draws the current state of a `Game`. Nothing here feeds back into the
-/// simulation, so tests can skip rendering entirely.
-extension Game {
+/// Draws the current state of a `Game` as pixel art. Nothing here feeds back into
+/// the simulation, so tests can skip rendering entirely.
+public final class PixelRenderer: GameReader {
+    public let game: Game
+    /// How far the layers reach past the view on every side.
+    public static let margin = 8
+
+    // The world is drawn a little larger than the view, in three layers (behind
+    // the player, the player, in front), so each can be shifted by a fraction
+    // of a pixel when shown.
+    public internal(set) var layers = Layers(width: Game.width, height: Game.height)
+    /// What lies over the world. It is the same however the world is drawn.
+    public let interface: Interface
+    var canvas = Canvas(width: 0, height: 0)
+    var playerCanvas = Canvas(width: 0, height: 0)
+    var frontCanvas = Canvas(width: 0, height: 0)
+    /// What the water reflects. Never shown by itself.
+    var mirrorCanvas = Canvas(width: 0, height: 0)
+    var lighting = Lighting(width: 0, height: 0)
+    var atmosphere = Atmosphere(width: 0, height: 0)
+    var compositor = Compositor()
+    var sky = Sky(clock: 0.5, ambient: RGB(1, 1, 1), gloom: 0)
+    var lights: [Light] = []
+    var occluders: [Occluder] = []
+    /// World pixel at the top left of the layers, and the pixel the player was drawn at.
+    var layerOrigin = (x: 0, y: 0)
+    var playerPixel = (x: 0, y: 0)
+    var painter: GroundPainter
+    /// Cut to shape when a shrine first comes into view.
+    var shrineWalls: [Int: [ShrineArt.Strip]] = [:]
+
+    public init(_ game: Game) {
+        self.game = game
+        interface = Interface(game)
+        painter = GroundPainter(seed: game.seed)
+        makeCanvases()
+    }
+
     enum Drawable { case prop(Int), enemy(Int), npc(Int), pickup(Int), player, fallenKing, wall(Int, Int), thorn(Int, Int), beacon(Int, Int), rail(Int, Int) }
 
     public func render() {
-        ui.clear()
-        worldDim = 0
-        let cx = Int(camera.x.rounded(.down)) - viewWidth / 2 - Game.margin
-        let cy = Int(camera.y.rounded(.down)) - viewHeight / 2 - Game.margin
+        let cx = Int(camera.x.rounded(.down)) - viewWidth / 2 - PixelRenderer.margin
+        let cy = Int(camera.y.rounded(.down)) - viewHeight / 2 - PixelRenderer.margin
         layerOrigin = (cx, cy)
         playerPixel = (Int(player.pos.x.rounded()), Int(player.pos.y.rounded()))
 
@@ -33,42 +66,22 @@ extension Game {
         drawPrompt(cx, cy)
         swap(&canvas, &frontCanvas)
 
-        switch phase {
-        case .title: drawTitle()
-        case .kingFalls: break
-        case .victory: drawVictory()
-        default:
-            drawHUD()
-            if phase == .dialogue { drawDialogue() }
-            if phase == .map { drawMap() }
-            if phase == .paused { drawPause() }
-            if phase == .dead { drawDeath() }
-        }
-        drawMeter()
+        interface.draw()
 
         for l in lights { lighting.add(l, occluders: occluders) }
         lighting.finish()
         compositor.sky = sky
         compositor.tick = tick
         compositor.water.begin(tick: tick, sky: sky)
-        compositor.filter = RGB.mix(RGB(1, 1, 1), RGB(0.14, 0.11, 0.22), worldDim).simd
-        if player.hurtFlash > 4 { compositor.filter *= SIMD4(1.15, 0.72, 0.72, 1) }
+        compositor.filter = filter(dim: interface.worldDim)
         compositor.resolve(canvas, lighting: lighting, air: atmosphere.air, depth: painter.depth, mirror: mirrorCanvas, into: &layers.back)
         compositor.resolve(playerCanvas, lighting: lighting, air: atmosphere.air, into: &layers.player)
         if playerVisible {
             compositor.resolvePlayerShadow(lighting: lighting, ground: canvas, into: &layers.player)
         }
         compositor.resolve(frontCanvas, lighting: lighting, air: atmosphere.air, into: &layers.front)
-        for i in ui.pixels.indices {
-            let c = Int(ui.pixels[i] & Pal.colorMask)
-            layers.ui[i] = c == 0 ? 0 : 0xFF00_0000 | Pal.baseRGB[c]
-        }
+        interface.resolve(into: &layers.ui)
     }
-
-    /// The title screen is always at nightfall.
-    var clock: Float { phase == .title ? 0.87 : timeOfDay }
-
-    var playerVisible: Bool { phase != .title && phase != .dead }
 
     /// Draws whatever lies flat on the ground, gathers light and shadow, and
     /// returns everything that stands up, from back to front.
@@ -116,7 +129,7 @@ extension Game {
             // The king floats above the rooftops; hiding behind one is unfair.
             list.append((enemies[i].pos.y + (enemies[i].kind == .king ? 64 : 0), .enemy(i)))
         }
-        if phase == .kingFalls && phaseTicks < Self.sunBursts { list.append((fallenKing.pos.y + 64, .fallenKing)) }
+        if phase == .kingFalls && phaseTicks < Game.sunBursts { list.append((fallenKing.pos.y + 64, .fallenKing)) }
         // After the fight, villagers come back with the light.
         if !bossActive { for i in npcs.indices where npcs[i].pos.distance(to: lanternPos) < dawnReach { list.append((npcs[i].pos.y, .npc(i))) } }
         for i in pickups.indices { list.append((pickups[i].pos.y, .pickup(i))) }

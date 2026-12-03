@@ -35,7 +35,7 @@ public final class Catalog {
 
     public private(set) var entries: [Entry] = []
     /// Animations are drawn by a game that nobody plays.
-    private let stage = Game(seed: 1, size: World.sizes.lowerBound)
+    private let stage = PixelRenderer(Game(seed: 1, size: World.sizes.lowerBound))
 
     /// Where things stand on it: far enough from the edges for a whole shrine.
     private static let spot = 200
@@ -76,11 +76,11 @@ public final class Catalog {
 
     /// An animation, drawn with its foot at the bottom middle of a small canvas.
     private func live(_ name: String, _ code: String, width: Int = 24, height: Int = 26, below: Int = 2, looks: Int = 1, steps: Int,
-                      _ draw: @escaping (_ game: Game, _ foot: Vec2, _ look: Int, _ step: Int) -> Void) {
+                      _ draw: @escaping (_ stage: PixelRenderer, _ foot: Vec2, _ look: Int, _ step: Int) -> Void) {
         let g = stage
         entries.append(Entry(group: group, name: name, code: code, looks: looks, steps: steps) { look, step in
             g.canvas.clear()
-            g.tick = step
+            g.game.tick = step
             let foot = Vec2(Float(Self.spot), Float(Self.spot))
             draw(g, foot, look, step)
             var s = Sprite(width: width, height: height)
@@ -97,8 +97,8 @@ public final class Catalog {
     private func hero(_ name: String, _ code: String, size: Int = 26, below: Int = 4, looks: Int = 1, steps: Int,
                       _ pose: @escaping (_ p: inout Player, _ look: Int, _ step: Int) -> Void) {
         live(name, code, width: size, height: size + 4, below: below, looks: looks, steps: steps) { g, foot, look, step in
-            g.player = Player(pos: foot)
-            pose(&g.player, look, step)
+            g.game.player = Player(pos: foot)
+            pose(&g.game.player, look, step)
             g.drawPlayer(0, 0)
         }
     }
@@ -113,19 +113,19 @@ public final class Catalog {
             p.walk = Float(step) * 0.135
         }
         for (name, damage) in [("Sword swing", 1), ("Sharpened sword swing", 2)] {
-            hero(name, "Game.drawSword", size: 76, below: 26, looks: 4, steps: 40) { p, look, step in
+            hero(name, "PixelRenderer.drawSword", size: 76, below: 26, looks: 4, steps: 40) { p, look, step in
                 p.facing = ways[look]
                 p.aim = p.facing.vector
                 p.damage = damage
                 p.swing = max(0, Player.swingFrames - step)
             }
         }
-        hero("Rolling", "Game.drawRoll", steps: Player.rollFrames) { p, _, step in
+        hero("Rolling", "PixelRenderer.drawRoll", steps: Player.rollFrames) { p, _, step in
             p.roll = Player.rollFrames - step
             p.rollDir = Vec2(1, 0)
         }
         hero("Holding an ember", "CharacterArt.heroCast", size: 40, looks: 3, steps: 90) { p, look, _ in p.holding = [.autumn, .fen, .snow][look] }
-        hero("Drinking a potion", "Game.drawDrinking, CharacterArt.heroCast, ItemArt.potion", size: 34, steps: 60) { p, _, step in
+        hero("Drinking a potion", "PixelRenderer.drawDrinking, CharacterArt.heroCast, ItemArt.potion", size: 34, steps: 60) { p, _, step in
             p.drinking = max(0, Player.drinkFrames - step)
         }
         hero("Getting hurt", "Remap.flash, CharacterArt.hero", steps: 40) { p, _, step in p.hurtFlash = max(0, 12 - step) }
@@ -136,12 +136,12 @@ public final class Catalog {
         for (role, name, code) in [(NPC.Role.elder, "Elder Maren", "elder"), (.smith, "Toll the smith", "smith"), (.baker, "Bryn the baker", "baker"),
                                    (.child, "Pip the child", "child")] {
             live(name, "CharacterArt." + code + ", villager", steps: 230) { g, foot, _, _ in
-                g.player.pos = foot + Vec2(500, 0)
+                g.game.player.pos = foot + Vec2(500, 0)
                 g.drawNPC(NPC(role: role, pos: foot), 0, 0)
             }
         }
         live("Traders: Clover, Sorrel, Nettle, Juniper", "CharacterArt.traders, villager", looks: 4, steps: 230) { g, foot, look, _ in
-            g.player.pos = foot + Vec2(500, 0)
+            g.game.player.pos = foot + Vec2(500, 0)
             g.drawNPC(NPC(role: .trader, pos: foot, land: Biome.allCases[look]), 0, 0)
         }
     }

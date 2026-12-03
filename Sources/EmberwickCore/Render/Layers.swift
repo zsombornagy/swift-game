@@ -2,8 +2,8 @@
 /// `layerWidth` x `layerHeight`; the interface is `width` x `height`.
 public struct Layers: Sendable {
     public let width: Int, height: Int
-    public var layerWidth: Int { width + 2 * Game.margin }
-    public var layerHeight: Int { height + 2 * Game.margin }
+    public var layerWidth: Int { width + 2 * PixelRenderer.margin }
+    public var layerHeight: Int { height + 2 * PixelRenderer.margin }
 
     public internal(set) var back: [UInt32]
     public internal(set) var player: [UInt32]
@@ -13,17 +13,14 @@ public struct Layers: Sendable {
     init(width: Int, height: Int) {
         self.width = width
         self.height = height
-        back = [UInt32](repeating: 0, count: (width + 2 * Game.margin) * (height + 2 * Game.margin))
+        back = [UInt32](repeating: 0, count: (width + 2 * PixelRenderer.margin) * (height + 2 * PixelRenderer.margin))
         player = back
         front = back
         ui = [UInt32](repeating: 0, count: width * height)
     }
 }
 
-extension Game {
-    /// The largest view. Beyond it, odd window shapes do get a border.
-    public static let maxWidth = 640, maxHeight = 360
-
+extension PixelRenderer {
     var viewWidth: Int { layers.width }
     var viewHeight: Int { layers.height }
 
@@ -49,7 +46,7 @@ extension Game {
         playerCanvas = canvas
         frontCanvas = canvas
         mirrorCanvas = canvas
-        ui = Canvas(width: viewWidth, height: viewHeight)
+        interface.resize(width: viewWidth, height: viewHeight)
         lighting = Lighting(width: w, height: h)
         atmosphere = Atmosphere(width: w, height: h, like: atmosphere)
     }
@@ -61,7 +58,7 @@ extension Game {
     public func layerOffsets(blend: Float) -> (world: Vec2, player: Vec2) {
         let view = previousCamera + (camera - previousCamera) * blend - Vec2(Float(viewWidth / 2), Float(viewHeight / 2))
         // The layers only overhang the view by so much.
-        let slack = Float(Game.margin)
+        let slack = Float(PixelRenderer.margin)
         let world = Vec2(clamp(Float(layerOrigin.x) - view.x, -2 * slack, 0), clamp(Float(layerOrigin.y) - view.y, -2 * slack, 0))
         let p = previousPlayerPos + (player.pos - previousPlayerPos) * blend
         return (world, world + p - Vec2(Float(playerPixel.x), Float(playerPixel.y)))

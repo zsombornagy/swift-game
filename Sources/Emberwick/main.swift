@@ -25,6 +25,7 @@ if !options.themes.isEmpty {
 // The autopilot's journeys are not worth keeping, and must not replace the player's.
 let store = options.headlessDir == nil && !options.demo ? SaveFile() : nil
 var game = store?.read().flatMap { Game(saved: $0) } ?? Game(seed: options.seed, size: options.size)
+var view = PixelRenderer(game)
 var autopilot = Autopilot()
 
 if let dir = options.headlessDir {
@@ -33,9 +34,9 @@ if let dir = options.headlessDir {
         game.update(autopilot.input(for: game))
         _ = game.drainSounds()
         if i % options.every == 0 {
-            game.render()
+            view.render()
             let name = String(format: "%@/frame%06d.bmp", dir, i)
-            try Data(encodeBMP(game.snapshot(), width: game.layers.width, height: game.layers.height)).write(to: URL(fileURLWithPath: name))
+            try Data(encodeBMP(view.snapshot(), width: view.layers.width, height: view.layers.height)).write(to: URL(fileURLWithPath: name))
         }
     }
     exit(0)
@@ -68,18 +69,19 @@ do {
                 game = Game(seed: options.seed, size: options.size)
                 game.showsCheats = options.cheats
                 game.begin()
+                view = PixelRenderer(game)
             }
         }
         if let store, let journey = game.saveIfDue() { store.write(journey) }
         platform.pumpAudio(game.drainSounds(), mood: game.mood)
-        if try platform.fit(game) || stepped {
-            game.render()
-            platform.upload(game.layers)
+        if try platform.fit(view) || stepped {
+            view.render()
+            platform.upload(view.layers)
         }
         // Present on every refresh, blending between the last two steps.
-        platform.present(game, blend: Float(accumulator / step))
+        platform.present(view, blend: Float(accumulator / step))
         let done = SDL_GetPerformanceCounter()
-        game.meter.add(milliseconds: Float(Double(done - presented) / ticksPerSecond * 1000))
+        view.interface.meter.add(milliseconds: Float(Double(done - presented) / ticksPerSecond * 1000))
         presented = done
         // Vsync normally paces this loop, but not while the window is hidden.
         if Double(SDL_GetPerformanceCounter() - now) / ticksPerSecond < 0.002 { SDL_Delay(2) }

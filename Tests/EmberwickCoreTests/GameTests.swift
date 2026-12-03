@@ -28,8 +28,8 @@ final class GameTests: XCTestCase {
         XCTAssertEqual(g.stats.shrines.count, 3)
         for t in g.stats.shrines.values { XCTAssertTrue(t > 0 && t < g.stats.king ?? 0) }
         XCTAssertGreaterThan(g.stats.earned, g.player.coins)
-        XCTAssertEqual(Game.time(60 * 65), "1:05")
-        XCTAssertEqual(Game.time(60 * (3600 + 2 * 60 + 9)), "1:02:09")
+        XCTAssertEqual(Interface.time(60 * 65), "1:05")
+        XCTAssertEqual(Interface.time(60 * (3600 + 2 * 60 + 9)), "1:02:09")
     }
 
     /// It stands for a person, who does not react the moment a monster shows up.
@@ -51,10 +51,11 @@ final class GameTests: XCTestCase {
     func testReplayIsDeterministic() {
         func run(rendering: Bool) -> (Vec2, Int, Int, UInt64) {
             let g = Game(seed: 11, size: smallIsland)
+            let view = PixelRenderer(g)
             var bot = Autopilot()
             for _ in 0..<4000 {
                 g.update(bot.input(for: g))
-                if rendering && g.tick % 50 == 0 { g.render() }
+                if rendering && g.tick % 50 == 0 { view.render() }
             }
             return (g.player.pos, g.stats.kills, g.player.coins, g.rng.next())
         }
@@ -266,9 +267,10 @@ final class GameTests: XCTestCase {
         XCTAssertTrue(g.explored[g.world.village])
         XCTAssertLessThan(start, g.explored.cells.count / 5)
         for s in g.world.shrines { XCTAssertFalse(g.found(s)) }
-        g.render()
+        let view = PixelRenderer(g)
+        view.render()
         g.enter(.map)
-        g.render()
+        view.render()
         XCTAssertEqual(seen(), start, "looking at the map must not uncover it")
         g.enter(.playing)
         let shrine = g.world.shrines[0]

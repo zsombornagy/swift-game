@@ -17,12 +17,15 @@ public struct Stats: Sendable {
 
 /// The whole simulation. Advances in fixed 1/60 s steps and is deterministic:
 /// the same seed and inputs always produce the same game.
+///
+/// It knows nothing about how it is drawn. `PixelRenderer` and `LowPolyRenderer`
+/// only read it, through `GameReader`.
 public final class Game {
-    /// The smallest view, in game pixels. Bigger windows may show more; see `fit`.
+    /// The smallest view, in game pixels. Bigger windows may show more; see `PixelRenderer.fit`.
     public static let width = 384
     public static let height = 216
-    /// How far the layers reach past the view on every side.
-    public static let margin = 8
+    /// The largest view. Beyond it, odd window shapes do get a border. Monsters arrive outside of it.
+    public static let maxWidth = 640, maxHeight = 360
 
     public internal(set) var phase = Phase.title
     public internal(set) var stats = Stats()
@@ -35,8 +38,6 @@ public final class Game {
     /// Whether the pause screen lists the cheat keys.
     public var showsCheats = false
     var invincible = false
-    /// Fed by whoever shows the frames. It is hidden until then.
-    public var meter = FrameMeter()
 
     var world: World
     var rng: RNG
@@ -111,32 +112,6 @@ public final class Game {
     /// It is still the midnight he brought with him.
     var bossNight = false
 
-    // Rendering state; never read by the simulation.
-    // The world is drawn a little larger than the view, in three layers (behind
-    // the player, the player, in front), so each can be shifted by a fraction
-    // of a pixel when shown.
-    public internal(set) var layers = Layers(width: Game.width, height: Game.height)
-    var canvas = Canvas(width: 0, height: 0)
-    var playerCanvas = Canvas(width: 0, height: 0)
-    var frontCanvas = Canvas(width: 0, height: 0)
-    var ui = Canvas(width: 0, height: 0)
-    /// What the water reflects. Never shown by itself.
-    var mirrorCanvas = Canvas(width: 0, height: 0)
-    var lighting = Lighting(width: 0, height: 0)
-    var atmosphere = Atmosphere(width: 0, height: 0)
-    var compositor = Compositor()
-    var sky = Sky(clock: 0.5, ambient: RGB(1, 1, 1), gloom: 0)
-    var lights: [Light] = []
-    var occluders: [Occluder] = []
-    /// World pixel at the top left of the layers, and the pixel the player was drawn at.
-    var layerOrigin = (x: 0, y: 0)
-    var playerPixel = (x: 0, y: 0)
-    var painter: GroundPainter
-    var mapImage: Sprite?
-    /// Cut to shape when a shrine first comes into view.
-    var shrineWalls: [Int: [ShrineArt.Strip]] = [:]
-    var worldDim: Float = 0
-
     /// `size` is the width of the map in tiles, sea included. Nil is the usual size.
     public init(seed: UInt64, size: Int? = nil) {
         self.seed = seed
@@ -144,7 +119,6 @@ public final class Game {
         explored = Grid(size: world.size, repeating: false)
         layout = Self.layout(of: world)
         chestCount = world.props.count { $0.kind == .chest }
-        painter = GroundPainter(seed: seed)
         rng = RNG(seed: seed ^ 0x5EED)
         player = Player(pos: .zero)
         camera = .zero
@@ -155,7 +129,6 @@ public final class Game {
         npcs = world.npcTiles.enumerated().map {
             NPC(role: NPC.Role(rawValue: $0.offset) ?? .trader, pos: $0.element.center + Vec2(0, 5), land: world.biome($0.element))
         }
-        makeCanvases()
         exploreHome()
     }
 

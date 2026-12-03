@@ -1,6 +1,6 @@
 /// Trees, houses, lamps and everything else that stays where it is, and the
 /// light, shadow and smoke that comes from it.
-extension Game {
+extension PixelRenderer {
     /// The picture for a prop that stands upright, and whether it is mirrored.
     private func look(_ p: Prop) -> (sprite: Sprite, flip: Bool)? {
         func pick(_ set: [Sprite], flips: Bool = true) -> (Sprite, Bool) { (set[p.look % set.count], flips && p.look & 64 != 0) }
@@ -24,18 +24,6 @@ extension Game {
         case .chest: return (p.active ? Scenery.chest : Scenery.chestOpen, false)
         case .flower, .litter, .floating, .wall, .gate: return nil
         }
-    }
-
-    /// How brightly a path lamp burns. Each is lit at its own moment around dusk.
-    private func lampLevel(_ p: Prop) -> Float {
-        let delay = Float(p.look % 97) / 97 * 0.05
-        let dusk = smoothstep(0.70 + delay, 0.708 + delay, clock), dawn = 1 - smoothstep(0.25 + delay, 0.258 + delay, clock)
-        return max(dusk, dawn, p.biome == .fen ? 0.8 : 0)
-    }
-
-    private func flicker(_ seed: Int) -> Float {
-        let t = Float(tick), s = Float(seed % 628)
-        return 1 + sin(t * 0.13 + s) * 0.025 + sin(t * 0.31 + s * 2.3) * 0.02 + sin(t * 0.57 + s * 0.7) * 0.012
     }
 
     /// What a prop does to the light around it, whether or not it is in view itself.
@@ -88,7 +76,7 @@ extension Game {
             if let from = house.smoke { smoke(foot + Vec2(Float(from.x - 12), Float(from.y + 18 - house.sprite.height)), seed: id, size: 1) }
         case .greatLantern:
             // The sun settles inside it, so its shadow narrows away as that comes near.
-            let solid = phase == .kingFalls ? 1 - smoothstep(Float(Self.sunLeaves), Float(Self.sunLeaves + 25), Float(phaseTicks))
+            let solid = phase == .kingFalls ? 1 - smoothstep(Float(Game.sunLeaves), Float(Game.sunLeaves + 25), Float(phaseTicks))
                 : phase == .victory ? smoothstep(0, 30, Float(phaseTicks)) : 1
             if solid > 0 { block(11 * solid) }
             if lanternLit { glow(0, -4, 250, Light.lantern, 2.2) }
@@ -102,15 +90,6 @@ extension Game {
                 glow(0, -4, 66, Self.emberLight(p.biome), 1.4)
             }
         default: break
-        }
-    }
-
-    static func emberLight(_ b: Biome) -> RGB { b == .fen ? Light.moss : b == .snow ? Light.ice : Light.fire }
-
-    private func torchLit(_ p: Prop) -> Bool {
-        world.shrines.indices.contains { i in
-            let s = world.shrines[i]
-            return s.center.distance(to: p.tile) < 8 && (s.cleared || activeShrine == i)
         }
     }
 

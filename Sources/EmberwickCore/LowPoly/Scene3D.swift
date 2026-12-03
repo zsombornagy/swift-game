@@ -55,7 +55,7 @@ extension LowPolyRenderer {
             if ambient.g < 0.93 {
                 for l in Scenery.houses[p.variant].lights { shine(door + V3(Float(l.x - 36), 12, 10), 56 * shake, l.color, 1.1 * shake) }
             }
-            if let c = Mesh.chimney(p.variant) { smoke(door + c, seed: id, size: 1) }
+            if let c = Mesh.chimney(p.house) { smoke(door + c, seed: id, size: 1) }
         case .greatLantern:
             let fire = f + V3(0, 39, -1)
             if lanternLit {
@@ -88,7 +88,8 @@ extension LowPolyRenderer {
             guard relief.depth(x, z) > 0.75 else { return }
             things.pose = at(V3(x, GroundBuilder.waterLevel + sin(now * 0.03 + drift) * 0.5 + 0.6, z))
             things.floating(p)
-        default: break
+        // These never change, so `stand` is all there is to them.
+        case .tree, .rock, .bush, .stump, .tallGrass, .flower, .litter, .reeds, .clutter, .ruin, .sign, .wall, .gate: break
         }
         things.pose = Pose()
     }
@@ -191,9 +192,15 @@ extension LowPolyRenderer {
         guard e.kind == .king || e.state == .spawning || size > 0.01 else { return }
         var pose = at(spot(pos, z)).turned(yaw)
         if e.kind != .king && e.state != .spawning && e.shrine == nil { pose = pose.scaled(size) }
-        let tall: Float = [12, 14, 20, 22, 46][e.kind.rawValue]
-        let winding = e.state == .windup, start: Float = [0, 18, 26, 30, 40][e.kind.rawValue]
-        let wound = winding ? smoothstep(0, 0.7, 1 - Float(e.timer) / start) : 0
+        // How far it has to rise out of the ground, and for how many steps it winds up.
+        let (tall, windup): (Float, Float) = switch e.kind {
+        case .slime: (12, 0)
+        case .bat: (14, 18)
+        case .husk: (20, 26)
+        case .golem: (22, 30)
+        case .king: (46, 40)
+        }
+        let wound = e.state == .windup && windup > 0 ? smoothstep(0, 0.7, 1 - Float(e.timer) / windup) : 0
         figures.tint = nil
         var rise: Float = 1
         if e.state == .spawning { rise = 1 - (Float(e.timer) - blend + 1) / 45; figures.tint = (Paint("v"), 1 - smoothstep(0.7, 1, rise) * 0.6) }

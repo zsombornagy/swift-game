@@ -406,7 +406,7 @@ public final class LowPolyRenderer: GameReader {
         case .sign: m.signpost()
         case .house:
             m.pose = plain.moved(Float(p.tile.x * 16 + 32), 0, Float(p.tile.y * 16 + 32))
-            m.house(p.variant)
+            m.house(p.house)
             c.lively.append(id)
         case .wall, .gate: break
         }
@@ -416,7 +416,7 @@ public final class LowPolyRenderer: GameReader {
         case .ember: m.glowing(p)
         case .pedestal: m.altar(p.biome)
         case .greatLantern: m.greatLantern()
-        default: break
+        case .tree, .rock, .bush, .stump, .tallGrass, .flower, .litter, .reeds, .floating, .chest, .clutter, .ruin, .sign, .house, .wall, .gate: break
         }
     }
 

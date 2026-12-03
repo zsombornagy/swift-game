@@ -14,7 +14,7 @@ extension PixelRenderer {
         case .stump: return (Scenery.stump, false)
         case .torch: return (ShrineArt.brazier, false)
         case .lamp: return (Scenery.lamp, false)
-        case .clutter: return pick(Scenery.clutter, flips: false)
+        case .clutter: return (Scenery.clutter[p.clutter.rawValue], false)
         case .ruin: return pick(Scenery.ruins, flips: false)
         case .ember: return (Scenery.embers[p.biome]!, false)
         case .house: return (Scenery.houses[p.variant].sprite, false)

@@ -67,6 +67,27 @@ enum PropKind: Sendable {
     }
 }
 
+/// The buildings, in the order of `Prop.variant`. One for every villager, in the order of `NPC.Role`, a barn, and a trader's
+/// hut for every land. Both looks go through this, so a new one does not compile until each has a drawing of it.
+enum HouseKind: Int, CaseIterable, Sendable {
+    case elderHall, smithy, bakery, cottage, barn
+    case meadowHut, autumnHut, fenHut, snowHut
+
+    static func hut(of land: Biome) -> HouseKind {
+        switch land {
+        case .meadow: .meadowHut
+        case .autumn: .autumnHut
+        case .fen: .fenHut
+        case .snow: .snowHut
+        }
+    }
+}
+
+/// What stands about in the village and beside the paths. Like `HouseKind`, every one needs a drawing in both looks.
+enum ClutterKind: Int, CaseIterable, Sendable {
+    case barrel, blueBarrel, crate, crates, hay, jars
+}
+
 struct Prop: Sendable {
     var kind: PropKind
     var tile: Tile
@@ -79,6 +100,11 @@ struct Prop: Sendable {
     /// of the island does not depend on how many looks there are.
     var look: Int { Int(Prop.looks.hash(tile.x, tile.y) >> 3) }
     private static let looks = Noise(seed: 1811)
+
+    /// Only for a house.
+    var house: HouseKind { HouseKind(rawValue: variant)! }
+    /// Only for clutter.
+    var clutter: ClutterKind { ClutterKind(rawValue: look % ClutterKind.allCases.count)! }
 
     /// One kind of grass tends to grow in patches, with strays at the edges.
     var grassLook: Int {

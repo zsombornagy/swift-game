@@ -6,16 +6,27 @@ struct House: Sendable {
     var smoke: (x: Int, y: Int)?
 }
 
-/// One house for every villager, in the order of `NPC.Role`, a barn, and a trader's hut for every land.
-/// All are 72 pixels wide and stand on the bottom row of a 76 pixel drawing.
+/// One drawing for every `HouseKind`, in that order. All are 72 pixels wide and stand on the bottom row of a 76 pixel drawing.
 extension Scenery {
     static let houses: [House] = {
-        var all = [elderHall(), smithy(), bakery(), cottage(), barn()] + Biome.allCases.map { hut($0) }
+        var all = HouseKind.allCases.map { (kind: HouseKind) -> House in
+            switch kind {
+            case .elderHall: elderHall()
+            case .smithy: smithy()
+            case .bakery: bakery()
+            case .cottage: cottage()
+            case .barn: barn()
+            case .meadowHut: hut(.meadow)
+            case .autumnHut: hut(.autumn)
+            case .fenHut: hut(.fen)
+            case .snowHut: hut(.snow)
+            }
+        }
         for (i, s) in skin("houses", all.map { $0.sprite }).enumerated() { all[i].sprite = s }
         return all
     }()
     /// The ones before it stand in the village.
-    static let firstHut = 5
+    static let firstHut = HouseKind.meadowHut.rawValue
 
     private static let ground = 74
 

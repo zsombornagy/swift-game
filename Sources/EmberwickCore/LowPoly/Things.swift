@@ -51,18 +51,18 @@ extension Mesh {
     mutating func clutter(_ p: Prop) {
         let was = pose
         pose = pose.turned(Float(p.look >> 4 & 15) * 0.05 - 0.4)
-        switch p.look % Scenery.clutter.count {
-        case 0, 1:
+        switch p.clutter {
+        case .barrel, .blueBarrel:
             post(0, 0, from: -1, to: 6, 4.4, 5.6, sides: 9, Paint("B"))
-            post(0, 0, from: 6, to: 12.5, 5.6, 4.6, sides: 9, Paint("B"), top: Paint(p.look % Scenery.clutter.count == 0 ? "t" : "c"))
+            post(0, 0, from: 6, to: 12.5, 5.6, 4.6, sides: 9, Paint("B"), top: Paint(p.clutter == .barrel ? "t" : "c"))
             for y in [Float(2.4), 9.4] { post(0, 0, from: y, to: y + 1.2, 5.5, 5.6, sides: 9, Paint("n")) }
-        case 2, 3:
+        case .crate, .crates:
             crate(V3(0, 4, 0), 5)
-            if p.look % Scenery.clutter.count == 3 { pose = pose.turned(0.5); crate(V3(0, 12.5, 0), 3.6) }
-        case 4:
+            if p.clutter == .crates { pose = pose.turned(0.5); crate(V3(0, 12.5, 0), 3.6) }
+        case .hay:
             beam(V3(-6, 5, 0), V3(6, 5, 0), 5.6, 5.6, sides: 9, Paint("e"))
             for x in [Float(-3), 3] { beam(V3(x - 0.4, 5, 0), V3(x + 0.4, 5, 0), 5.9, 5.9, sides: 9, Paint("a")) }
-        default:
+        case .jars:
             for (x, z, k) in [(Float(-3), Float(0), Float(1)), (4, 2, 0.75), (2, -4, 0.8)] {
                 post(x, z, from: -1, to: 4 * k, 2.6 * k, 3.8 * k, sides: 7, Paint("A"))
                 post(x, z, from: 4 * k, to: 8 * k, 3.8 * k, 1.7 * k, sides: 7, Paint("3"))

@@ -1,27 +1,30 @@
-/// The houses of the village and the traders' huts, in the order of `Scenery.houses`.
+/// The houses of the village and the traders' huts, one for every `HouseKind`.
 ///
 /// The middle of the front wall's foot is at the origin. A house covers four tiles by two, so it reaches from -32 to 32 and
 /// back to -32, and it looks toward the viewer. Windows are where `House.lights` says.
 extension Mesh {
-    mutating func house(_ variant: Int) {
-        switch variant {
-        case 0: elderHall()
-        case 1: smithy()
-        case 2: bakery()
-        case 3: cottage()
-        case 4: barn()
-        default: hut(Biome(rawValue: variant - Scenery.firstHut) ?? .meadow)
+    mutating func house(_ kind: HouseKind) {
+        switch kind {
+        case .elderHall: elderHall()
+        case .smithy: smithy()
+        case .bakery: bakery()
+        case .cottage: cottage()
+        case .barn: barn()
+        case .meadowHut: hut(.meadow)
+        case .autumnHut: hut(.autumn)
+        case .fenHut: hut(.fen)
+        case .snowHut: hut(.snow)
         }
     }
 
     /// Where smoke comes out, if it does.
-    static func chimney(_ variant: Int) -> V3? {
-        switch variant {
-        case 1: V3(-18, 66, -12)
-        case 2: V3(23, 60, -10)
-        case 3: V3(-18, 58, -22)
-        case 5...: V3(17, 56, -20)
-        default: nil
+    static func chimney(_ kind: HouseKind) -> V3? {
+        switch kind {
+        case .smithy: V3(-18, 66, -12)
+        case .bakery: V3(23, 60, -10)
+        case .cottage: V3(-18, 58, -22)
+        case .meadowHut, .autumnHut, .fenHut, .snowHut: V3(17, 56, -20)
+        case .elderHall, .barn: nil
         }
     }
 

@@ -113,7 +113,12 @@ extension PixelRenderer {
     func drawEnemy(_ e: Enemy, _ cx: Int, _ cy: Int) {
         let x = Int(e.pos.x.rounded()) - cx, y = Int(e.pos.y.rounded()) - cy, lift = Int(e.z.rounded())
         guard x > -40, x < canvas.width + 40, y > -40, y < canvas.height + 60 else { return }
-        let spot = [6, 5, 6, 10, 14][e.kind.rawValue]
+        let spot = switch e.kind {
+        case .bat: 5
+        case .slime, .husk: 6
+        case .golem: 10
+        case .king: 14
+        }
         canvas.stand(at: y)
         defer { canvas.foot = Canvas.flat }
         lighting.contact(x, y, spot, max(2, spot / 4))

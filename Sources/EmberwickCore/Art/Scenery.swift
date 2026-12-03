@@ -56,9 +56,16 @@ enum Scenery {
     ......KK......
     """))
 
-    static let clutter: [Sprite] = skin("clutter", [
-        barrel(lid: "BtT"), barrel(lid: "uUc"), crates(high: false), crates(high: true), hay(), jars(),
-    ])
+    static let clutter: [Sprite] = skin("clutter", ClutterKind.allCases.map { (kind: ClutterKind) -> Sprite in
+        switch kind {
+        case .barrel: barrel(lid: "BtT")
+        case .blueBarrel: barrel(lid: "uUc")
+        case .crate: crates(high: false)
+        case .crates: crates(high: true)
+        case .hay: hay()
+        case .jars: jars()
+        }
+    })
 
     private static func barrel(lid: String) -> Sprite {
         var s = Sprite(width: 14, height: 18)

@@ -129,7 +129,7 @@ extension WorldGenerator {
                   yard.allSatisfy({ world.ground($0) == (spreads ? world.biome($0) : land).ground && world.prop($0) == nil && !reserved[$0] }),
                   steps[door] > 0, paths.allSatisfy({ $0.distance(to: t) > away }) else { continue }
             for q in yard { world.ground[q] = land.ground; world.biome[q] = land }
-            let id = place(.house, t, variant: Scenery.firstHut + land.rawValue)
+            let id = place(.house, t, variant: HouseKind.hut(of: land).rawValue)
             for dy in 0..<2 {
                 for dx in 0..<4 {
                     world.solid[Tile(t.x + dx, t.y + dy)] = true

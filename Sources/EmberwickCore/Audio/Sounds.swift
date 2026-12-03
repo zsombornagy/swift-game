@@ -74,7 +74,7 @@ extension Sound {
             for (k, f) in notes.enumerated() { out += bell(f, ms, vol, at: k * step) }
             return out
         }
-        let d4: Float = 293.7, a4: Float = 440, b4: Float = 493.9, d5: Float = 587.3, e5: Float = 659.3, a5: Float = 880, b5: Float = 987.8
+        let d4: Float = 293.7, a4: Float = 440, d5: Float = 587.3, e5: Float = 659.3, a5: Float = 880, b5: Float = 987.8
         let d6: Float = 1174.7
         switch self {
         case .swing: return [wind(700, 3000, 150, 0.4, attack: 30)]

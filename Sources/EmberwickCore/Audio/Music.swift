@@ -40,7 +40,6 @@ struct Music {
 
     private static func sketch(_ m: Mood) -> Sketch {
         let bell = TrackerSong.Instrument(name: "Bell", wave: .triangle, volume: 17, attack: 4, ring: 10)
-        let flute = TrackerSong.Instrument(name: "Flute", wave: .pulse(0.5), volume: 7, attack: 70, ring: 2, hold: 35, vibrato: 16)
         let reed = TrackerSong.Instrument(name: "Reed", wave: .pulse(0.25), volume: 10, attack: 25, ring: 2, hold: 30, vibrato: 12)
         switch m {
         case .title:

@@ -111,6 +111,23 @@ final class LowPolyTests: XCTestCase {
         XCTAssertTrue(next.interface.looks.shows == (true, false))
     }
 
+    /// Only the player and the king show through trees and houses.
+    func testMonstersAndVillagersCanBeHidden() {
+        let g = Game(seed: 3, size: smallIsland), r = LowPolyRenderer(g)
+        func outlined() -> Int {
+            r.frame(blend: 1, width: 1152, height: 648, zoom: 3, dim: 0)
+            return r.draws.filter { $0.pass == .outline }.reduce(0) { $0 + $1.count }
+        }
+        XCTAssertEqual(outlined(), 0, "there are only villagers on the title screen")
+        g.begin()
+        let player = outlined()
+        XCTAssertGreaterThan(player, 0)
+        g.enemies = [Enemy(id: 1, kind: .golem, biome: .meadow, pos: g.player.pos + Vec2(30, 0))]
+        XCTAssertEqual(outlined(), player)
+        g.enemies.append(Enemy(id: 2, kind: .king, biome: .meadow, pos: g.player.pos + Vec2(-30, 0)))
+        XCTAssertGreaterThan(outlined(), player)
+    }
+
     /// The platforms read vertices by these offsets.
     func testVertexLayout() {
         XCTAssertEqual(MemoryLayout<Vertex>.stride, 32)

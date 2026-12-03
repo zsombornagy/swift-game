@@ -159,7 +159,10 @@ extension LowPolyRenderer {
                 figures.villager(n, look: ease(n, look), tick: now, blink: (tick + n.role.rawValue * 71) % 230 < 7)
             }
         }
-        for e in enemies { addEnemy(e) }
+        for e in enemies where e.kind != .king { addEnemy(e) }
+        // As in the pixel art, monsters and villagers can be hidden. The king cannot, since that would be unfair, and neither can the player.
+        outlinedFrom = figures.vertices.count
+        for e in enemies where e.kind == .king { addEnemy(e) }
         figures.tint = nil
         if phase == .kingFalls && phaseTicks < Game.sunBursts {
             figures.pose = at(spot(fallenKing.pos, fallenHeight + 4))

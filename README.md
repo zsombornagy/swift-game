@@ -177,7 +177,7 @@ core.
 **And a second one, for triangles.** The low-poly version is another reader of the same game. It builds every tree, house and monster
 out of code and palette colors, and hands the graphics card a list of triangles, with OpenGL on the desktop and WebGL 2 in the
 browser. Sun, clouds, mist and lamps follow the same clock as in the pixel art. Lamps do not cast shadows there, and themes
-change its colors but not its shapes. Whoever walks behind something shows through it.
+change its colors but not its shapes. You and the Hollow King show through whatever you walk behind.
 
 **Art written as text.** Characters and monsters are typed out, one character per pixel:
 

@@ -12,7 +12,7 @@ public final class LowPolyRenderer: GameReader {
         /// Into the shadow map, seen from the sun.
         case shadow = 0
         case solid = 1
-        /// Only where something is in front: whoever walks behind a tree stays visible.
+        /// Only where something is in front: the player and the king stay visible behind a tree or a house.
         case outline = 2
         /// Adds to what is there, or covers it thinly.
         case clear = 3
@@ -45,8 +45,9 @@ public final class LowPolyRenderer: GameReader {
 
     struct Lamp { var at: V3, radius: Float, color: RGB, strength: Float }
     var lamps: [Lamp] = []
-    /// People and monsters, whose outline shows through things.
+    /// People and monsters. The outline of those from `outlinedFrom` on shows through things.
     var figures = Mesh()
+    var outlinedFrom = 0
     /// What else moves and throws a shadow.
     var things = Mesh()
     /// Flames, sparks and smoke, which do not.
@@ -237,7 +238,7 @@ public final class LowPolyRenderer: GameReader {
             draw(.shadow, 0, b)
         }
         for s in solids { draws.append(Draw(pass: .solid, slot: s.slot, first: 0, count: s.count)) }
-        draw(.outline, 0, a)
+        draw(.outline, outlinedFrom, a)
         draw(.solid, 0, c)
         for s in grasses { draws.append(Draw(pass: .solid, slot: s.slot, first: 0, count: s.count)) }
         for s in waters { draws.append(Draw(pass: .clear, slot: s.slot, first: 0, count: s.count)) }

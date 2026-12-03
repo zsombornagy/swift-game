@@ -4,6 +4,8 @@ import Darwin
 import Glibc
 #elseif canImport(Musl)
 import Musl
+#elseif canImport(CWindows)
+import CWindows
 #elseif canImport(WASILibc)
 import WASILibc
 #endif

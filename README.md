@@ -16,7 +16,7 @@ music, the tests and this README.
 
 The game has no asset files, apart from the icon that an iPhone app must have. No PNGs, no WAVs, no fonts and no game engine. [Themes](docs/themes/README.md) can change its look and music, and they are
 text too. The images in `docs/` are
-screenshots. It runs as a native Mac app and in the browser.
+screenshots. It runs as a native Mac app, as a single file on Windows, and in the browser.
 
 ![Gameplay: autumn woods, a shrine in the snow, woods at night and the boss fight](docs/gameplay.gif)
 
@@ -94,6 +94,22 @@ To work on it in Xcode, open `Package.swift` and run the `Emberwick` scheme.
 </details>
 
 On Debian 13 the equivalent is `sudo apt install swiftlang libsdl2-dev pkg-config`.
+
+## Build it for Windows
+
+This makes one `Emberwick.exe` for 64-bit Windows, on a Mac or on Linux. It needs no installation and no other files.
+You need the toolchain from swift.org, as for the web version, and MinGW:
+
+```sh
+brew install swiftly mingw-w64
+swiftly init
+swiftly install 6.4.3
+scripts/build-windows.sh
+# then copy .build/windows/Emberwick.exe to the Windows computer
+```
+
+The script downloads SDL2 and builds it in. Windows warns before it starts a program that nobody signed: choose "More info"
+and then "Run anyway". The game saves in `%APPDATA%\Emberwick`.
 
 ## Build it for an iPhone
 
@@ -260,6 +276,7 @@ node --test Tests/studio.test.mjs  # the studio, against the compiled game in do
 ```
 Sources/
   CSDL2/            Module map for the system SDL2 library
+  CWindows/         The functions of Windows that the Windows version calls
   EmberwickCore/    The whole game. Does not know SDL or browsers exist
     Support/        Vectors, random numbers, noise
     Render/         Pixel art: palette, canvas, font, lighting, scene and HUD drawing
@@ -272,7 +289,7 @@ Sources/
   Emberwick/        SDL2 shell: window, OpenGL, input, audio queue, main loop
   EmberwickWeb/     WebAssembly shell: the functions the web page calls
 docs/               The web page, the studio, themes, the compiled game, screenshots and the PDF
-scripts/            Web build
+scripts/            Web and Windows builds
 Tests/
 ```
 

@@ -1,25 +1,24 @@
 import CSDL2
 import EmberwickCore
-import Foundation
 
-let options = Options(Array(CommandLine.arguments.dropFirst()))
+let options = Options(arguments())
 
 if options.exportTheme {
-    FileHandle.standardOutput.write(Data(Theme.template()))
-    exit(0)
+    writeOut(Theme.template())
+    leave(0)
 }
 if !options.themes.isEmpty {
     var text: [UInt8] = []
     for file in options.themes {
-        guard let data = FileManager.default.contents(atPath: file) else {
-            FileHandle.standardError.write(Data("Cannot read \(file)\n".utf8))
-            exit(2)
+        guard let data = read(file) else {
+            complain("Cannot read \(file)")
+            leave(2)
         }
-        text += Array(data) + [10, 10]
+        text += data + [10, 10]
     }
     Theme.current = Theme(text)
     Theme.drawEverything()
-    for p in Theme.current.problems { FileHandle.standardError.write(Data("Theme: \(p)\n".utf8)) }
+    for p in Theme.current.problems { complain("Theme: \(p)") }
 }
 
 // The autopilot's journeys are not worth keeping, and must not replace the player's.
@@ -33,36 +32,39 @@ var view = PixelRenderer(game)
 var world: LowPolyRenderer?
 var autopilot = Autopilot()
 
-if let dir = options.headlessDir {
-    try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
-    let platform = options.lowPoly ? try Platform(title: "Emberwick", muted: true, hidden: true) : nil
-    if platform != nil {
-        world = LowPolyRenderer(game)
-        view.interface.looks.offer(lowPoly: true, game.phase)
-    }
-    for i in 0..<options.frames {
-        game.update(autopilot.input(for: game))
-        _ = game.drainSounds()
-        world?.step()
-        view.interface.looks.step(game.phase)
-        if i % options.every == 0 {
-            let name = String(format: "%@/frame%06d.bmp", dir, i)
-            if let platform, let world {
-                let zoom = 3, w = Game.width * zoom, h = Game.height * zoom
-                platform.graphics.refresh(view)
-                world.frame(blend: 1, width: w, height: h, zoom: zoom, dim: view.interface.worldDim)
-                let pixels = platform.graphics.capture(view, world, scale: zoom, width: Int32(w), height: Int32(h))
-                try Data(encodeBMP(pixels, width: w, height: h)).write(to: URL(fileURLWithPath: name))
-                continue
-            }
-            view.render()
-            try Data(encodeBMP(view.snapshot(), width: view.layers.width, height: view.layers.height)).write(to: URL(fileURLWithPath: name))
+do throws(GraphicsError) {
+    if let dir = options.headlessDir {
+        makeFolder(dir)
+        let platform = options.lowPoly ? try Platform(title: "Emberwick", muted: true, hidden: true) : nil
+        if platform != nil {
+            world = LowPolyRenderer(game)
+            view.interface.looks.offer(lowPoly: true, game.phase)
         }
+        for i in 0..<options.frames {
+            game.update(autopilot.input(for: game))
+            _ = game.drainSounds()
+            world?.step()
+            view.interface.looks.step(game.phase)
+            if i % options.every == 0 {
+                let number = String(i)
+                let name = dir + "/frame" + String(repeating: "0", count: max(0, 6 - number.count)) + number + ".bmp"
+                func keep(_ picture: [UInt8]) throws(GraphicsError) {
+                    guard write(picture, to: name) else { throw GraphicsError("Cannot write \(name)") }
+                }
+                if let platform, let world {
+                    let zoom = 3, w = Game.width * zoom, h = Game.height * zoom
+                    platform.graphics.refresh(view)
+                    world.frame(blend: 1, width: w, height: h, zoom: zoom, dim: view.interface.worldDim)
+                    let pixels = platform.graphics.capture(view, world, scale: zoom, width: Int32(w), height: Int32(h))
+                    try keep(encodeBMP(pixels, width: w, height: h))
+                    continue
+                }
+                view.render()
+                try keep(encodeBMP(view.snapshot(), width: view.layers.width, height: view.layers.height))
+            }
+        }
+        leave(0)
     }
-    exit(0)
-}
-
-do {
     let platform = try Platform(title: "Emberwick", muted: options.mute)
     let ticksPerSecond = Double(SDL_GetPerformanceFrequency())
     let step = 1.0 / 60
@@ -124,6 +126,5 @@ do {
     if let store, case let journey = game.save(), !journey.isEmpty { store.write(journey) }
     platform.shutdown()
 } catch {
-    FileHandle.standardError.write(Data("Emberwick could not start. \(error)\n".utf8))
-    exit(1)
+    failToStart("Emberwick could not start. \(error.description)")
 }

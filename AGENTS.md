@@ -29,6 +29,8 @@ to get wrong and what no test or compiler would tell you.
 
 - The iPhone app in `iOS/` compiles `Graphics.swift`, `OpenGL.swift` and `SaveFile.swift` too. Keep SDL out of them, apart from what is
   in `#if` already, and use only what OpenGL ES 3.0 also has. No test builds that app.
+- `scripts/build-windows.sh` compiles `Emberwick` with Embedded Swift, where there is no Foundation and no main actor. Keep both to
+  `System.swift` and `SaveFile.swift`, with a twin in `Windows.swift`, and only pass C numbers and pointers, never structs by value.
 - Everything needs a drawing in both looks, `PixelRenderer` and `LowPolyRenderer`. Switch over its kind without a `default`, so
   that the compiler asks for it. If it is tall enough to hide the player, add it to `LowPolyRenderer.fills`.
 - Every drawing in `Art/` goes through `skin("name", ...)`, into `Theme.drawEverything` and into `Art/Catalog.swift`. Renaming or

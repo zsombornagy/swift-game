@@ -2,7 +2,9 @@ import EmberwickCore
 
 /// Shows either picture of the game: the layers of the pixel art, or the triangles of the low-poly world.
 /// The second is drawn anew for every refresh of the screen, and the first only moved.
+#if !canImport(CWindows)  // It has one thread, and no actors.
 @MainActor
+#endif
 final class Graphics {
     private let gl: OpenGL
     private let pictures: UInt32, shadows: UInt32
@@ -16,7 +18,7 @@ final class Graphics {
     private var layers: [(texture: UInt32, width: Int32, height: Int32)] = []
     private var slots: [Int: (array: UInt32, buffer: UInt32)] = [:]
 
-    init() throws {
+    init() throws(GraphicsError) {
         gl = try OpenGL()
         pictures = try gl.program(Shaders.pictureVertex, Shaders.pictureFragment)
         var made: [(program: UInt32, uniforms: Int32, pass: Int32)] = []

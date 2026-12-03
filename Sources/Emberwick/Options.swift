@@ -1,5 +1,3 @@
-import Foundation
-
 struct Options {
     var seed = UInt64.random(in: 1...999_999)
     var size: Int?
@@ -34,8 +32,8 @@ struct Options {
     init(_ args: [String]) {
         var it = args.makeIterator()
         func fail(_ message: String) -> Never {
-            FileHandle.standardError.write(Data("\(message)\n\n\(Self.usage)\n".utf8))
-            exit(2)
+            complain("\(message)\n\n\(Self.usage)")
+            leave(2)
         }
         func number(_ flag: String) -> Int {
             guard let v = it.next().flatMap(Int.init), v >= 0 else { fail("\(flag) needs a non-negative number") }
@@ -58,7 +56,7 @@ struct Options {
             case "--capture":
                 guard let d = it.next() else { fail("--capture needs a directory") }
                 headlessDir = d
-            case "-h", "--help": print(Self.usage); exit(0)
+            case "-h", "--help": print(Self.usage); leave(0)
             default: fail("Unknown option \(a)")
             }
         }

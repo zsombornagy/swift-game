@@ -1,3 +1,4 @@
+#if !canImport(CWindows)  // See Windows.swift.
 import Foundation
 
 /// A small file that lasts, such as the journey: in Application Support on a Mac, and in ~/.local/share on Linux.
@@ -28,3 +29,4 @@ final class SaveFile {
         }
     }
 }
+#endif

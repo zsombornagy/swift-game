@@ -1,13 +1,12 @@
 import CSDL2
 import EmberwickCore
 
-struct SDLError: Error, CustomStringConvertible {
-    let description: String
-    init(_ what: String) { description = "\(what): \(String(cString: SDL_GetError()))" }
-}
+func SDLError(_ what: String) -> GraphicsError { GraphicsError("\(what): \(String(cString: SDL_GetError()))") }
 
 /// Everything SDL: one window, the keys and pads, one audio queue.
+#if !canImport(CWindows)  // It has one thread, and no actors.
 @MainActor
+#endif
 final class Platform {
     private let window: OpaquePointer
     private let context: SDL_GLContext
@@ -30,10 +29,12 @@ final class Platform {
     private var digits: [Int] = []
 
     /// `hidden` is for captures.
-    init(title: String, muted: Bool, hidden: Bool = false) throws {
+    init(title: String, muted: Bool, hidden: Bool = false) throws(GraphicsError) {
         // Holding A must walk, not offer accented letters. Homebrew's SDL2 runs on top of SDL3, which has this
         // hint (SDL_HINT_MAC_PRESS_AND_HOLD) but SDL2's headers do not. It has to be set before `SDL_Init`.
         SDL_SetHint("SDL_MAC_PRESS_AND_HOLD", "0")
+        // Windows enlarges and blurs what does not say that it knows about sharp screens. Elsewhere this means nothing.
+        SDL_SetHint("SDL_WINDOWS_DPI_SCALING", "1")
         guard SDL_Init(UInt32(SDL_INIT_VIDEO) | UInt32(SDL_INIT_AUDIO) | UInt32(SDL_INIT_GAMECONTROLLER)) == 0 else { throw SDLError("SDL_Init") }
         // The newest that every Mac has had for years.
         for (what, value) in [(SDL_GL_CONTEXT_MAJOR_VERSION, 3), (SDL_GL_CONTEXT_MINOR_VERSION, 3), (SDL_GL_CONTEXT_PROFILE_MASK, 1),

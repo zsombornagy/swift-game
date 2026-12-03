@@ -86,8 +86,8 @@ struct OpenGL {
     let blitFramebuffer: @convention(c) (Int32, Int32, Int32, Int32, Int32, Int32, Int32, Int32, UInt32, UInt32) -> Void
 
     /// Needs a context.
-    init() throws {
-        func find<F>(_ name: String) throws -> F {
+    init() throws(GraphicsError) {
+        func find<F>(_ name: String) throws(GraphicsError) -> F {
             guard let p = Self.address("gl" + name) else { throw GraphicsError("OpenGL has no gl\(name)") }
             return unsafeBitCast(p, to: F.self)
         }
@@ -112,7 +112,7 @@ struct OpenGL {
         blitFramebuffer = try find("BlitFramebuffer")
     }
 
-    func program(_ vertex: String, _ fragment: String) throws -> UInt32 {
+    func program(_ vertex: String, _ fragment: String) throws(GraphicsError) -> UInt32 {
         let p = createProgram()
         for (kind, text) in [(GL.vertexShader, vertex), (GL.fragmentShader, fragment)] {
             let s = createShader(kind)

@@ -1,0 +1,4 @@
+module CWindows [system] {
+    header "windows.h"
+    export *
+}

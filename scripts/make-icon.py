@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Draws the icon of the iPhone app, which has to be a PNG: a lantern at dusk, one character per pixel, in the game's palette."""
-import math, pathlib, re, struct, zlib
+"""Draws the icon of the iPhone app, which has to be a PNG: a lantern at dusk, one character per pixel, in the game's palette.
+With the name of a file, it writes the icon of the Windows version there instead."""
+import math, pathlib, re, struct, sys, zlib
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT = ROOT / "iOS/App/Assets.xcassets/AppIcon.appiconset/icon.png"
@@ -68,8 +69,20 @@ for y in range(SIZE):
         line.append(c)
     picture.append(line)
 
-raw = b"".join((b"\0" + b"".join(bytes(c) * SCALE for c in line)) * SCALE for line in picture)
 chunk = lambda kind, data: struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
-OUT.parent.mkdir(parents=True, exist_ok=True)
-OUT.write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", SIZE * SCALE, SIZE * SCALE, 8, 2, 0, 0, 0))
-                + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
+def png(scale):
+    raw = b"".join((b"\0" + b"".join(bytes(c) * scale for c in line)) * scale for line in picture)
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", SIZE * scale, SIZE * scale, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
+
+if len(sys.argv) > 1:
+    # For Windows: a few sizes in one file, where 0 stands for 256.
+    images = [(SIZE * s, png(s)) for s in (1, 2, 4, 8)]
+    at, head = 6 + 16 * len(images), struct.pack("<HHH", 0, 1, len(images))
+    for size, data in images:
+        head += struct.pack("<BBBBHHII", size % 256, size % 256, 0, 0, 1, 24, len(data), at)
+        at += len(data)
+    pathlib.Path(sys.argv[1]).write_bytes(head + b"".join(data for _, data in images))
+else:
+    OUT.parent.mkdir(parents=True, exist_ok=True)
+    OUT.write_bytes(png(SCALE))

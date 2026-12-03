@@ -93,14 +93,15 @@ final class GameTests: XCTestCase {
     }
 
     func testFlameWaveAndItsSwingHitOnce() {
-        for distance in [Float(16), 20, 26, 32] {
+        for (distance, sharp) in [(Float(16), 1), (20, 1), (26, 1), (32, 1), (16, 2), (26, 2)] {
             let g = started()
+            g.player.damage = sharp
             g.player.aim = Vec2(1, 0)
             g.player.embers = [.autumn]
             let i = g.spawn(.golem, biome: .snow, at: g.player.pos + Vec2(distance, 0))
             g.update(Input(held: .attack))
             for _ in 0..<40 { g.update(Input()) }
-            XCTAssertEqual(g.enemies[i].hp, EnemyKind.golem.maxHP - 1, "at \(distance)")
+            XCTAssertEqual(g.enemies[i].hp, EnemyKind.golem.maxHP - sharp, "at \(distance)")
         }
     }
 

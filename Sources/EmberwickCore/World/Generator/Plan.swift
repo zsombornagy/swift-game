@@ -31,7 +31,8 @@ struct Plan: Sendable {
         // More to find on a larger island, but not so much more that money means nothing.
         chests = Int((9 * scale).rounded())
         monsters = Int(120 * area)
-        prices = scale
+        // Much less than in step with the island: whoever cannot pay for the sword dies on the way to earning it.
+        prices = 1 + (scale - 1) * 0.45
 
         let lands: [Biome] = [.autumn, .fen, .snow]
         let turn = rng.range(0, 2 * .pi), c = center, out = shore * 0.75

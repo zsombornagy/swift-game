@@ -41,6 +41,14 @@ final class GameTests: XCTestCase {
         XCTAssertEqual(g.phase, .victory)
     }
 
+    /// What the smith asks must not grow as fast as the island, or the sword comes too late to help.
+    func testTheSwordStaysAffordable() {
+        let small = started(), large = Game(seed: 7)
+        XCTAssertEqual(small.whetstonePrice, 40)
+        XCTAssertTrue((80...130).contains(large.whetstonePrice), "\(large.whetstonePrice)")
+        XCTAssertLessThan(large.potionPrice * 3, large.whetstonePrice)
+    }
+
     /// It stands for a person, who does not react the moment a monster shows up.
     func testAutopilotTakesAMomentToNotice() {
         let g = started()

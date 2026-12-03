@@ -1,13 +1,13 @@
 import Foundation
 
-/// The journey on disk: in Application Support on a Mac, and in ~/.local/share on Linux.
+/// A small file that lasts, such as the journey: in Application Support on a Mac, and in ~/.local/share on Linux.
 final class SaveFile {
     private let url: URL?
     private var complained = false
 
-    init() {
+    init(_ name: String) {
         let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
-        url = folder?.appendingPathComponent("Emberwick/save.txt")
+        url = folder?.appendingPathComponent("Emberwick/" + name)
     }
 
     func read() -> [UInt8]? { url.flatMap { try? Data(contentsOf: $0) }.map { Array($0) } }

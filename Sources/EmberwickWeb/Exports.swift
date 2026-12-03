@@ -81,6 +81,8 @@ func offerLooks(lowPoly: Int32) { Session.current.view.interface.looks.offer(low
 /// The page cannot draw triangles, or not any more.
 @_expose(wasm, "onlyPixels") @_cdecl("onlyPixels") func onlyPixels() { Session.current.view.interface.looks.onlyPixels() }
 @_expose(wasm, "changeLook") @_cdecl("changeLook") func changeLook() { Session.current.view.interface.looks.change(Session.current.game.phase) }
+/// Which one is chosen: 1 for low poly.
+@_expose(wasm, "lowPoly") @_cdecl("lowPoly") func lowPoly() -> Int32 { Session.current.view.interface.looks.lowPoly ? 1 : 0 }
 /// What to draw: 1 for the pixel art, 2 for the triangles, 3 for both, with the seam between them.
 @_expose(wasm, "looks") @_cdecl("looks")
 func looks() -> Int32 {

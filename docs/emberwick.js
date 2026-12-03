@@ -190,6 +190,16 @@ function present(game, scene, layers, scale, blend) {
 // MARK: Saving
 
 const SAVE = "emberwick-save";
+/** The look that was chosen last. It belongs to the player and not to the journey, so a new game keeps it. */
+const LOOK = "emberwick-look";
+
+function readLook() {
+  try { return localStorage.getItem(LOOK); } catch { return null; }
+}
+
+function writeLook(game) {
+  try { localStorage.setItem(LOOK, game.lowPoly() ? "3d" : "pixels"); } catch { /* Then it starts as pixel art again. */ }
+}
 
 function readSave() {
   try { return localStorage.getItem(SAVE) ?? ""; } catch { return ""; }
@@ -252,7 +262,7 @@ try {
   if (!demo) document.addEventListener("visibilitychange", () => { if (document.hidden) writeSave(game, true); });
 
   game.savesItself(!demo && canSave() ? 1 : 0);
-  game.offerLooks(options.has("3d") ? 1 : 0);
+  game.offerLooks(options.has("3d") || !demo && readLook() === "3d" ? 1 : 0);
   let layers, scale, fitted = "", scene, shown = 0;
   let last = performance.now(), accumulator = STEP;
   const frame = (now) => {
@@ -282,7 +292,11 @@ try {
         scale = game.fit(...size);
         layers = makeLayers(game);
       }
-      if (swaps) game.changeLook();
+      if (swaps) {
+        game.changeLook();
+        // Where there is only pixel art, the choice made elsewhere stays as it was.
+        if (!demo && scene) writeLook(game);
+      }
       swaps = false;
       if (game.looks() & TRIANGLES) scene ??= openScene(game);
       // Without WebGL 2, or after the browser has taken it away, there is still the pixel art.

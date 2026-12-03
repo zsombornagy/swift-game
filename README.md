@@ -27,7 +27,7 @@ three embers from three shrines, and relight it before the Hollow King stops you
 | ![The shrine in Rimefell](docs/rimefell.png) | ![The Hollow King](docs/boss.png) |
 
 **Press V, and the same game goes on in low-poly 3D.** Press it again to go back. The title screen shows both side by
-side. Only the drawing changes: the monsters, the hit boxes and the fight you are in stay as they are. These two are the same moment.
+side, and the game remembers which one you chose. Only the drawing changes: the monsters, the hit boxes and the fight you are in stay as they are. These two are the same moment.
 
 | | |
 |---|---|

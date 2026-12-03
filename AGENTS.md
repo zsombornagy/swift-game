@@ -59,6 +59,7 @@ to get wrong.
 - `Save.swift` writes the journey as text, and the desktop and the browser store it. Whatever should last belongs in it, with a check in `SaveTests`.
 - Read it defensively, like a theme. `layout` notices when a new version builds another island from the same seed; then only what is
   carried along survives. Keep old saves readable: add lines, and do not change what existing ones mean.
+- The chosen look is stored apart from the journey, as `look.txt` or `emberwick-look`, because `Game` knows nothing about drawing.
 - The title and the pause screen promise that the journey is saved. `Interface.savesItself` has to be false whenever that is not true.
 - Saving must not change the simulation. Demo and `--capture` never touch the player's save.
 

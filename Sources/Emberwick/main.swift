@@ -23,7 +23,10 @@ if !options.themes.isEmpty {
 }
 
 // The autopilot's journeys are not worth keeping, and must not replace the player's.
-let store = options.headlessDir == nil && !options.demo ? SaveFile() : nil
+let keeps = options.headlessDir == nil && !options.demo
+let store = keeps ? SaveFile("save.txt") : nil
+/// The look that was chosen last. It belongs to the player and not to the journey, so a new game keeps it.
+let lookStore = keeps ? SaveFile("look.txt") : nil
 var game = store?.read().flatMap { Game(saved: $0) } ?? Game(seed: options.seed, size: options.size)
 var view = PixelRenderer(game)
 /// Made when it is first wanted.
@@ -68,7 +71,7 @@ do {
     var presented = last
 
     game.showsCheats = options.cheats
-    view.interface.looks.offer(lowPoly: options.lowPoly, game.phase)
+    view.interface.looks.offer(lowPoly: options.lowPoly || lookStore?.read() == Array("3d".utf8), game.phase)
     view.interface.savesItself = store != nil
     var shown = (pixels: false, triangles: false)
 
@@ -80,7 +83,10 @@ do {
         accumulator = min(accumulator + Double(now - last) / ticksPerSecond, step * 5)
         last = now
 
-        if platform.drainSwap() { view.interface.looks.change(game.phase) }
+        if platform.drainSwap() {
+            view.interface.looks.change(game.phase)
+            lookStore?.write(Array((view.interface.looks.lowPoly ? "3d" : "pixels").utf8))
+        }
         if view.interface.looks.shows.triangles && world == nil { world = LowPolyRenderer(game) }
         var stepped = false
         while accumulator >= step {

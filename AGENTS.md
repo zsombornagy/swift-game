@@ -5,7 +5,8 @@ to get wrong and what no test or compiler would tell you.
 
 ## Hard rules
 
-- No asset files and no new dependencies. Art is text or code, and sound is synthesized.
+- No asset files and no new dependencies. Art is text or code, and sound is synthesized. The one exception is the icon of the iPhone
+  app, which has to be a PNG. Change it in `scripts/make-icon.py`, which draws it.
 - `EmberwickCore` never imports Foundation or SDL. It also compiles to WebAssembly with Embedded Swift, which lacks some
   language features, and where `Int` has 32 bits: `Int(someUInt32)` can stop the game there and never does on a desktop.
 - The same seed and input must always give the same game. Drawing and saving must never change the simulation or use `Game.rng`.

@@ -14,7 +14,7 @@ This was not one prompt and a finished game. I worked on it continuously with
 told it what to fix or try next. The ideas, the testing and the decisions were mine. Claude wrote the code, the art, the
 music, the tests and this README.
 
-The game has no asset files. No PNGs, no WAVs, no fonts and no game engine. [Themes](docs/themes/README.md) can change its look and music, and they are
+The game has no asset files, apart from the icon that an iPhone app must have. No PNGs, no WAVs, no fonts and no game engine. [Themes](docs/themes/README.md) can change its look and music, and they are
 text too. The images in `docs/` are
 screenshots. It runs as a native Mac app and in the browser.
 

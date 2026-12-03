@@ -37,7 +37,10 @@ final class GameViewController: UIViewController, GLKViewDelegate {
         game = store.read().flatMap { Game(saved: $0) } ?? Self.newGame()
         view2D = PixelRenderer(game)
         super.init(nibName: nil, bundle: nil)
+        // The simulator has no graphics card, and takes seconds for every frame in 3D. There, it is pixel art only.
+        #if !targetEnvironment(simulator)
         view2D.interface.looks.offer(lowPoly: lookStore.read() == Array("3d".utf8), game.phase)
+        #endif
         game.showsQuitKey = false
     }
 
@@ -55,7 +58,9 @@ final class GameViewController: UIViewController, GLKViewDelegate {
     override func loadView() {
         let v = GLKView(frame: .zero)
         v.drawableDepthFormat = .format24
+        #if !targetEnvironment(simulator)
         v.drawableMultisample = .multisample4X
+        #endif
         v.enableSetNeedsDisplay = false
         v.delegate = self
         view = v
@@ -92,7 +97,14 @@ final class GameViewController: UIViewController, GLKViewDelegate {
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         // The pixels of the panel itself. Some phones shrink what is drawn for `scale`, which would smear the art.
-        if let panel = view.window?.windowScene?.screen { view.contentScaleFactor = panel.nativeScale }
+        guard let panel = view.window?.windowScene?.screen, view.bounds.height > 0 else { return }
+        #if targetEnvironment(simulator)
+        // It has no graphics card, and would take very long for every pixel of a phone. This is twice the size of the game.
+        let dense = min(panel.nativeScale, CGFloat(Game.height * 2 + 1) / view.bounds.height)
+        #else
+        let dense = panel.nativeScale
+        #endif
+        if abs(view.contentScaleFactor - dense) > 0.001 { view.contentScaleFactor = dense }
     }
 
     private func complain(_ text: String) {

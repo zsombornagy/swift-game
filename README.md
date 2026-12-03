@@ -38,7 +38,7 @@ monsters, the hit boxes and your journey stay as they are, and the game remember
 
 **[zsombornagy.github.io/swift-game](https://zsombornagy.github.io/swift-game/)**
 
-The same Swift code also compiles to WebAssembly. Everything, art and music included, is a download of about 530 KB
+The same Swift code also compiles to WebAssembly. Everything, art and music included, is a download of about 550 KB
 compressed. The page is in `docs/`, and GitHub Pages serves it from there. To try it locally:
 
 ```sh
@@ -197,7 +197,9 @@ core.
 
 **And a second one, for triangles.** The low-poly version is another reader of the same game. It builds every tree, house and monster
 out of code and palette colors, and hands the graphics card a list of triangles, with OpenGL on the desktop and WebGL 2 in the
-browser. Sun, clouds, mist and lamps follow the same clock as in the pixel art. Lamps do not cast shadows there, and themes
+browser. Trees are made of leaves, and people and monsters of strips of cloth, feathers and leaves. Every land has its own color of
+light and of shade, for day and for night. Low mist drifts through it and parts around you, and the sun draws shafts in the air. Sun,
+clouds, mist and lamps follow the same clock as in the pixel art. Lamps do not cast shadows there, and themes
 change its colors but not its shapes. Whatever hides you or the Hollow King turns to glass around you.
 
 **Art written as text.** Characters and monsters are typed out, one character per pixel:

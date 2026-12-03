@@ -1,0 +1,222 @@
+import CSDL2
+import EmberwickCore
+
+/// Shows either picture of the game: the layers of the pixel art, or the triangles of the low-poly world.
+/// The second is drawn anew for every refresh of the screen, and the first only moved.
+@MainActor
+final class Graphics {
+    private let gl: OpenGL
+    private let pictures: UInt32, scene: UInt32, shadows: UInt32
+    private let place: Int32, sceneUniforms: Int32, scenePass: Int32, shadowUniforms: Int32
+    private let shadowMap: UInt32, shadowBuffer: UInt32
+    /// Pictures need no vertices, but OpenGL insists on having somewhere to keep them.
+    private let nothing: UInt32
+    /// Back, player, front, interface.
+    private var layers: [(texture: UInt32, width: Int32, height: Int32)] = []
+    private var slots: [Int: (array: UInt32, buffer: UInt32)] = [:]
+
+    init() throws {
+        gl = try OpenGL()
+        pictures = try gl.program(Shaders.pictureVertex, Shaders.pictureFragment)
+        scene = try gl.program(Shaders.vertex, Shaders.fragment)
+        shadows = try gl.program(Shaders.shadowVertex, Shaders.shadowFragment)
+        place = gl.uniformLocation(pictures, "place")
+        sceneUniforms = gl.uniformLocation(scene, "u")
+        scenePass = gl.uniformLocation(scene, "pass")
+        shadowUniforms = gl.uniformLocation(shadows, "u")
+        gl.useProgram(scene)
+        gl.uniform1i(gl.uniformLocation(scene, "shadowMap"), 0)
+        nothing = gl.make(gl.genVertexArrays)
+
+        shadowMap = gl.make(gl.genTextures)
+        gl.bindTexture(GL.texture2D, shadowMap)
+        let n = Int32(LowPolyRenderer.shadowSize)
+        gl.texImage(GL.texture2D, 0, Int32(GL.depthComponent24), n, n, 0, GL.depthComponent, GL.unsignedInt, nil)
+        for (what, value) in [(GL.minFilter, GL.linear), (GL.magFilter, GL.linear), (GL.wrapS, GL.clampToEdge), (GL.wrapT, GL.clampToEdge),
+                              (GL.compareMode, GL.compareToTexture), (GL.compareFunc, Int32(GL.lessOrEqual))] { gl.texParameter(GL.texture2D, what, value) }
+        shadowBuffer = gl.make(gl.genFramebuffers)
+        gl.bindFramebuffer(GL.framebuffer, shadowBuffer)
+        gl.framebufferTexture(GL.framebuffer, GL.depthAttachment, GL.texture2D, shadowMap, 0)
+        gl.drawBuffer(0)
+        gl.readBuffer(0)
+        guard gl.checkFramebuffer(GL.framebuffer) == GL.framebufferComplete else { throw SDLError("Cannot draw shadows") }
+        gl.bindFramebuffer(GL.framebuffer, 0)
+        gl.enable(GL.multisample)
+    }
+
+    // MARK: - Pictures
+
+    /// `pixels` are ARGB. Whatever size the layer had before, it has this one now.
+    private func upload(_ pixels: [UInt32], _ k: Int, _ width: Int, _ height: Int) {
+        while layers.count <= k {
+            let t = gl.make(gl.genTextures)
+            gl.bindTexture(GL.texture2D, t)
+            for (what, value) in [(GL.minFilter, GL.nearest), (GL.magFilter, GL.nearest), (GL.wrapS, GL.clampToEdge), (GL.wrapT, GL.clampToEdge)] {
+                gl.texParameter(GL.texture2D, what, value)
+            }
+            layers.append((t, 0, 0))
+        }
+        let w = Int32(width), h = Int32(height)
+        gl.bindTexture(GL.texture2D, layers[k].texture)
+        pixels.withUnsafeBytes { bytes in
+            if layers[k].width == w && layers[k].height == h {
+                gl.texSubImage(GL.texture2D, 0, 0, 0, w, h, GL.bgra, GL.unsignedByte, bytes.baseAddress)
+            } else {
+                gl.texImage(GL.texture2D, 0, Int32(GL.rgba8), w, h, 0, GL.bgra, GL.unsignedByte, bytes.baseAddress)
+                layers[k].width = w
+                layers[k].height = h
+            }
+        }
+    }
+
+    func upload(_ l: Layers) {
+        for (k, pixels) in [l.back, l.player, l.front].enumerated() { upload(pixels, k, l.layerWidth, l.layerHeight) }
+        uploadInterface(l)
+    }
+    func uploadInterface(_ l: Layers) {
+        while layers.count < 3 { upload([0], layers.count, 1, 1) }
+        upload(l.ui, 3, l.width, l.height)
+    }
+
+    /// Where the view of the pixel art goes in the window. It may be cut off, or leave a border around it.
+    private struct Frame { var x: Int32, y: Int32, w: Int32, h: Int32 }
+
+    private func show(_ which: [(layer: Int, at: Vec2)], _ view: Layers, scale: Int, width: Int32, height: Int32) {
+        let s = Int32(scale), vw = Int32(view.width) * s, vh = Int32(view.height) * s
+        let f = Frame(x: (width - vw) / 2, y: (height - vh) / 2, w: vw, h: vh)
+        gl.viewport(0, 0, width, height)
+        gl.disable(GL.depthTest)
+        gl.enable(GL.blend)
+        gl.blendFunc(GL.one, GL.oneMinusAlpha)
+        gl.enable(GL.scissorTest)
+        gl.scissor(f.x, height - f.y - f.h, f.w, f.h)
+        gl.useProgram(pictures)
+        gl.bindVertexArray(nothing)
+        for (k, at) in which {
+            let x = Float(f.x) + at.x, y = Float(f.y) + at.y
+            let w = Float(layers[k].width * s), h = Float(layers[k].height * s)
+            gl.bindTexture(GL.texture2D, layers[k].texture)
+            gl.uniform4f(place, x / Float(width) * 2 - 1, 1 - y / Float(height) * 2, (x + w) / Float(width) * 2 - 1, 1 - (y + h) / Float(height) * 2)
+            gl.drawArrays(GL.triangleStrip, 0, 4)
+        }
+        gl.disable(GL.scissorTest)
+    }
+
+    /// Layers land on screen pixels, not game pixels, so scrolling is several times finer than the art itself.
+    func drawPixels(_ view: PixelRenderer, blend: Float, scale: Int, width: Int32, height: Int32) {
+        gl.clearColor(0x1A / 255, 0x14 / 255, 0x23 / 255, 1)
+        gl.clear(GL.colorBit)
+        let o = view.placement(blend: blend, scale: scale)
+        show([(0, o.world), (1, o.player), (2, o.world), (3, .zero)], view.layers, scale: scale, width: width, height: height)
+    }
+
+    // MARK: - Triangles
+
+    private func take(_ scene: LowPolyRenderer) {
+        for (slot, vertices) in scene.takeUploads() {
+            if vertices.isEmpty {
+                if slot != 0, var old = slots.removeValue(forKey: slot) {
+                    gl.deleteVertexArrays(1, &old.array)
+                    gl.deleteBuffers(1, &old.buffer)
+                }
+                continue
+            }
+            if slots[slot] == nil {
+                let s = (array: gl.make(gl.genVertexArrays), buffer: gl.make(gl.genBuffers))
+                gl.bindVertexArray(s.array)
+                gl.bindBuffer(GL.arrayBuffer, s.buffer)
+                let stride = Int32(MemoryLayout<Vertex>.stride)
+                for (k, (count, type, offset)) in [(Int32(3), GL.float, 0), (3, GL.float, 12), (4, GL.unsignedByte, 24), (4, GL.unsignedByte, 28)].enumerated() {
+                    gl.enableAttribute(UInt32(k))
+                    gl.attribute(UInt32(k), count, type, type == GL.float ? 0 : 1, stride, UnsafeRawPointer(bitPattern: offset))
+                }
+                slots[slot] = s
+            }
+            gl.bindBuffer(GL.arrayBuffer, slots[slot]!.buffer)
+            vertices.withUnsafeBytes { gl.bufferData(GL.arrayBuffer, $0.count, $0.baseAddress, slot == 0 ? GL.streamDraw : GL.staticDraw) }
+        }
+    }
+
+    /// A new game starts with an empty world.
+    func forgetScene() {
+        for var s in slots.values {
+            gl.deleteVertexArrays(1, &s.array)
+            gl.deleteBuffers(1, &s.buffer)
+        }
+        slots = [:]
+    }
+
+    /// `frame` of the renderer comes first. Draws into whatever `target` is, 0 being the window.
+    func drawScene(_ world: LowPolyRenderer, _ view: PixelRenderer, scale: Int, width: Int32, height: Int32, target: UInt32 = 0) {
+        take(world)
+        gl.enable(GL.depthTest)
+        gl.disable(GL.blend)
+        gl.depthMask(1)
+        gl.depthFunc(GL.lessOrEqual)
+        gl.bindFramebuffer(GL.framebuffer, shadowBuffer)
+        gl.viewport(0, 0, Int32(LowPolyRenderer.shadowSize), Int32(LowPolyRenderer.shadowSize))
+        gl.clear(GL.depthBit)
+        gl.useProgram(shadows)
+        gl.uniform4fv(shadowUniforms, Int32(Shaders.uniformCount), world.uniforms)
+        var pass = LowPolyRenderer.Pass.shadow
+        func begin() {
+            gl.bindFramebuffer(GL.framebuffer, target)
+            gl.viewport(0, 0, width, height)
+            gl.clearColor(0.1, 0.12, 0.2, 1)
+            gl.clear(GL.colorBit | GL.depthBit)
+            gl.useProgram(scene)
+            gl.uniform4fv(sceneUniforms, Int32(Shaders.uniformCount), world.uniforms)
+            gl.bindTexture(GL.texture2D, shadowMap)
+            gl.blendFunc(GL.one, GL.oneMinusAlpha)
+        }
+        for d in world.draws {
+            if d.pass != pass {
+                if pass == .shadow { begin() }
+                pass = d.pass
+                gl.uniform1f(scenePass, Float(pass.rawValue))
+                gl.depthFunc(pass == .outline ? GL.greater : GL.lessOrEqual)
+                gl.depthMask(pass == .solid ? 1 : 0)
+                if pass == .clear || pass == .sign { gl.enable(GL.blend) } else { gl.disable(GL.blend) }
+                if pass == .sign { gl.disable(GL.depthTest) }
+            }
+            guard let s = slots[d.slot] else { continue }
+            gl.bindVertexArray(s.array)
+            gl.drawArrays(GL.triangles, Int32(d.first), Int32(d.count))
+        }
+        gl.depthMask(1)
+        show([(3, .zero)], view.layers, scale: scale, width: width, height: height)
+    }
+
+    // MARK: - Captures
+
+    /// Somewhere to draw that is not a window, and its pixels.
+    private var canvas: (smooth: UInt32, plain: UInt32, width: Int32, height: Int32)?
+
+    func capture(_ world: LowPolyRenderer, _ view: PixelRenderer, scale: Int, width: Int32, height: Int32) -> [UInt32] {
+        if canvas == nil {
+            let buffers = (gl.make(gl.genFramebuffers), gl.make(gl.genFramebuffers))
+            for (buffer, samples) in [(buffers.0, Int32(4)), (buffers.1, 0)] {
+                gl.bindFramebuffer(GL.framebuffer, buffer)
+                for (format, place) in [(GL.rgba8, GL.colorAttachment), (GL.depthComponent24, GL.depthAttachment)] {
+                    let r = gl.make(gl.genRenderbuffers)
+                    gl.bindRenderbuffer(GL.renderbuffer, r)
+                    gl.renderbufferStorage(GL.renderbuffer, samples, format, width, height)
+                    gl.framebufferRenderbuffer(GL.framebuffer, place, GL.renderbuffer, r)
+                }
+            }
+            canvas = (buffers.0, buffers.1, width, height)
+        }
+        let c = canvas!
+        drawScene(world, view, scale: scale, width: width, height: height, target: c.smooth)
+        gl.bindFramebuffer(GL.readFramebuffer, c.smooth)
+        gl.bindFramebuffer(GL.drawFramebuffer, c.plain)
+        gl.blitFramebuffer(0, 0, width, height, 0, 0, width, height, GL.colorBit, UInt32(GL.nearest))
+        gl.bindFramebuffer(GL.framebuffer, c.plain)
+        var up = [UInt32](repeating: 0, count: Int(width * height))
+        up.withUnsafeMutableBytes { gl.readPixels(0, 0, width, height, GL.bgra, GL.unsignedByte, $0.baseAddress) }
+        gl.bindFramebuffer(GL.framebuffer, 0)
+        // OpenGL counts rows from the bottom.
+        let w = Int(width), h = Int(height)
+        return (0..<h).flatMap { y in up[((h - 1 - y) * w)..<((h - y) * w)] }
+    }
+}

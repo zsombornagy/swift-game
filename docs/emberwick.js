@@ -3,12 +3,14 @@
 //
 //   ?seed=1234   play that island instead of a random one
 //   ?size=112    a smaller map, in tiles (112 to 512, usually 512)
+//   ?3d          start in low-poly 3D instead of pixel art. V changes back and forth
 //   ?demo        let the autopilot play
 //   ?cheats      number keys jump around the game; the pause screen lists them
 //   ?theme=NAME  another look and other music, from themes/. Several, with commas between them, are layered.
 //                "draft" is whatever this browser has open in the studio
 
 import { giveText, load, textAt } from "./load.js";
+import { openScene } from "./lowpoly.js";
 import { readThemes } from "./theme.js";
 
 const STEP = 1 / 60;
@@ -40,6 +42,7 @@ const PAD = { 0: INTERACT, 1: ROLL, 2: ATTACK, 3: DRINK, 8: MAP, 9: PAUSE };
 const down = new Set();
 let tapped = 0; // presses since the last step, so that a quick tap is never lost
 let muted = false;
+let lowPoly = false;
 
 addEventListener("keydown", (e) => {
   startAudio();
@@ -49,6 +52,7 @@ addEventListener("keydown", (e) => {
   down.add(e.code);
   tapped |= KEYS[e.code] ?? 0;
   if (e.code === "KeyN") { muted = !muted; if (volume) volume.gain.value = muted ? 0 : 1; }
+  if (e.code === "KeyV") lowPoly = !lowPoly;
   if (e.code === "KeyF") {
     if (document.fullscreenElement) document.exitFullscreen();
     else document.documentElement.requestFullscreen?.().catch(() => {});
@@ -133,7 +137,8 @@ function windowSize() {
   return [Math.round(innerWidth * ratio), Math.round(innerHeight * ratio)];
 }
 
-function present(game, layers, scale, blend) {
+/** Sizes the canvas to the window. */
+function fitCanvas(layers, scale) {
   const { width, height } = layers[3];
   const ratio = devicePixelRatio || 1;
   const [windowWidth, windowHeight] = windowSize();
@@ -148,10 +153,25 @@ function present(game, layers, scale, blend) {
   }
   canvas.style.width = `${(w * shrink) / ratio}px`;
   canvas.style.height = `${(h * shrink) / ratio}px`;
+  screen.imageSmoothingEnabled = false;
+}
 
+function uploadInterface(game, layers) {
+  const { context, width, height } = layers[3], pointer = game.renderInterface();
+  context.putImageData(new ImageData(new Uint8ClampedArray(game.memory.buffer, pointer, width * height * 4), width, height), 0, 0);
+}
+
+function presentScene(scene, layers, scale, blend) {
+  fitCanvas(layers, scale);
+  screen.drawImage(scene.draw(blend, canvas.width, canvas.height, scale), 0, 0);
+  const { surface, width, height } = layers[3];
+  screen.drawImage(surface, 0, 0, width * scale, height * scale);
+}
+
+function present(game, layers, scale, blend) {
+  fitCanvas(layers, scale);
   const [worldX, worldY, playerX, playerY] = new Float32Array(game.memory.buffer, game.offsets(blend, scale), 4);
   const places = [[worldX, worldY], [playerX, playerY], [worldX, worldY], [0, 0]];
-  screen.imageSmoothingEnabled = false;
   layers.forEach((l, i) => {
     const [x, y] = places[i];
     screen.drawImage(l.surface, x, y, l.width * scale, l.height * scale);
@@ -207,7 +227,8 @@ try {
   // Closing the tab or switching to another app may be the last that is heard of the player.
   if (!demo) document.addEventListener("visibilitychange", () => { if (document.hidden) writeSave(game, true); });
 
-  let layers, scale, fitted = "";
+  lowPoly = options.has("3d");
+  let layers, scale, fitted = "", scene, shown = false;
   let last = performance.now(), accumulator = STEP;
   const frame = (now) => {
     try {
@@ -236,8 +257,22 @@ try {
         scale = game.fit(...size);
         layers = makeLayers(game);
       }
-      if (stepped || resized) upload(game, layers);
-      present(game, layers, scale, accumulator / STEP);
+      if (lowPoly) scene ??= openScene(game);
+      // Without WebGL 2, or after the browser has taken it away, there is still the pixel art.
+      if (lowPoly && !scene?.works()) {
+        lowPoly = false;
+        scene = undefined;
+        game.closeScene();
+      }
+      const fresh = stepped || resized || shown !== lowPoly;
+      shown = lowPoly;
+      if (lowPoly) {
+        if (fresh) uploadInterface(game, layers);
+        presentScene(scene, layers, scale, accumulator / STEP);
+      } else {
+        if (fresh) upload(game, layers);
+        present(game, layers, scale, accumulator / STEP);
+      }
       requestAnimationFrame(frame);
     } catch (error) {
       fail(error);

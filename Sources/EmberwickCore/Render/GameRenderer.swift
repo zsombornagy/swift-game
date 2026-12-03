@@ -83,6 +83,12 @@ public final class PixelRenderer: GameReader {
         interface.resolve(into: &layers.ui)
     }
 
+    /// Only the hearts, texts and menus, for when the world is drawn by someone else.
+    public func renderInterface() {
+        interface.draw()
+        interface.resolve(into: &layers.ui)
+    }
+
     /// Draws whatever lies flat on the ground, gathers light and shadow, and
     /// returns everything that stands up, from back to front.
     private func collectScene(_ cx: Int, _ cy: Int) -> [Drawable] {

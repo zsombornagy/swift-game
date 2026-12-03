@@ -6,16 +6,17 @@ struct SDLError: Error, CustomStringConvertible {
     init(_ what: String) { description = "\(what): \(String(cString: SDL_GetError()))" }
 }
 
-/// Everything SDL: one window, a texture per layer, one audio queue.
+/// Everything SDL: one window, the keys and pads, one audio queue.
 @MainActor
 final class Platform {
     private let window: OpaquePointer
-    private let renderer: OpaquePointer
-    /// Back, player, front, interface.
-    /// One for each layer, made anew when the view changes size.
-    private var textures: [OpaquePointer] = []
-    private var view = (width: 0, height: 0)
-    private var scale = 1
+    private let context: SDL_GLContext
+    let graphics: Graphics
+    private(set) var scale = 1
+    /// What the last layers were made for.
+    private var fitted: (view: ObjectIdentifier, width: Int, height: Int)?
+    /// The key that changes between pixel art and low poly went down.
+    private var swaps = false
     private var audio: SDL_AudioDeviceID = 0
     private var pad: OpaquePointer?
     private var synth = Synth()
@@ -26,21 +27,32 @@ final class Platform {
     /// Number keys that went down since the last look.
     private var digits: [Int] = []
 
-    init(title: String, muted: Bool) throws {
+    /// `hidden` is for captures.
+    init(title: String, muted: Bool, hidden: Bool = false) throws {
         // Holding A must walk, not offer accented letters. Homebrew's SDL2 runs on top of SDL3, which has this
         // hint (SDL_HINT_MAC_PRESS_AND_HOLD) but SDL2's headers do not. It has to be set before `SDL_Init`.
         SDL_SetHint("SDL_MAC_PRESS_AND_HOLD", "0")
         guard SDL_Init(UInt32(SDL_INIT_VIDEO) | UInt32(SDL_INIT_AUDIO) | UInt32(SDL_INIT_GAMECONTROLLER)) == 0 else { throw SDLError("SDL_Init") }
-        SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "nearest")
+        // The newest that every Mac has had for years.
+        for (what, value) in [(SDL_GL_CONTEXT_MAJOR_VERSION, 3), (SDL_GL_CONTEXT_MINOR_VERSION, 3), (SDL_GL_CONTEXT_PROFILE_MASK, 1),
+                              (SDL_GL_CONTEXT_FLAGS, 2), (SDL_GL_DEPTH_SIZE, 24), (SDL_GL_MULTISAMPLEBUFFERS, 1), (SDL_GL_MULTISAMPLESAMPLES, 4)] {
+            SDL_GL_SetAttribute(what, Int32(value))
+        }
         let centered = Int32(bitPattern: 0x2FFF_0000)  // SDL_WINDOWPOS_CENTERED, a macro Swift cannot import
-        let flags = SDL_WINDOW_RESIZABLE.rawValue | SDL_WINDOW_ALLOW_HIGHDPI.rawValue
-        guard let w = SDL_CreateWindow(title, centered, centered, Int32(Game.width * 3), Int32(Game.height * 3), flags) else {
-            throw SDLError("SDL_CreateWindow")
+        let flags = SDL_WINDOW_RESIZABLE.rawValue | SDL_WINDOW_ALLOW_HIGHDPI.rawValue | SDL_WINDOW_OPENGL.rawValue | (hidden ? SDL_WINDOW_HIDDEN.rawValue : 0)
+        func open() -> OpaquePointer? { SDL_CreateWindow(title, centered, centered, Int32(Game.width * 3), Int32(Game.height * 3), flags) }
+        var made = open()
+        if made == nil {
+            // Jagged edges are better than no game.
+            SDL_GL_SetAttribute(SDL_GL_MULTISAMPLEBUFFERS, 0)
+            SDL_GL_SetAttribute(SDL_GL_MULTISAMPLESAMPLES, 0)
+            made = open()
         }
-        guard let r = SDL_CreateRenderer(w, -1, SDL_RENDERER_PRESENTVSYNC.rawValue) ?? SDL_CreateRenderer(w, -1, 0) else {
-            throw SDLError("SDL_CreateRenderer")
-        }
-        (window, renderer) = (w, r)
+        guard let w = made else { throw SDLError("SDL_CreateWindow") }
+        guard let c = SDL_GL_CreateContext(w) else { throw SDLError("OpenGL 3.3") }
+        (window, context) = (w, c)
+        SDL_GL_SetSwapInterval(1)
+        graphics = try Graphics()
         // SDL2 starts out expecting text, which is what brings up the accents.
         SDL_StopTextInput()
         SDL_SetWindowMinimumSize(w, Int32(Game.width), Int32(Game.height))
@@ -59,8 +71,7 @@ final class Platform {
     func shutdown() {
         if let pad { SDL_GameControllerClose(pad) }
         if audio != 0 { SDL_CloseAudioDevice(audio) }
-        for t in textures { SDL_DestroyTexture(t) }
-        SDL_DestroyRenderer(renderer)
+        SDL_GL_DeleteContext(context)
         SDL_DestroyWindow(window)
         SDL_Quit()
     }
@@ -90,6 +101,7 @@ final class Platform {
                 // 1 to 9 are in a row, and 0 comes after them.
                 if (0..<10).contains(key) { digits.append((key + 1) % 10) }
                 if code == SDL_SCANCODE_F { toggleFullscreen() }
+                if code == SDL_SCANCODE_V { swaps.toggle() }
                 if code == SDL_SCANCODE_N { synth.muted.toggle() }
             case SDL_CONTROLLERBUTTONDOWN:
                 for (k, b) in Self.padButtons where k.rawValue == Int32(e.cbutton.button) { tapped.insert(b) }
@@ -107,6 +119,7 @@ final class Platform {
         SDL_SetWindowFullscreen(window, full ? 0 : SDL_WINDOW_FULLSCREEN_DESKTOP.rawValue)
     }
 
+    func drainSwap() -> Bool { defer { swaps = false }; return swaps }
     func drainDigits() -> [Int] { defer { digits.removeAll() }; return digits }
 
     func input() -> Input {
@@ -130,52 +143,34 @@ final class Platform {
 
     // MARK: - Output
 
-    /// Fits the game to the window. Returns whether it has to be drawn again.
-    func fit(_ game: PixelRenderer) throws -> Bool {
+    /// The window in screen pixels.
+    private var size: (w: Int32, h: Int32) {
         var w: Int32 = 0, h: Int32 = 0
-        SDL_GetRendererOutputSize(renderer, &w, &h)
-        scale = game.fit(width: Int(w), height: Int(h))
-        let l = game.layers
-        guard view != (l.width, l.height) else { return false }
-        view = (l.width, l.height)
-        for t in textures { SDL_DestroyTexture(t) }
-        textures = []
-        for i in 0..<4 {
-            let (tw, th) = i < 3 ? (l.layerWidth, l.layerHeight) : view
-            guard let t = SDL_CreateTexture(renderer, UInt32(SDL_PIXELFORMAT_ARGB8888.rawValue), Int32(SDL_TEXTUREACCESS_STREAMING.rawValue),
-                                            Int32(tw), Int32(th)) else { throw SDLError("SDL_CreateTexture") }
-            SDL_SetTextureBlendMode(t, i == 0 ? SDL_BLENDMODE_NONE : SDL_BLENDMODE_BLEND)
-            textures.append(t)
-        }
+        SDL_GL_GetDrawableSize(window, &w, &h)
+        return (w, h)
+    }
+
+    /// Fits the game to the window. Returns whether it has to be drawn again.
+    func fit(_ view: PixelRenderer) -> Bool {
+        let size = size
+        scale = view.fit(width: Int(size.w), height: Int(size.h))
+        let now = (view: ObjectIdentifier(view), width: view.layers.width, height: view.layers.height)
+        if let fitted, fitted == now { return false }
+        fitted = now
         return true
     }
 
-    func upload(_ layers: Layers) {
-        for (i, pixels) in [layers.back, layers.player, layers.front, layers.ui].enumerated() {
-            let pitch = Int32((i < 3 ? layers.layerWidth : layers.width) * 4)
-            pixels.withUnsafeBytes { _ = SDL_UpdateTexture(textures[i], nil, $0.baseAddress, pitch) }
-        }
+    func present(_ view: PixelRenderer, blend: Float) {
+        let (w, h) = size
+        graphics.drawPixels(view, blend: blend, scale: scale, width: w, height: h)
+        SDL_GL_SwapWindow(window)
     }
 
-    /// Layers land on screen pixels, not game pixels, so scrolling is several
-    /// times finer than the art itself.
-    func present(_ game: PixelRenderer, blend: Float) {
-        let offsets = game.placement(blend: blend, scale: scale)
-        var w: Int32 = 0, h: Int32 = 0
-        SDL_GetRendererOutputSize(renderer, &w, &h)
-        let s = Int32(scale), vw = Int32(view.width) * s, vh = Int32(view.height) * s
-        var frame = SDL_Rect(x: (w - vw) / 2, y: (h - vh) / 2, w: vw, h: vh)
-        SDL_RenderSetClipRect(renderer, nil)
-        SDL_SetRenderDrawColor(renderer, 0x1A, 0x14, 0x23, 255)
-        SDL_RenderClear(renderer)
-        SDL_RenderSetClipRect(renderer, &frame)
-        for (i, offset) in [offsets.world, offsets.player, offsets.world, .zero].enumerated() {
-            let overhang = i < 3 ? Int32(PixelRenderer.margin) * 2 * s : 0
-            var dst = SDL_Rect(x: frame.x + Int32(offset.x), y: frame.y + Int32(offset.y),
-                               w: vw + overhang, h: vh + overhang)
-            SDL_RenderCopy(renderer, textures[i], nil, &dst)
-        }
-        SDL_RenderPresent(renderer)
+    func present(_ world: LowPolyRenderer, _ view: PixelRenderer, blend: Float) {
+        let (w, h) = size
+        world.frame(blend: blend, width: Int(w), height: Int(h), zoom: scale, dim: view.interface.worldDim)
+        graphics.drawScene(world, view, scale: scale, width: w, height: h)
+        SDL_GL_SwapWindow(window)
     }
 
     /// Tops the queue up to roughly 60 ms. Queueing from the main loop avoids

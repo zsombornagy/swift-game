@@ -1,0 +1,175 @@
+/// Gentle hills, for the eye only: the game itself is played on a plane. Everything is lifted by the height of the ground
+/// beneath it. Shores, bridges, shrines and houses stay level.
+struct Relief {
+    /// How many tiles each tile is from the nearest level one, and from the nearest land.
+    private var inland: Grid<UInt8>
+    private(set) var offshore: Grid<UInt8>
+    private let noise: Noise
+    private static let far: UInt8 = 9
+    static let highest: Float = 26
+
+    init(_ world: World) {
+        noise = Noise(seed: world.seed ^ 0x4111)
+        var level = Grid<UInt8>(size: world.size, repeating: Self.far), land = level
+        func water(_ t: Tile) -> Bool { world.ground[t] == .water || world.ground[t] == .plank }
+        for y in 0..<world.size {
+            for x in 0..<world.size {
+                let t = Tile(x, y)
+                if water(t) { level[t] = 0 } else { land[t] = 0 }
+            }
+        }
+        func flatten(_ from: Tile, _ w: Int, _ h: Int) {
+            for y in from.y..<(from.y + h) { for x in from.x..<(from.x + w) where level.contains(Tile(x, y)) { level[Tile(x, y)] = 0 } }
+        }
+        for p in world.props where p.kind == .house { flatten(Tile(p.tile.x - 1, p.tile.y - 1), 6, 4) }
+        for s in world.shrines { flatten(Tile(s.center.x - 9, s.center.y - 9), 19, 19) }
+        for b in world.bridges { flatten(Tile(b.tile.x - 1, b.tile.y - 1), b.columns + 2, b.rows + 2) }
+        flatten(Tile(world.village.x - 3, world.village.y - 3), 7, 7)
+        inland = Self.spread(level)
+        offshore = Self.spread(land)
+    }
+
+    /// Two sweeps across the map give every tile its distance.
+    private static func spread(_ from: Grid<UInt8>) -> Grid<UInt8> {
+        var g = from
+        let n = g.size
+        for y in 0..<n {
+            for x in 0..<n {
+                var d = g[Tile(x, y)]
+                if x > 0 { d = min(d, g[Tile(x - 1, y)] + 1) }
+                if y > 0 { d = min(d, g[Tile(x, y - 1)] + 1) }
+                g[Tile(x, y)] = d
+            }
+        }
+        for y in (0..<n).reversed() {
+            for x in (0..<n).reversed() {
+                var d = g[Tile(x, y)]
+                if x < n - 1 { d = min(d, g[Tile(x + 1, y)] + 1) }
+                if y < n - 1 { d = min(d, g[Tile(x, y + 1)] + 1) }
+                g[Tile(x, y)] = d
+            }
+        }
+        return g
+    }
+
+    /// Blended between the middles of the tiles.
+    private func sample(_ g: Grid<UInt8>, _ x: Float, _ z: Float) -> Float {
+        let limit = Float(g.size) - 1.001
+        let fx = clamp(x / 16 - 0.5, 0, limit), fy = clamp(z / 16 - 0.5, 0, limit)
+        let ix = Int(fx), iy = Int(fy), tx = fx - Float(ix), ty = fy - Float(iy)
+        let a = lerp(Float(g[Tile(ix, iy)]), Float(g[Tile(ix + 1, iy)]), tx)
+        let b = lerp(Float(g[Tile(ix, iy + 1)]), Float(g[Tile(ix + 1, iy + 1)]), tx)
+        return lerp(a, b, ty)
+    }
+
+    /// The height of the ground at a place in the game.
+    func height(_ x: Float, _ z: Float) -> Float {
+        let free = smoothstep(0.9, 8, sample(inland, x, z))
+        return free > 0 ? free * Self.highest * smoothstep(0.22, 0.85, noise.fbm(x * 0.0075, z * 0.0075, octaves: 2)) : 0
+    }
+    func height(_ p: Vec2) -> Float { height(p.x, p.y) }
+
+    /// How far out on the water, in tiles.
+    func depth(_ x: Float, _ z: Float) -> Float { sample(offshore, x, z) }
+}
+
+/// The ground and the water of one square of the map.
+struct GroundBuilder {
+    /// In tiles, along each side.
+    static let chunk = 16
+    private static let step: Float = 8
+    static let waterLevel: Float = -6.5
+
+    let world: World
+    let relief: Relief
+    let painter: GroundPainter
+    private let noise = Noise(seed: 60606)
+    private static let tones: [(Paint, Paint, Paint)] = [
+        // Darker, as it is, and lighter, in the order of `Ground`.
+        ("j", "j", "J"), ("j", "J", "J"), ("h", "2", "w"), ("a", "3", "A"), ("M", "4", "q"), ("X", "5", "Z"), ("a", "6", "6"), ("N", "N", "s"), ("6", "6", "6"),
+    ].map { (Paint($0.0), Paint($0.1), Paint($0.2)) }
+    private static let beds = ["jtn", "jtn", "QMm", "Xxu"].map { Paint.ramp($0) }
+
+    private func wet(_ t: Tile) -> Bool {
+        let g = world.ground(t)
+        guard g == .plank, let b = world.bridges.first(where: { $0.contains(t) }) else { return g == .water }
+        // A bridge rests on land with both ends.
+        let along = b.eastWest ? t.x - b.tile.x : t.y - b.tile.y
+        return along > 0 && along < b.length - 1
+    }
+
+    /// The corner `i`, `j` half tiles from the corner of the map. It only lies under water if everything around it does, so
+    /// the ground ends exactly where the game says it does.
+    private func corner(_ i: Int, _ j: Int) -> (at: V3, wet: Bool) {
+        let x = Float(i) * Self.step, z = Float(j) * Self.step
+        let x0 = (i - 1) >> 1, x1 = i >> 1, y0 = (j - 1) >> 1, y1 = j >> 1
+        let wet = wet(Tile(x0, y0)) && wet(Tile(x1, y0)) && wet(Tile(x0, y1)) && wet(Tile(x1, y1))
+        // Off the grid, or every edge would run along it.
+        let jx = (noise.cell(i, j) - 0.5) * 5, jz = (noise.cell(i + 7000, j) - 0.5) * 5
+        if wet { return (V3(x + jx, -11 - 5 * min(4, relief.depth(x, z)) - noise.cell(i, j + 9000) * 2, z + jz), true) }
+        return (V3(x + jx, relief.height(x + jx, z + jz), z + jz), false)
+    }
+
+    func build(_ cx: Int, _ cy: Int, ground: inout Mesh, water: inout Mesh) {
+        let n = Self.chunk * 2, i0 = cx * n, j0 = cy * n
+        var corners: [(at: V3, wet: Bool)] = []
+        corners.reserveCapacity((n + 1) * (n + 1))
+        for j in 0...n { for i in 0...n { corners.append(corner(i0 + i, j0 + j)) } }
+        ground.grain = 0.035
+        for j in 0..<n {
+            for i in 0..<n {
+                let a = corners[j * (n + 1) + i], b = corners[j * (n + 1) + i + 1]
+                let d = corners[(j + 1) * (n + 1) + i], c = corners[(j + 1) * (n + 1) + i + 1]
+                if noise.hash(i0 + i, j0 + j) & 1 == 0 {
+                    face(a, d, c, &ground)
+                    face(a, c, b, &ground)
+                } else {
+                    face(a, d, b, &ground)
+                    face(b, d, c, &ground)
+                }
+                if a.wet || b.wet || c.wet || d.wet { surface(i0 + i, j0 + j, &water) }
+            }
+        }
+    }
+
+    private func face(_ a: (at: V3, wet: Bool), _ b: (at: V3, wet: Bool), _ c: (at: V3, wet: Bool), _ ground: inout Mesh) {
+        let m = (a.at + b.at + c.at) * (1 / 3)
+        let x = Int(m.x.rounded(.down)), z = Int(m.z.rounded(.down))
+        if a.wet || b.wet || c.wet {
+            let bed = Self.beds[world.biome(Tile(x >> 4, z >> 4)).rawValue]
+            return ground.triangle(a.at, b.at, c.at, bed[m.y > -9 ? 0 : m.y > -17 ? 1 : 2])
+        }
+        var kind = painter.kind(world, x, z)
+        if kind == .water { kind = .sand }
+        let tone = Self.tones[Int(kind.rawValue)]
+        // Large patches a little lighter or darker, with ragged edges.
+        let patch = noise.value(m.x * 0.028, m.z * 0.028) * 0.75 + noise.cell(x, z) * 0.25
+        ground.triangle(a.at, b.at, c.at, patch < 0.36 ? tone.0.mixed(tone.1, 0.5) : patch > 0.64 ? tone.2.mixed(tone.1, 0.4) : tone.1)
+    }
+
+    /// Shallow water is clear and pale, and deep water is dark.
+    private func surface(_ i: Int, _ j: Int, _ water: inout Mesh) {
+        water.material = .water
+        let murky = world.biome(Tile(i >> 1, j >> 1))
+        let sea = world.contains(Tile(i >> 1, j >> 1)) ? world.sea[Tile(i >> 1, j >> 1)] : true
+        let ramp = Self.waters[sea ? 0 : murky.rawValue]
+        func put(_ di: Int, _ dj: Int) {
+            let x = Float(i + di) * Self.step, z = Float(j + dj) * Self.step
+            let d = relief.depth(x, z), t = smoothstep(0.4, 5, d)
+            // Triangles with corners all over the place glint better than a grid does.
+            let jx = (noise.cell(i + di + 500, j + dj) - 0.5) * 4, jz = (noise.cell(i + di, j + dj + 500) - 0.5) * 4
+            water.corner(V3(x + jx, Self.waterLevel, z + jz), ramp.0.mixed(ramp.1, t), alpha: lerp(0.62, 0.96, t), last: 1 - smoothstep(0.45, 2.4, d))
+        }
+        if (i + j) & 1 == 0 {
+            put(0, 0); put(0, 1); put(1, 1)
+            put(0, 0); put(1, 1); put(1, 0)
+        } else {
+            put(0, 0); put(0, 1); put(1, 0)
+            put(1, 0); put(0, 1); put(1, 1)
+        }
+    }
+    private static let waters: [(Paint, Paint)] = [
+        (Paint("C").mixed(Paint("c"), 0.5), Paint("1")), (Paint("C").mixed(Paint("c"), 0.6), Paint("1")),
+        (Paint("D").mixed(Paint("q"), 0.4), Paint("m").mixed(Paint("g"), 0.4)), (Paint("i").mixed(Paint("C"), 0.5), Paint("c").mixed(Paint("1"), 0.4)),
+    ]
+}

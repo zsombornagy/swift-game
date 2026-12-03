@@ -1,0 +1,248 @@
+typealias V3 = SIMD3<Float>
+
+extension SIMD3 where Scalar == Float {
+    @inline(__always) func dot(_ o: V3) -> Float { x * o.x + y * o.y + z * o.z }
+    func cross(_ o: V3) -> V3 { V3(y * o.z - z * o.y, z * o.x - x * o.z, x * o.y - y * o.x) }
+    var length: Float { dot(self).squareRoot() }
+    var unit: V3 { let l = length; return l > 0.00001 ? self * (1 / l) : V3(0, 1, 0) }
+}
+
+/// One corner of a triangle, exactly as the graphics card reads it: 32 bytes.
+public struct Vertex: Sendable {
+    var x: Float, y: Float, z: Float
+    var nx: Float, ny: Float, nz: Float
+    /// Red, green, blue and how solid it is, one byte each.
+    var color: UInt32
+    /// How far the wind moves it, how much it shines by itself, its `Material`, and one more that depends on that.
+    var extra: UInt32
+}
+
+enum Material: UInt32 {
+    case solid = 0
+    /// Leans out of the way of the player.
+    case grass = 1
+    /// The last byte is how near the shore is.
+    case water = 2
+    /// Light that is added to whatever is behind it.
+    case light = 3
+}
+
+/// A red, green and blue byte each, red in the lowest. Colors come from the palette, so a theme changes them here too.
+struct Paint: Equatable {
+    var r: Float, g: Float, b: Float
+    init(_ r: Float, _ g: Float, _ b: Float) { self.r = r; self.g = g; self.b = b }
+    init(_ key: Character) { self.init(index: Pal.index(key)) }
+    init(index: UInt8) {
+        let c = Pal.baseRGB[Int(index & Pal.colorMask)]
+        self.init(Float(c >> 16 & 255), Float(c >> 8 & 255), Float(c & 255))
+    }
+    init(_ c: RGB) { self.init(min(255, c.r * 255), min(255, c.g * 255), min(255, c.b * 255)) }
+    static func ramp(_ keys: String) -> [Paint] { keys.map { Paint($0) } }
+    static func * (p: Paint, k: Float) -> Paint { Paint(min(255, p.r * k), min(255, p.g * k), min(255, p.b * k)) }
+    func mixed(_ o: Paint, _ t: Float) -> Paint { Paint(lerp(r, o.r, t), lerp(g, o.g, t), lerp(b, o.b, t)) }
+    func packed(_ alpha: Float) -> UInt32 { UInt32(r) | UInt32(g) << 8 | UInt32(b) << 16 | UInt32(clamp(alpha, 0, 1) * 255) << 24 }
+}
+
+/// Where a part sits, which way it is turned, and how big it is.
+struct Pose {
+    var x = V3(1, 0, 0), y = V3(0, 1, 0), z = V3(0, 0, 1), o = V3(0, 0, 0)
+
+    @inline(__always) func callAsFunction(_ p: V3) -> V3 {
+        let a: V3 = x * p.x, b: V3 = y * p.y, c: V3 = z * p.z
+        return a + b + c + o
+    }
+    func moved(_ dx: Float, _ dy: Float, _ dz: Float) -> Pose { var p = self; p.o = self(V3(dx, dy, dz)); return p }
+    /// Around the upright axis. At 0 it looks toward the viewer, at a quarter turn to the right.
+    func turned(_ a: Float) -> Pose {
+        let c = cos(a), s = sin(a)
+        var p = self
+        p.x = x * c - z * s
+        p.z = x * s + z * c
+        return p
+    }
+    /// Forward, with the head going where the face looks.
+    func pitched(_ a: Float) -> Pose {
+        let c = cos(a), s = sin(a)
+        var p = self
+        p.y = y * c + z * s
+        p.z = z * c - y * s
+        return p
+    }
+    /// To its own left or right side.
+    func rolled(_ a: Float) -> Pose {
+        let c = cos(a), s = sin(a)
+        var p = self
+        p.x = x * c + y * s
+        p.y = y * c - x * s
+        return p
+    }
+    func scaled(_ kx: Float, _ ky: Float, _ kz: Float) -> Pose { var p = self; p.x *= kx; p.y *= ky; p.z *= kz; return p }
+    func scaled(_ k: Float) -> Pose { scaled(k, k, k) }
+}
+
+/// A heap of triangles, and the tools to add more. Every face is flat and has one color.
+///
+/// One unit is one game pixel: x runs east, y up, and z south, toward the viewer.
+struct Mesh {
+    var vertices: [Vertex] = []
+    /// Applied to whatever is added.
+    var pose = Pose()
+    /// How much of their own light the next faces give off, 0 to 1.
+    var glow: Float = 0
+    var opacity: Float = 1
+    var material = Material.solid
+    /// The wind takes hold of what is higher than `calm`, the more the higher up. In the units of the mesh.
+    var wind: Float = 0, calm: Float = 0
+    /// Everything turns this color, all the way at 1.
+    var tint: (paint: Paint, amount: Float)?
+    /// Faces differ a little from one another, or large ones look like plastic.
+    var grain: Float = 0.05
+    private static let noise = Noise(seed: 977)
+
+    private func packed(_ c: Paint) -> UInt32 {
+        guard let tint else { return c.packed(opacity) }
+        return c.mixed(tint.paint, tint.amount).packed(opacity)
+    }
+
+    private func extra(_ height: Float, _ last: Float) -> UInt32 {
+        let sway = wind > 0 ? clamp((height - calm) * wind, 0, 1) : 0
+        return UInt32(sway * 255) | UInt32(glow * 255) << 8 | material.rawValue << 16 | UInt32(clamp(last, 0, 1) * 255) << 24
+    }
+
+    mutating func triangle(_ a: V3, _ b: V3, _ c: V3, _ paint: Paint) {
+        let p = pose(a), q = pose(b), r = pose(c)
+        let n = (q - p).cross(r - p).unit
+        var tone: Float = 1
+        if grain > 0 {
+            let k = vertices.count / 3
+            tone = 1 + (Self.noise.cell(k, Int(a.x * 3)) - 0.5) * 2 * grain
+        }
+        let color = packed(paint * tone)
+        vertices.append(Vertex(x: p.x, y: p.y, z: p.z, nx: n.x, ny: n.y, nz: n.z, color: color, extra: extra(a.y, 0)))
+        vertices.append(Vertex(x: q.x, y: q.y, z: q.z, nx: n.x, ny: n.y, nz: n.z, color: color, extra: extra(b.y, 0)))
+        vertices.append(Vertex(x: r.x, y: r.y, z: r.z, nx: n.x, ny: n.y, nz: n.z, color: color, extra: extra(c.y, 0)))
+    }
+
+    /// One corner by itself, for what fades from one to the next.
+    mutating func corner(_ a: V3, _ paint: Paint, alpha: Float, last: Float = 0) {
+        let p = pose(a)
+        vertices.append(Vertex(x: p.x, y: p.y, z: p.z, nx: 0, ny: 1, nz: 0, color: paint.packed(alpha), extra: extra(a.y, last)))
+    }
+
+    mutating func quad(_ a: V3, _ b: V3, _ c: V3, _ d: V3, _ paint: Paint) {
+        triangle(a, b, c, paint)
+        triangle(a, c, d, paint)
+    }
+
+    /// From one corner to the opposite one. `taper` narrows the top.
+    mutating func box(_ a: V3, _ b: V3, _ paint: Paint, top: Paint? = nil, taper: Float = 0) {
+        let t = taper
+        let p = [V3(a.x, a.y, a.z), V3(b.x, a.y, a.z), V3(b.x, a.y, b.z), V3(a.x, a.y, b.z),
+                 V3(a.x + t, b.y, a.z + t), V3(b.x - t, b.y, a.z + t), V3(b.x - t, b.y, b.z - t), V3(a.x + t, b.y, b.z - t)]
+        quad(p[4], p[7], p[6], p[5], top ?? paint)
+        quad(p[3], p[2], p[6], p[7], paint)
+        quad(p[1], p[0], p[4], p[5], paint)
+        quad(p[2], p[1], p[5], p[6], paint)
+        quad(p[0], p[3], p[7], p[4], paint)
+        quad(p[0], p[1], p[2], p[3], paint)
+    }
+
+    /// The same, by its middle and how far it reaches.
+    mutating func block(_ c: V3, _ half: V3, _ paint: Paint, top: Paint? = nil, taper: Float = 0) { box(c - half, c + half, paint, top: top, taper: taper) }
+
+    /// Upright, round, and as wide as wanted at both ends: posts, cones, robes. Open at the bottom.
+    mutating func post(_ x: Float, _ z: Float, from y0: Float, to y1: Float, _ r0: Float, _ r1: Float, sides: Int = 6, _ paint: Paint,
+                       top: Paint? = nil, spin: Float = 0) {
+        func ring(_ k: Int, _ r: Float, _ y: Float) -> V3 {
+            let a = Float(k) / Float(sides) * 2 * .pi + spin
+            return V3(x + sin(a) * r, y, z + cos(a) * r)
+        }
+        for k in 0..<sides {
+            let a = ring(k, r0, y0), b = ring(k + 1, r0, y0), c = ring(k + 1, r1, y1), d = ring(k, r1, y1)
+            if r1 < 0.01 { triangle(a, b, c, paint) } else if r0 < 0.01 { triangle(a, c, d, paint) } else { quad(a, b, c, d, paint) }
+            if r1 >= 0.01 { triangle(d, c, V3(x, y1, z), top ?? paint) }
+        }
+    }
+
+    /// A beam from one point to another.
+    mutating func beam(_ a: V3, _ b: V3, _ r0: Float, _ r1: Float, sides: Int = 4, _ paint: Paint) {
+        let along = (b - a).unit, side = (abs(along.y) > 0.9 ? V3(1, 0, 0) : V3(0, 1, 0)).cross(along).unit, up = along.cross(side)
+        func ring(_ k: Int, _ r: Float, _ o: V3) -> V3 {
+            let t = (Float(k) + 0.5) / Float(sides) * 2 * .pi
+            let out: V3 = side * cos(t) + up * sin(t)
+            return o + out * r
+        }
+        for k in 0..<sides {
+            let p = ring(k, r0, a), q = ring(k + 1, r0, a), r = ring(k + 1, r1, b), s = ring(k, r1, b)
+            quad(p, q, r, s, paint)
+            triangle(s, r, b, paint)
+            triangle(q, p, a, paint)
+        }
+    }
+
+    /// A lumpy ball: treetops, stones, heads. The ramp runs from the darkest, below, to the lightest, on top.
+    mutating func blob(_ c: V3, _ r: V3, _ ramp: [Paint], seed: Int = 0, lumps: Float = 0.15, fine: Bool = true) {
+        let ball = fine ? Self.fineBall : Self.ball
+        func place(_ d: V3) -> V3 {
+            let k = lumps == 0 ? 1 : 1 + (Self.noise.cell(Int(d.x * 97 + 300) + Int(d.y * 89 + 300) * 1000, Int(d.z * 83 + 300) + seed * 1000) - 0.5) * 2 * lumps
+            return c + d * r * k
+        }
+        var i = 0
+        while i < ball.count {
+            let a = ball[i], b = ball[i + 1], d = ball[i + 2]
+            let up = (a.y + b.y + d.y) / 3, wobble = Self.noise.cell(i, seed) * 0.22 - 0.11
+            let t = clamp((up + 1) / 2 + wobble, 0, 0.999)
+            triangle(place(a), place(b), place(d), ramp[Int(t * Float(ramp.count))])
+            i += 3
+        }
+    }
+
+    mutating func blob(_ c: V3, _ r: Float, _ ramp: [Paint], seed: Int = 0, lumps: Float = 0.15, fine: Bool = true) {
+        blob(c, V3(r, r, r), ramp, seed: seed, lumps: lumps, fine: fine)
+    }
+
+    /// An outline in x and y, drawn out along z: gables and roofs. The outline runs counterclockwise and bulges outward.
+    mutating func prism(_ outline: [V3], from z0: Float, to z1: Float, _ paint: Paint, ends: Paint? = nil) {
+        func at(_ k: Int, _ z: Float) -> V3 { let p = outline[k % outline.count]; return V3(p.x, p.y, z) }
+        for k in outline.indices { quad(at(k, z1), at(k, z0), at(k + 1, z0), at(k + 1, z1), paint) }
+        for k in 1..<(outline.count - 1) {
+            triangle(at(0, z1), at(k, z1), at(k + 1, z1), ends ?? paint)
+            triangle(at(0, z0), at(k + 1, z0), at(k, z0), ends ?? paint)
+        }
+    }
+
+    /// A soft glow that always faces the viewer. Belongs in a mesh of light.
+    mutating func halo(_ c: V3, _ r: Float, _ paint: Paint, _ strength: Float, right: V3, up: V3) {
+        let before = material, n = 10
+        material = .light
+        for k in 0..<n {
+            let a = Float(k) / Float(n) * 2 * .pi, b = Float(k + 1) / Float(n) * 2 * .pi
+            let p: V3 = right * cos(a) + up * sin(a), q: V3 = right * cos(b) + up * sin(b)
+            corner(c, paint, alpha: strength)
+            corner(c + p * r, paint, alpha: 0)
+            corner(c + q * r, paint, alpha: 0)
+        }
+        material = before
+    }
+
+    /// Twenty triangles around a ball, and the same cut into four each.
+    private static let ball: [V3] = {
+        let t: Float = 1.618034
+        let p = [V3(-1, t, 0), V3(1, t, 0), V3(-1, -t, 0), V3(1, -t, 0), V3(0, -1, t), V3(0, 1, t),
+                 V3(0, -1, -t), V3(0, 1, -t), V3(t, 0, -1), V3(t, 0, 1), V3(-t, 0, -1), V3(-t, 0, 1)].map { $0.unit }
+        let faces = [0, 11, 5, 0, 5, 1, 0, 1, 7, 0, 7, 10, 0, 10, 11, 1, 5, 9, 5, 11, 4, 11, 10, 2, 10, 7, 6, 7, 1, 8,
+                     3, 9, 4, 3, 4, 2, 3, 2, 6, 3, 6, 8, 3, 8, 9, 4, 9, 5, 2, 4, 11, 6, 2, 10, 8, 6, 7, 9, 8, 1]
+        return faces.map { p[$0] }
+    }()
+    private static let fineBall: [V3] = {
+        var out: [V3] = []
+        var i = 0
+        while i < ball.count {
+            let a = ball[i], b = ball[i + 1], c = ball[i + 2]
+            let ab = (a + b).unit, bc = (b + c).unit, ca = (c + a).unit
+            out += [a, ab, ca, ab, b, bc, ca, bc, c, ab, bc, ca]
+            i += 3
+        }
+        return out
+    }()
+}

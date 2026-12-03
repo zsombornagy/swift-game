@@ -10,6 +10,10 @@ private final class Session {
 
     let game: Game
     let view: PixelRenderer
+    /// Made when it is first wanted.
+    var world: LowPolyRenderer?
+    var uploads: [(slot: Int, vertices: [Vertex])] = []
+    var draws: [Int32] = []
     let demo: Bool
     var autopilot = Autopilot()
     var synth = Synth()
@@ -56,6 +60,7 @@ func step(moveX: Float, moveY: Float, held: Int32) {
     let input = s.demo ? s.autopilot.input(for: s.game)
         : Input(move: Vec2(moveX, moveY), held: Buttons(rawValue: UInt16(truncatingIfNeeded: held)))
     s.game.update(input)
+    s.world?.step()
 }
 
 @_expose(wasm, "render") @_cdecl("render")
@@ -64,6 +69,69 @@ func render() -> UnsafeMutablePointer<UInt32> {
     Session.current.export()
     return Session.pixels
 }
+
+// MARK: - Low poly
+
+/// Gets the world of triangles ready. Returns 1 if it is a new one, and whatever was kept for the old one can go.
+@_expose(wasm, "openScene") @_cdecl("openScene")
+func openScene() -> Int32 {
+    let s = Session.current
+    guard s.world == nil else { return 0 }
+    s.world = LowPolyRenderer(s.game)
+    return 1
+}
+
+/// Whoever kept the triangles has lost them.
+@_expose(wasm, "closeScene") @_cdecl("closeScene") func closeScene() { Session.current.world = nil }
+
+/// Only the interface, as RGBA bytes.
+@_expose(wasm, "renderInterface") @_cdecl("renderInterface")
+func renderInterface() -> UnsafeMutablePointer<UInt32> {
+    let view = Session.current.view
+    view.renderInterface()
+    view.layers.ui.withUnsafeBufferPointer { src in
+        for i in 0..<src.count {
+            let c = src[i]
+            Session.pixels[i] = (c & 0xFF00_FF00) | (c >> 16 & 0xFF) | (c & 0xFF) << 16
+        }
+    }
+    return Session.pixels
+}
+
+/// Puts a frame together. What to do with it is in the functions below, until the next call.
+@_expose(wasm, "sceneFrame") @_cdecl("sceneFrame")
+func sceneFrame(blend: Float, width: Int32, height: Int32, zoom: Int32) {
+    let s = Session.current
+    guard let world = s.world else { return }
+    world.frame(blend: blend, width: Int(width), height: Int(height), zoom: Int(zoom), dim: s.view.interface.worldDim)
+    s.uploads = world.takeUploads()
+    s.draws.removeAll(keepingCapacity: true)
+    for d in world.draws { s.draws += [d.pass.rawValue, Int32(d.slot), Int32(d.first), Int32(d.count)] }
+}
+
+@_expose(wasm, "uploadCount") @_cdecl("uploadCount") func uploadCount() -> Int32 { Int32(Session.current.uploads.count) }
+@_expose(wasm, "uploadSlot") @_cdecl("uploadSlot") func uploadSlot(_ i: Int32) -> Int32 { Int32(Session.current.uploads[Int(i)].slot) }
+@_expose(wasm, "uploadBytes") @_cdecl("uploadBytes")
+func uploadBytes(_ i: Int32) -> Int32 { Int32(Session.current.uploads[Int(i)].vertices.count * MemoryLayout<Vertex>.stride) }
+// Nothing touches these arrays before the page has read them, so the pointers stay good for that long.
+@_expose(wasm, "uploadData") @_cdecl("uploadData")
+func uploadData(_ i: Int32) -> UnsafeRawPointer? { Session.current.uploads[Int(i)].vertices.withUnsafeBytes { $0.baseAddress } }
+/// Four numbers for each: pass, slot, first vertex and how many.
+@_expose(wasm, "drawCount") @_cdecl("drawCount") func drawCount() -> Int32 { Int32(Session.current.draws.count / 4) }
+@_expose(wasm, "drawData") @_cdecl("drawData")
+func drawData() -> UnsafeRawPointer? { Session.current.draws.withUnsafeBytes { $0.baseAddress } }
+@_expose(wasm, "uniformCount") @_cdecl("uniformCount") func uniformCount() -> Int32 { Int32(Shaders.uniformCount * 4) }
+@_expose(wasm, "uniformData") @_cdecl("uniformData")
+func uniformData() -> UnsafeRawPointer? { Session.current.world?.uniforms.withUnsafeBytes { $0.baseAddress } }
+@_expose(wasm, "shadowSize") @_cdecl("shadowSize") func shadowSize() -> Int32 { Int32(LowPolyRenderer.shadowSize) }
+
+/// 0 and 1 are the two shaders for shadows, 2 and 3 those for everything else.
+@_expose(wasm, "shaderText") @_cdecl("shaderText")
+func shaderText(_ i: Int32) -> UnsafeMutablePointer<UInt8> {
+    Exchange.write(Array([Shaders.shadowVertex, Shaders.shadowFragment, Shaders.vertex, Shaders.fragment][Int(i)].utf8))
+}
+
+// MARK: - Cheats and measuring
 
 @_expose(wasm, "allowCheats") @_cdecl("allowCheats")
 func allowCheats() { Session.current.game.showsCheats = true }

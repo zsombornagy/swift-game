@@ -6,7 +6,7 @@ public final class Interface: GameReader {
     public var meter = FrameMeter()
     var ui = Canvas(width: 0, height: 0)
     /// How far the world is darkened behind a menu, 0 to 1.
-    private(set) var worldDim: Float = 0
+    public private(set) var worldDim: Float = 0
     private var mapImage: Sprite?
     private let painter: GroundPainter
 
@@ -202,7 +202,7 @@ public final class Interface: GameReader {
         ui.text("EMBERWICK", viewWidth / 2, top + 32, Pal.ramp("WYyyOOoR"), align: .center, scale: 5)
         ui.text("The nights are getting longer", viewWidth / 2, top + 76, Pal.ramp("S"), align: .center)
         if hasSave { drawTitleMenu() } else { ui.text("Press Enter", viewWidth / 2, top + 162, Pal.ramp("YyO"), align: .center) }
-        ui.text("WASD move   J sword   K roll   Q potion   E talk   M map", viewWidth / 2, top + 186, Pal.ramp("s"), align: .center)
+        ui.text("WASD move   J sword   K roll   Q potion   E talk   M map   V 3D", viewWidth / 2, top + 186, Pal.ramp("s"), align: .center)
         let journey = hasSave ? ", \(player.embers.count) of 3 embers, \(Self.time(stats.ticks))" : ""
         ui.text("Island \(seed)" + journey, viewWidth / 2, top + 200, Pal.ramp(hasSave ? "s" : "N"), align: .center)
         let theme = Theme.current
@@ -224,7 +224,7 @@ public final class Interface: GameReader {
         dim(0.6)
         ui.text("Paused", viewWidth / 2, top + 40, Self.gold, align: .center, scale: 3)
         var rows = [("WASD / Arrows", "Move"), ("J / Space", "Swing sword"), ("K / Shift", "Roll, brief invulnerability"),
-                    ("Q", "Drink a potion"), ("E", "Talk, read, open"), ("M / Tab", "Map"), ("F / N", "Fullscreen / Mute"), ("Esc", "Resume")]
+                    ("Q", "Drink a potion"), ("E", "Talk, read, open"), ("M / Tab", "Map"), ("F / N", "Fullscreen / Mute"), ("V", "Pixel art / Low poly"), ("Esc", "Resume")]
         if showsQuitKey { rows.append(("Cmd+Q", "Quit")) }
         // Two columns when there are cheats to list as well.
         let middle = left + (showsCheats ? 84 : 176)

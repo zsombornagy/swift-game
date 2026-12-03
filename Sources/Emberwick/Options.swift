@@ -6,6 +6,7 @@ struct Options {
     var demo = false
     var mute = false
     var cheats = false
+    var lowPoly = false
     var headlessDir: String?
     var frames = 600
     var every = 60
@@ -18,12 +19,13 @@ struct Options {
       --seed N         Play island N (default: a random one)
       --size N         Width of the map in tiles, 112 to 512 (default 512)
       --demo           Let the autopilot play
+      --3d             Start in low-poly 3D (V changes back and forth in game)
       --cheats         Number keys jump around the game; the pause screen lists them
       --theme FILE     Change the look and the music. Repeat it to layer several; the last one wins
       --export-theme   Print the game's own colors, drawings and songs as a theme
       --mute           Start without sound (N toggles in game)
 
-    Headless capture, no window needed:
+    Headless capture, no window needed (but OpenGL with --3d):
       --capture DIR    Autopilot plays; save frames to DIR as BMP
       --frames N       Simulate N frames (default 600)
       --every N        Save every Nth frame (default 60)
@@ -46,6 +48,7 @@ struct Options {
             case "--demo": demo = true
             case "--mute": mute = true
             case "--cheats": cheats = true
+            case "--3d": lowPoly = true
             case "--theme":
                 guard let f = it.next() else { fail("--theme needs a file") }
                 themes.append(f)

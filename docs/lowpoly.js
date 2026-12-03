@@ -1,0 +1,135 @@
+// Draws the low-poly version of the game with WebGL 2. The counterpart to Graphics.swift.
+//
+// The game says what to draw, in LowPolyRenderer.swift, and brings its own shaders. This only passes it on.
+
+const SHADOW = 0, SOLID = 1, OUTLINE = 2, CLEAR = 3, SIGN = 4;
+const STRIDE = 32;
+
+/**
+ * @returns something with `draw`, which returns a canvas, and `works`, which says whether it still can. Null without WebGL 2.
+ */
+export function openScene(game) {
+  const canvas = document.createElement("canvas");
+  const gl = canvas.getContext("webgl2", { alpha: false, antialias: true, powerPreference: "high-performance" });
+  if (!gl) {
+    console.warn("This browser has no WebGL 2, which the low-poly version needs.");
+    return null;
+  }
+  let lost = false;
+  canvas.addEventListener("webglcontextlost", () => { lost = true; });
+
+  const text = (i) => {
+    const pointer = game.shaderText(i);
+    return new TextDecoder().decode(new Uint8Array(game.memory.buffer, pointer, game.textLength()).slice());
+  };
+  const program = (first) => {
+    const p = gl.createProgram();
+    for (const [k, kind] of [gl.VERTEX_SHADER, gl.FRAGMENT_SHADER].entries()) {
+      const s = gl.createShader(kind);
+      gl.shaderSource(s, `#version 300 es\nprecision highp float;\nprecision highp int;\n${text(first + k)}`);
+      gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(`A shader does not compile: ${gl.getShaderInfoLog(s)}`);
+      gl.attachShader(p, s);
+    }
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(`The shaders do not fit together: ${gl.getProgramInfoLog(p)}`);
+    return { program: p, uniforms: gl.getUniformLocation(p, "u"), pass: gl.getUniformLocation(p, "pass") };
+  };
+  const shadows = program(0), scene = program(2);
+
+  const size = game.shadowSize(), shadowMap = gl.createTexture(), shadowBuffer = gl.createFramebuffer();
+  gl.bindTexture(gl.TEXTURE_2D, shadowMap);
+  gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, size, size);
+  for (const [what, value] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE],
+    [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE], [gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL]]) {
+    gl.texParameteri(gl.TEXTURE_2D, what, value);
+  }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, shadowBuffer);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, shadowMap, 0);
+  gl.drawBuffers([gl.NONE]);
+
+  /** Vertex arrays and their buffers, by the number the game gave them. */
+  const slots = new Map();
+  const forget = (slot) => {
+    const old = slots.get(slot);
+    if (!old) return;
+    gl.deleteVertexArray(old.array);
+    gl.deleteBuffer(old.buffer);
+    slots.delete(slot);
+  };
+
+  function take() {
+    for (let i = 0; i < game.uploadCount(); i++) {
+      const slot = game.uploadSlot(i), bytes = game.uploadBytes(i);
+      if (!bytes) {
+        if (slot) forget(slot);
+        continue;
+      }
+      if (!slots.has(slot)) {
+        const made = { array: gl.createVertexArray(), buffer: gl.createBuffer() };
+        gl.bindVertexArray(made.array);
+        gl.bindBuffer(gl.ARRAY_BUFFER, made.buffer);
+        for (const [k, [count, type, offset]] of [[3, gl.FLOAT, 0], [3, gl.FLOAT, 12], [4, gl.UNSIGNED_BYTE, 24], [4, gl.UNSIGNED_BYTE, 28]].entries()) {
+          gl.enableVertexAttribArray(k);
+          gl.vertexAttribPointer(k, count, type, type !== gl.FLOAT, STRIDE, offset);
+        }
+        slots.set(slot, made);
+      }
+      gl.bindBuffer(gl.ARRAY_BUFFER, slots.get(slot).buffer);
+      gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(game.memory.buffer, game.uploadData(i), bytes), slot ? gl.STATIC_DRAW : gl.STREAM_DRAW);
+    }
+  }
+
+  return {
+    works: () => !lost,
+    draw(blend, width, height, zoom) {
+      // A new game starts with an empty world.
+      if (game.openScene()) for (const slot of [...slots.keys()]) forget(slot);
+      if (canvas.width !== width || canvas.height !== height) {
+        canvas.width = width;
+        canvas.height = height;
+      }
+      game.sceneFrame(blend, width, height, zoom);
+      take();
+      const uniforms = new Float32Array(game.memory.buffer, game.uniformData(), game.uniformCount());
+      const draws = new Int32Array(game.memory.buffer, game.drawData(), game.drawCount() * 4);
+
+      gl.enable(gl.DEPTH_TEST);
+      gl.disable(gl.BLEND);
+      gl.depthMask(true);
+      gl.depthFunc(gl.LEQUAL);
+      gl.bindTexture(gl.TEXTURE_2D, null);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, shadowBuffer);
+      gl.viewport(0, 0, size, size);
+      gl.clear(gl.DEPTH_BUFFER_BIT);
+      gl.useProgram(shadows.program);
+      gl.uniform4fv(shadows.uniforms, uniforms);
+      let pass = SHADOW;
+      for (let i = 0; i < draws.length; i += 4) {
+        if (draws[i] !== pass) {
+          if (pass === SHADOW) {
+            gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+            gl.viewport(0, 0, width, height);
+            gl.clearColor(0.1, 0.12, 0.2, 1);
+            gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+            gl.useProgram(scene.program);
+            gl.uniform4fv(scene.uniforms, uniforms);
+            gl.bindTexture(gl.TEXTURE_2D, shadowMap);
+            gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+          }
+          pass = draws[i];
+          gl.uniform1f(scene.pass, pass);
+          gl.depthFunc(pass === OUTLINE ? gl.GREATER : gl.LEQUAL);
+          gl.depthMask(pass === SOLID);
+          if (pass === CLEAR || pass === SIGN) gl.enable(gl.BLEND); else gl.disable(gl.BLEND);
+          if (pass === SIGN) gl.disable(gl.DEPTH_TEST);
+        }
+        const slot = slots.get(draws[i + 1]);
+        if (!slot) continue;
+        gl.bindVertexArray(slot.array);
+        gl.drawArrays(gl.TRIANGLES, draws[i + 2], draws[i + 3]);
+      }
+      return canvas;
+    },
+  };
+}

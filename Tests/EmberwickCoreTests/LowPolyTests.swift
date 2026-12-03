@@ -1,0 +1,65 @@
+import XCTest
+@testable import EmberwickCore
+
+final class LowPolyTests: XCTestCase {
+    /// What the graphics card would hold, by slot.
+    private func take(_ r: LowPolyRenderer, _ slots: inout [Int: Int], _ check: ([Vertex]) -> Void = { _ in }) {
+        for (slot, vertices) in r.takeUploads() {
+            slots[slot] = vertices.isEmpty ? nil : vertices.count
+            check(vertices)
+        }
+    }
+
+    /// The same game has to come out whether or not anyone draws it, and however they do.
+    func testDrawingDoesNotChangeTheGame() {
+        let plain = Game(seed: 3, size: smallIsland), drawn = Game(seed: 3, size: smallIsland)
+        var a = Autopilot(), b = Autopilot()
+        let triangles = LowPolyRenderer(drawn), pixels = PixelRenderer(drawn)
+        for i in 0..<6000 {
+            plain.update(a.input(for: plain))
+            drawn.update(b.input(for: drawn))
+            triangles.step()
+            if i % 10 == 0 {
+                triangles.frame(blend: 0.5, width: 1152, height: 648, zoom: 3, dim: 1)
+                _ = triangles.takeUploads()
+            }
+            // Changing to the other look now and then, as with the key.
+            if i % 500 == 0 { pixels.render() }
+            XCTAssertEqual(plain.player.pos, drawn.player.pos, "step \(i)")
+            XCTAssertEqual(plain.enemies.map(\.pos), drawn.enemies.map(\.pos), "step \(i)")
+            if plain.player.pos != drawn.player.pos { return }
+        }
+        XCTAssertEqual(plain.player.hp, drawn.player.hp)
+        XCTAssertEqual(plain.rng.next(), drawn.rng.next(), "drawing used the game's random numbers")
+    }
+
+    /// Everything drawn was sent before, whole triangles only, and nothing is at a place that is not a number.
+    func testDrawListIsSound() {
+        let g = Game(seed: 5, size: smallIsland), r = LowPolyRenderer(g)
+        var bot = Autopilot(), slots: [Int: Int] = [:], bad = 0, most = 0
+        for i in 0..<9000 {
+            g.update(bot.input(for: g))
+            r.step()
+            guard i % 15 == 0 else { continue }
+            r.frame(blend: 1, width: 1920, height: 1080, zoom: 3, dim: 1)
+            take(r, &slots) { vertices in
+                for v in vertices where !(v.x.isFinite && v.y.isFinite && v.z.isFinite && v.nx.isFinite && v.ny.isFinite && v.nz.isFinite) { bad += 1 }
+            }
+            XCTAssertEqual(r.uniforms.filter { !$0.isFinite }.count, 0)
+            XCTAssertTrue(r.draws.contains { $0.pass == .solid })
+            for d in r.draws {
+                XCTAssertEqual(d.count % 3, 0)
+                XCTAssertLessThanOrEqual(d.first + d.count, slots[d.slot] ?? 0, "slot \(d.slot) at step \(i)")
+            }
+            most = max(most, slots.count)
+        }
+        XCTAssertEqual(bad, 0)
+        XCTAssertLessThan(most, 300, "land that is far away should be forgotten")
+    }
+
+    /// The platforms read vertices by these offsets.
+    func testVertexLayout() {
+        XCTAssertEqual(MemoryLayout<Vertex>.stride, 32)
+        XCTAssertEqual(Shaders.uniformCount * 4, LowPolyRenderer(Game(seed: 1, size: smallIsland)).uniforms.count)
+    }
+}

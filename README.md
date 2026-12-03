@@ -26,11 +26,18 @@ three embers from three shrines, and relight it before the Hollow King stops you
 | ![Title screen](docs/title.png) | ![The Cinderwood](docs/cinderwood.png) |
 | ![The shrine in Rimefell](docs/rimefell.png) | ![The Hollow King](docs/boss.png) |
 
+**Press V, and the same game goes on in low-poly 3D.** Press it again to go back. Only the drawing changes: the monsters, the hit
+boxes and the fight you are in stay as they are. These two are the same moment.
+
+| | |
+|---|---|
+| ![The shrine in Rimefell as pixel art](docs/low-poly-off.png) | ![The same moment in low-poly 3D](docs/low-poly.png) |
+
 ## Play it in a browser
 
 **[zsombornagy.github.io/swift-game](https://zsombornagy.github.io/swift-game/)**
 
-The same Swift code also compiles to WebAssembly. Everything, art and music included, is a download of about 350 KB
+The same Swift code also compiles to WebAssembly. Everything, art and music included, is a download of about 510 KB
 compressed. The page is in `docs/`, and GitHub Pages serves it from there. To try it locally:
 
 ```sh
@@ -41,7 +48,7 @@ python3 -m http.server 8000 --directory docs
 Opening `index.html` directly does not work in most browsers, which refuse to load the game from a local file.
 
 Add [`?demo`](https://zsombornagy.github.io/swift-game/?demo) to the address to watch the autopilot, or `?seed=1234` for a particular island
-(and `&size=112` for a small one). You need a keyboard or a
+(and `&size=112` for a small one). `?3d` starts in 3D. You need a keyboard or a
 gamepad; on a phone the page shows the autopilot playing.
 
 <details>
@@ -99,11 +106,13 @@ On Debian 13 the equivalent is `sudo apt install swiftlang libsdl2-dev pkg-confi
 | M or Tab | Back | Map |
 | Esc | Start | Pause |
 | F / N | | Fullscreen / mute |
+| V | | Pixel art / low-poly 3D |
 
 ```sh
 swift run -c release Emberwick --demo       # watch the autopilot play
 swift run -c release Emberwick --seed 1234  # a particular island
 swift run -c release Emberwick --size 112   # a small island, for a short game
+swift run -c release Emberwick --3d          # start in low-poly 3D
 swift run -c release Emberwick --cheats     # number keys jump to shrines, the boss, the ending and more
 ```
 
@@ -152,7 +161,7 @@ swift run -c release Emberwick --theme docs/themes/pocket.txt
 The [illustrated PDF](docs/how-it-works.pdf) explains all of this with pictures taken from the engine itself.
 
 **A software renderer.** The game draws a view of 384x216 pixels, or somewhat more to fill the window, as palette
-indices, then lights every pixel on the CPU. There is no GPU code. The world, the player and the interface are separate
+indices, then lights every pixel on the CPU. The graphics card only puts the finished layers on the screen. The world, the player and the interface are separate
 layers, so the camera can glide between game pixels at any refresh rate. Drawing a frame takes about 4 to 5 ms on one
 core.
 
@@ -163,6 +172,11 @@ core.
 - **Water.** It deepens away from the shore, with rolling foam, ripples, glints and reflections. It is murky in the fen
   and pale in the snow.
 - **Mist.** It settles over the fen and the water, is thickest at dawn, and glows around lamps. Treetops stand out of it.
+
+**And a second one, for triangles.** The low-poly version is another reader of the same game. It builds every tree, house and monster
+out of code and palette colors, and hands the graphics card a list of triangles, with OpenGL on the desktop and WebGL 2 in the
+browser. Sun, clouds, mist and lamps follow the same clock as in the pixel art. Lamps do not cast shadows there, and themes
+change its colors but not its shapes. Whoever walks behind something shows through it.
 
 **Art written as text.** Characters and monsters are typed out, one character per pixel:
 
@@ -219,19 +233,20 @@ Sources/
   CSDL2/            Module map for the system SDL2 library
   EmberwickCore/    The whole game. Does not know SDL or browsers exist
     Support/        Vectors, random numbers, noise
-    Render/         Palette, canvas, font, lighting, scene and HUD drawing
+    Render/         Pixel art: palette, canvas, font, lighting, scene and HUD drawing
+    LowPoly/        3D: meshes, shaders, and the list of what to draw
     Art/            Sprites as text, and procedural scenery
     World/          Map data, world generation, terrain painting
-    Game/           Player, enemies, boss, dialogue, autopilot
+    Game/           The simulation, which knows nothing about drawing: player, enemies, boss, dialogue, autopilot
     Audio/          Synthesizer, tracker and music
     Theme/          Reads and writes themes
-  Emberwick/        SDL2 shell: window, input, audio queue, main loop
+  Emberwick/        SDL2 shell: window, OpenGL, input, audio queue, main loop
   EmberwickWeb/     WebAssembly shell: the functions the web page calls
 docs/               The web page, the studio, themes, the compiled game, screenshots and the PDF
 scripts/            Web build
 Tests/
 ```
 
-On the desktop, SDL2 is only the window layer. It opens the window, reads the keyboard and gamepad, and accepts finished pixels and
+On the desktop, SDL2 is only the window layer. It opens the window with OpenGL in it, reads the keyboard and gamepad, and accepts
 audio samples. The simulation runs at a fixed 60 steps a second and is deterministic: the same seed and the same input
 always give the same game.

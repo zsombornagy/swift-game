@@ -15,6 +15,13 @@ final class Speaker {
     /// Frames until the next try, when something like a call or new headphones has stopped the sound.
     private var patience = 0
 
+    /// Frames in a row that came on time. The first ones take long, and sound that began with them would run dry.
+    private var steady = 0
+    private var lastPump = 0
+    private var playing = false
+    /// How loud it is, 0 to 1, and how much that grows with every sample.
+    private var gain: Float = 0, rise: Float = 0
+
     private static let lead = Synth.sampleRate * 7 / 100
 
     init() {
@@ -34,6 +41,7 @@ final class Speaker {
         // Its clock starts over.
         player.stop()
         queuedUntil = 0
+        (steady, lastPump, playing) = (0, 0, false)
         guard (try? engine.start()) != nil, engine.isRunning else { return }
         player.play()
     }
@@ -51,19 +59,38 @@ final class Speaker {
             if patience <= 0 { start() }
             return
         }
-        synth.setMood(mood)
-        for s in sounds { synth.trigger(s) }
         guard let node = player.lastRenderTime, node.isSampleTimeValid, let time = player.playerTime(forNodeTime: node) else { return }
         let now = max(0, Int(Double(time.sampleTime) / time.sampleRate * Double(Synth.sampleRate)))
-        // After a stall, pick up from a little after now instead of rushing to catch up.
-        if queuedUntil < now { queuedUntil = now + Synth.sampleRate / 50 }
+        if !playing {
+            steady = now - lastPump < Synth.sampleRate / 20 ? steady + 1 : 0
+            lastPump = now
+            guard steady >= 20 else { return }
+            playing = true
+            queuedUntil = now + Synth.sampleRate / 50
+            fadeIn(seconds: 0.8)
+        }
+        synth.setMood(mood)
+        for s in sounds { synth.trigger(s) }
+        // After a stall, pick up from a little after now instead of rushing to catch up, and without a click.
+        if queuedUntil < now {
+            queuedUntil = now + Synth.sampleRate / 50
+            fadeIn(seconds: 0.03)
+        }
         let need = now + Self.lead - queuedUntil
         // Not a tiny piece for every frame.
         guard need >= 256, let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(need)), let out = buffer.floatChannelData else { return }
         let samples = synth.render(need)
-        for i in 0..<need { out[0][i] = samples[i] }
+        for i in 0..<need {
+            out[0][i] = samples[i] * gain
+            gain = min(1, gain + rise)
+        }
         buffer.frameLength = AVAudioFrameCount(need)
         player.scheduleBuffer(buffer, at: AVAudioTime(sampleTime: AVAudioFramePosition(queuedUntil), atRate: format.sampleRate), options: [], completionHandler: nil)
         queuedUntil += need
+    }
+
+    private func fadeIn(seconds: Float) {
+        gain = 0
+        rise = 1 / (seconds * Float(Synth.sampleRate))
     }
 }

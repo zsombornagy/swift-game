@@ -22,6 +22,9 @@ Good to know:
   no drawing to edit. Daylight and lamplight stay the same.
 - **Some drawings are used in several colors.** The slime is drawn once and recolored for the other lands.
 - **Villagers look around and blink** while their eyes are where they were. Draw them elsewhere, and they stay still.
+- **Redrawn things only show in the pixel art.** Press V in the game, and it goes on in low-poly 3D, where characters, monsters, trees, houses
+  and everything else in the world keep their own shapes. The palette, the water colors, the music and the drawings in the interface
+  count there too. The studio always shows the pixel art.
 - **Sound effects** are not part of a theme yet.
 
 ## Play one

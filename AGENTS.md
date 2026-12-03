@@ -19,7 +19,8 @@ to get wrong.
 ## Two looks
 
 - `Game` never draws. `PixelRenderer` and `LowPolyRenderer` both read it through `GameReader`, and V changes between them at any moment.
-  A new thing in the game needs a drawing in both. `LowPolyTests` checks that drawing leaves the game as it was.
+  A new thing in the game needs a drawing in both. Switch over its kind without a `default`, so that the compiler asks for it.
+  `LowPolyTests` checks that drawing leaves the game as it was.
 - The 3D world uses game pixels as units: x is east, y is up, and z is the game's y. Hills are only for show and stay out of the simulation.
 - `LowPolyRenderer` decides everything, shaders included. `Graphics.swift` (OpenGL) and `docs/lowpoly.js` (WebGL 2) only carry it out, so
   a new pass or vertex field has to go into both. The shaders have to compile as GLSL 3.30 and as GLSL ES 3.00.

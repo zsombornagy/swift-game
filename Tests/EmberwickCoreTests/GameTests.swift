@@ -105,6 +105,46 @@ final class GameTests: XCTestCase {
         }
     }
 
+    /// Waiting for a bolt sends it back. A blade that is already on its way only swats it.
+    func testBoltsFlyBackToWhoeverThrewThem() {
+        func meet(at distance: Float, first: Int) -> (g: Game, husk: Int) {
+            let g = started()
+            g.player.aim = Vec2(1, 0)
+            let i = g.spawn(.husk, biome: .meadow, at: g.player.pos + Vec2(90, 0))
+            g.enemies[i].cooldown = 500
+            for _ in 0..<first { g.update(Input(held: .attack)) }
+            g.projectiles.append(Projectile(kind: .ember, pos: g.player.body + Vec2(distance, 0), vel: Vec2(-2, 0), life: 120, from: g.enemies[i].id))
+            return (g, i)
+        }
+        let (g, i) = meet(at: 24, first: 0)
+        g.update(Input(held: .attack))
+        for _ in 0..<6 { g.update(Input()) }
+        XCTAssertEqual(g.projectiles.map { $0.kind }, [.returned])
+        for _ in 0..<60 { g.update(Input()) }
+        XCTAssertEqual(g.enemies[i].hp, EnemyKind.husk.maxHP - 3)
+        XCTAssertEqual(g.player.hp, g.player.maxHP)
+        let late = meet(at: 24, first: 10).g
+        for _ in 0..<3 { late.update(Input()) }
+        XCTAssertTrue(late.projectiles.isEmpty)
+        // Whoever threw it may be gone.
+        let gone = meet(at: 24, first: 0).g
+        gone.enemies = []
+        gone.update(Input(held: .attack))
+        for _ in 0..<200 { gone.update(Input()) }
+        XCTAssertTrue(gone.projectiles.isEmpty)
+    }
+
+    func testADazedGolemTakesTwiceTheDamage() {
+        let g = started()
+        g.player.aim = Vec2(1, 0)
+        let i = g.spawn(.golem, biome: .snow, at: g.player.pos + Vec2(20, 0))
+        g.enemies[i].state = .recovering
+        g.enemies[i].timer = 75
+        g.update(Input(held: .attack))
+        for _ in 0..<30 { g.update(Input()) }
+        XCTAssertEqual(g.enemies[i].hp, EnemyKind.golem.maxHP - 2)
+    }
+
     /// However many blows land, most of every second has to move, and coins never stop.
     func testHitsInACrowdDoNotFreezeTheGame() {
         let g = started()

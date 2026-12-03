@@ -56,15 +56,18 @@ struct Enemy: Sendable {
 }
 
 struct Projectile: Sendable {
-    enum Kind: Sendable { case ember, dark, flameWave }
+    /// A returned bolt was knocked back by the sword.
+    enum Kind: Sendable { case ember, dark, flameWave, returned }
     var kind: Kind
     var pos: Vec2
     var vel: Vec2
     var life: Int
-    var friendly: Bool { kind == .flameWave }
-    var damage: Int { 1 }
+    var friendly: Bool { kind == .flameWave || kind == .returned }
+    var damage = 1
     var radius: Float { kind == .flameWave ? 9 : 4 }
     var swing = -1
+    /// Who threw it.
+    var from: Int?
 }
 
 struct Pickup: Sendable {

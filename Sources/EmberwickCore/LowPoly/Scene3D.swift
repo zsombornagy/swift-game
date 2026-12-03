@@ -383,10 +383,11 @@ extension LowPolyRenderer {
             sparks.glow = 1
             sparks.pose = at(c).turned(yaw)
             switch p.kind {
-            case .ember, .dark:
-                let dark = p.kind == .dark, c1 = Paint.ramp(dark ? "pvV" : "oOy"), color = dark ? Light.violet : Light.fire
+            case .ember, .dark, .returned:
+                let dark = p.kind == .dark, back = p.kind == .returned
+                let c1 = Paint.ramp(dark ? "pvV" : back ? "UCi" : "oOy"), color = dark ? Light.violet : back ? Light.ice : Light.fire
                 sparks.blob(V3(0, 0, 0), 4.2, [c1[1], c1[1], c1[2]], seed: Int(age / 4) & 7, lumps: 0.12)
-                sparks.blob(V3(0, 0.6, 2), 2.6, [dark ? Paint("K") : Paint("Y")], seed: 1, lumps: 0.05, detail: 2)
+                sparks.blob(V3(0, 0.6, 2), 2.6, [Paint(dark ? "K" : back ? "W" : "Y")], seed: 1, lumps: 0.05, detail: 2)
                 for k in 0..<3 {
                     let a = Float(k) * 2.1 + age * 0.3, long = 10 + sin(age * 0.6 + Float(k)) * 2
                     sparks.beam(V3(sin(a) * 2, cos(a) * 2, -1), V3(sin(a) * 1.2, cos(a) * 1.2, -long), 1.9, 0.1, sides: 4, c1[k % 2])

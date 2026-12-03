@@ -35,6 +35,9 @@ extension PixelRenderer {
             case .dark:
                 sprite = ProjectileArt.darkOrb(angle: angle, age: p.life)
                 light = Light(pos: under, radius: 36, color: Light.violet, strength: 1.2)
+            case .returned:
+                sprite = ProjectileArt.returned(angle: angle, age: p.life)
+                light = Light(pos: under, radius: 54, color: Light.ice, strength: 1.4)
             case .flameWave:
                 sprite = ProjectileArt.flameWave(angle: angle, age: p.life, strength: min(1, Float(p.life) / 12))
                 light = Light(pos: under, radius: 62, color: Light.fire, strength: 1.4)

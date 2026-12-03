@@ -55,6 +55,11 @@ public struct Autopilot {
         if p.drinking == 0, p.potions > 0, p.hp <= 5, !g.enemies.contains(where: { $0.body.distance(to: p.body) < 55 }) {
             return Input(held: g.tick % 2 == 0 ? .drink : [])
         }
+        // Now and then it knocks a bolt back. A person does not manage that every time either.
+        if p.swing == 0, p.roll == 0, p.drinking == 0, g.tick / 40 % 2 == 0,
+           let s = g.projectiles.first(where: { !$0.friendly && $0.pos.distance(to: p.body) < Game.swordReach + 4 && ($0.pos - p.body).normalized.distance(to: $0.vel.normalized * -1) < 0.5 }) {
+            return Input(move: (s.pos - p.body).normalized, held: g.tick % 2 == 0 ? .attack : [])
+        }
         // Roll across the path of anything about to connect.
         if ready {
             for s in g.projectiles where !s.friendly {

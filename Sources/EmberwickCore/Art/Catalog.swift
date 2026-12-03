@@ -205,6 +205,7 @@ public final class Catalog {
         add("Dropped purse", "ItemArt.purse", [ItemArt.purse])
         add("Ember not found yet", "ItemArt.emberEmpty", [ItemArt.emberEmpty])
         shot("Husk's fireball", "ProjectileArt.fireball") { ProjectileArt.fireball(angle: $0, age: $1) }
+        shot("Bolt that was knocked back", "ProjectileArt.returned") { ProjectileArt.returned(angle: $0, age: $1) }
         shot("King's dark orb", "ProjectileArt.darkOrb") { ProjectileArt.darkOrb(angle: $0, age: $1) }
         shot("Cinder Ember's flame wave", "ProjectileArt.flameWave") { ProjectileArt.flameWave(angle: $0, age: $1, strength: 1) }
         live("The sun", "ProjectileArt.sun", width: 44, height: 44, below: 22, steps: 120) { g, foot, _, step in

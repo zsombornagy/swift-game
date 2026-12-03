@@ -121,7 +121,7 @@ extension Game {
             }
         case .smith:
             if player.damage > 1 {
-                say(n.name, ["That edge will outlive us both. Swat their bolts out of the air with it, if you're quick."])
+                say(n.name, ["That edge will outlive us both. Swing just as a bolt reaches you, and it flies back to whoever threw it."])
             } else {
                 say(n.name, ["A blunt sword is just a rude stick. I can put a proper edge on it.",
                              "Double your sword's damage for \(whetstonePrice) glimmers?"], offer: .whetstone)
@@ -142,7 +142,7 @@ extension Game {
             say(n.name, [hello, "I brew. The red ones close wounds: three hearts a flask.",
                          "One for \(potionPrice) glimmers?"], offer: .potion)
         case .child:
-            let lines = ["Stone golems can't turn when they charge. I saw one run into a wall! It just sat there!",
+            let lines = ["Stone golems can't turn when they charge. I saw one run into a wall! It just sat there! Hit it then, it cracks!",
                          hutRumor,
                          "If you roll at just the right time nothing can touch you. I practise on the chickens.",
                          "I bet there's treasure off the path. There's always treasure off the path.",

@@ -4,8 +4,18 @@ extension Game {
         for i in projectiles.indices {
             projectiles[i].life -= 1
             projectiles[i].pos += projectiles[i].vel
+            if projectiles[i].kind == .returned { homeIn(&projectiles[i]) }
             let p = projectiles[i]
-            if p.friendly {
+            if p.kind == .returned {
+                if let j = enemies.firstIndex(where: { $0.state != .spawning && $0.body.distance(to: p.pos) < $0.kind.radius + p.radius + 2 }) {
+                    // Not part of any swing, so the sword can still hit as well.
+                    hurt(enemy: j, damage: p.damage, from: p.pos - p.vel * 4, swing: enemies[j].lastSwing)
+                    projectiles[i].life = 0
+                    burst(p.pos, "WiC", count: 12, speed: 2)
+                } else if tick % 2 == 0 {
+                    particles.append(Particle(pos: p.pos, vel: .zero, life: 14, maxLife: 14, ramp: Pal.ramp("WiC")))
+                }
+            } else if p.friendly {
                 // A wave shares its swing's number, so only one of the two can connect. Up close that is the wave, as hard as the blade.
                 for j in enemies.indices where enemies[j].lastSwing != p.swing && enemies[j].state != .spawning {
                     if enemies[j].body.distance(to: p.pos) < enemies[j].kind.radius + p.radius {
@@ -27,10 +37,16 @@ extension Game {
             // Projectiles fly at chest height; test the ground beneath them.
             if world.blocked(p.pos + Vec2(0, 8), half: Vec2(1, 1), flying: true) {
                 projectiles[i].life = 0
-                burst(p.pos, p.kind == .dark ? "Vvp" : "YOo", count: 5, speed: 1)
+                burst(p.pos, p.kind == .dark ? "Vvp" : p.kind == .returned ? "WiC" : "YOo", count: 5, speed: 1)
             }
         }
         projectiles.removeAll { $0.life <= 0 }
+    }
+
+    /// Whoever threw it has moved a little since.
+    private func homeIn(_ p: inout Projectile) {
+        guard let e = enemies.first(where: { $0.id == p.from }) else { return }
+        p.vel = (p.vel + (e.body - p.pos).normalized * 0.4).normalized * Self.returnSpeed
     }
 
     func drop(_ kind: Pickup.Kind, at p: Vec2) {

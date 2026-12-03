@@ -1,5 +1,8 @@
 extension Game {
     static let swordReach: Float = 27
+    static let returnSpeed: Float = 3.6
+    /// Up to here, a swing is fresh enough to knock a bolt back.
+    static let returnWindow: Float = 0.5
 
     func updatePlayer(_ input: Input) {
         player.holding = nil
@@ -118,15 +121,25 @@ extension Game {
             hurt(enemy: i, damage: player.damage, from: player.body, swing: player.swingID)
         }
         for k in [Float(10), 20, 28] { cutGrass(at: player.pos + Vec2(angle: swingAngle, length: k)) }
-        // Swatting a projectile out of the air always feels good.
+        // Swatting a projectile out of the air always feels good. Waiting for it and then swinging sends it back.
         for i in projectiles.indices where !projectiles[i].friendly {
             let d = projectiles[i].pos - player.body
             if d.length < Self.swordReach, abs(angleDelta(d.angle, player.aim.angle)) < 1.35 {
-                projectiles[i].life = 0
-                burst(projectiles[i].pos, "WYO", count: 6, speed: 1.4)
-                play(.clink)
+                if p < Self.returnWindow { sendBack(i) } else {
+                    projectiles[i].life = 0
+                    burst(projectiles[i].pos, "WYO", count: 6, speed: 1.4)
+                    play(.clink)
+                }
             }
         }
+    }
+
+    private func sendBack(_ i: Int) {
+        let p = projectiles[i], thrower = enemies.first { $0.id == p.from }
+        let way = thrower.map { $0.body - p.pos } ?? p.vel * -1
+        projectiles[i] = Projectile(kind: .returned, pos: p.pos, vel: way.normalized * Self.returnSpeed, life: 90, damage: player.damage * 2 + 1, from: p.from)
+        burst(p.pos, "WiC", count: 10, speed: 1.9)
+        play(.returned)
     }
 
     private func thornRoll() {

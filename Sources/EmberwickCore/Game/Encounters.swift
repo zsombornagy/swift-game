@@ -135,7 +135,7 @@ extension Game {
                 let offset = rng.range(0, 1)
                 for k in 0..<n {
                     let v = Vec2(angle: (Float(k) + offset) / Float(n) * 2 * .pi, length: 1.5)
-                    projectiles.append(Projectile(kind: .dark, pos: e.body, vel: v, life: 150))
+                    projectiles.append(Projectile(kind: .dark, pos: e.body, vel: v, life: 150, from: e.id))
                 }
                 play(.dark)
                 e.timer = 25
@@ -153,7 +153,7 @@ extension Game {
             } else if e.move == 2 && e.timer % 9 == 0 {
                 // A slow spiral aimed roughly at the player.
                 let a = to.angle + sin(Float(e.timer) * 0.11) * 0.7
-                projectiles.append(Projectile(kind: .dark, pos: e.body, vel: Vec2(angle: a, length: 2.1), life: 120))
+                projectiles.append(Projectile(kind: .dark, pos: e.body, vel: Vec2(angle: a, length: 2.1), life: 120, from: e.id))
                 play(.dark)
             }
             if e.timer == 0 {

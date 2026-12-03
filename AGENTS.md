@@ -30,7 +30,7 @@ to get wrong.
 - This is a prototype, so a seed does not have to keep its layout from one version to the next. Change the generator
   freely. Within one version, the same seed still always gives the same island.
 - Islands come in sizes (`--size`, `?size=` in the browser). Distances that grow with the island belong in `Plan.swift`.
-  Nothing that runs every frame may loop over the whole map. The usual size is 384; most tests use `smallIsland` to stay fast.
+  Nothing that runs every frame may loop over the whole map. The usual size is 512, the largest; most tests use `smallIsland` to stay fast.
 - Each step of `WorldGenerator` has its own random numbers, so changing one does not shuffle the others.
 - Decoration goes in `WorldGenerator.decorate`, which runs last.
 - Anything solid must not cut a route. Use the `roomy` or `replaceable` checks there.
@@ -72,7 +72,7 @@ to get wrong.
   ```
 
   It writes BMP files. This small island covers all three shrines, the boss and the ending. A full-size one takes the
-  bot about 16 minutes of play.
+  bot 20 to 45 minutes of play.
 - Still frames do not show motion. Say so instead of claiming that movement looks right.
 - Measure `Game.render()` in a release build after changing it. It took about 4 ms natively and 6 to 7 ms in
   WebAssembly when this was written. Standard library SIMD helpers such as `clamped` are very slow per pixel; use

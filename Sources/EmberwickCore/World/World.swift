@@ -139,7 +139,7 @@ struct Spawn: Sendable {
 
 struct World: Sendable {
     /// Tiles along each side of the map, sea included.
-    static let standardSize = 384, sizes = 112...512
+    static let standardSize = 512, sizes = 112...512
 
     let seed: UInt64
     let size: Int

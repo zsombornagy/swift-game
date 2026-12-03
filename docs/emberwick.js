@@ -45,6 +45,7 @@ const down = new Set();
 let tapped = 0; // presses since the last step, so that a quick tap is never lost
 let muted = false;
 let swaps = false; // the key that changes the look went down
+let usesPad = false; // rather than the keyboard, the last time
 let padHeld = new Set(); // buttons of the gamepad in the last step
 let touched = false; // a key or button of the game went down
 let waiting = false; // nothing counts until everything is let go
@@ -54,6 +55,7 @@ addEventListener("keydown", (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.code in KEYS || e.code in MOVES) e.preventDefault();
   if (e.repeat) return;
+  usesPad = false;
   down.add(e.code);
   tapped |= KEYS[e.code] ?? 0;
   if (e.code in KEYS) touched = true;
@@ -88,7 +90,10 @@ function readInput() {
   y = Math.sign(y);
   const pad = findPad(), pressed = new Set();
   if (pad) {
-    if (Math.hypot(pad.axes[0], pad.axes[1]) > 0.25) [x, y] = pad.axes;
+    if (Math.hypot(pad.axes[0], pad.axes[1]) > 0.25) {
+      [x, y] = pad.axes;
+      usesPad = true;
+    }
     pad.buttons.forEach((b, i) => { if (b.pressed) pressed.add(i); });
     for (const [button, bit] of Object.entries(PAD)) if (pressed.has(Number(button))) held |= bit;
     if (pad.mapping === "standard") {
@@ -96,7 +101,7 @@ function readInput() {
       if (moves.length) [x, y] = [0, 1].map((k) => moves.reduce((sum, [, move]) => sum + move[k], 0));
     }
     if ([...pressed].some((b) => !padHeld.has(b))) {
-      touched = true;
+      touched = usesPad = true;
       askForSound();
     }
     if (pressed.has(PAD_LOOK) && !padHeld.has(PAD_LOOK)) swaps = !swaps;
@@ -345,7 +350,9 @@ try {
       let stepped = false;
       while (accumulator >= STEP) {
         accumulator -= STEP;
-        game.step(...readInput());
+        const input = readInput();
+        game.usesPad(usesPad ? 1 : 0);
+        game.step(...input);
         stepped = true;
         if (game.wantsNewGame()) {
           startNew();
@@ -393,7 +400,7 @@ try {
           scene = undefined;
           no3D = "the browser has stopped it";
           console.warn(`No low-poly 3D: ${no3D}`);
-          if (game.lowPoly()) say("The browser has stopped low-poly 3D. Press V to try again.");
+          if (game.lowPoly()) say(`The browser has stopped low-poly 3D. Press ${usesPad ? "RB" : "V"} to try again.`);
         }
         // There is still the pixel art.
         if (!scene) {

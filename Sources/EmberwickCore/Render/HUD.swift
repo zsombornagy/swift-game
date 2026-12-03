@@ -94,7 +94,7 @@ public final class Interface: GameReader {
         if potions > 0 {
             ui.blit(ItemArt.potion, 6, 28)
             ui.text("\(potions)", 17, 31)
-            ui.text("Q", 27, 31, Pal.ramp("N"))
+            ui.text(keys.potion, 27, 31, Pal.ramp("N"))
         }
         for (k, b) in [Biome.autumn, .fen, .snow].enumerated() {
             let has = player.embers.contains(b)
@@ -197,13 +197,13 @@ public final class Interface: GameReader {
         panel(x + 8, y - 9, nw, 16)
         ui.text(d.speaker, x + 15, y - 5, Self.gold, outline: nil)
         var budget = d.shown
-        for (k, line) in Font.wrap(d.pages[d.page], width: w - 26).enumerated() {
+        for (k, line) in Font.wrap(keys.fill(d.pages[d.page]), width: w - 26).enumerated() {
             ui.text(String(line.prefix(max(0, budget))), x + 13, y + 11 + k * 11, [Pal.white], outline: nil)
             budget -= line.count + 1
         }
         guard d.shown >= d.pages[d.page].count else { return }
         if d.offer != nil && d.page == d.pages.count - 1 {
-            ui.text("E  Yes     K  No", x + w - 12, y + h - 14, Pal.ramp("y"), outline: nil, align: .right)
+            ui.text(keys.talk + "  Yes     " + keys.roll + "  No", x + w - 12, y + h - 14, Pal.ramp("y"), outline: nil, align: .right)
         } else {
             let bob = Int((sin(Float(tick) * 0.08) * 1.2).rounded())
             for k in 0..<4 { ui.rect(x + w - 17 + k, y + h - 12 + k + bob, 8 - 2 * k, 1, Pal.index("y")) }
@@ -228,18 +228,19 @@ public final class Interface: GameReader {
     private func drawLooks() {
         guard looks.both else { return }
         let y = top + 110, x = seamAt(y)
-        Self.key(&ui, "V", x - 5, y - 3)
-        ui.text("Pixel art", x - 11, y, Pal.ramp(looks.lowPoly ? "s" : "YyO"), align: .right)
-        ui.text("Low-poly 3D", x + 12, y, Pal.ramp(looks.lowPoly ? "YyO" : "s"))
+        let w = keyWidth(keys.look)
+        key(&ui, keys.look, x - w / 2, y - 3)
+        ui.text("Pixel art", x - w / 2 - 6, y, Pal.ramp(looks.lowPoly ? "s" : "YyO"), align: .right)
+        ui.text("Low-poly 3D", x + w / 2 + 7, y, Pal.ramp(looks.lowPoly ? "YyO" : "s"))
     }
 
     func drawTitle() {
         ui.text("EMBERWICK", viewWidth / 2 + 2, top + 35, [Pal.index("r")], align: .center, scale: 5)
         ui.text("EMBERWICK", viewWidth / 2, top + 32, Pal.ramp("WYyyOOoR"), align: .center, scale: 5)
         ui.text("The nights are getting longer", viewWidth / 2, top + 76, Pal.ramp("S"), align: .center)
-        if hasSave { drawTitleMenu() } else { ui.text("Press Enter", viewWidth / 2, top + 162, Pal.ramp("YyO"), align: .center) }
+        if hasSave { drawTitleMenu() } else { ui.text("Press " + keys.confirm, viewWidth / 2, top + 162, Pal.ramp("YyO"), align: .center) }
         drawLooks()
-        ui.text("WASD move   J sword   K roll   Q potion   E talk   M map", viewWidth / 2, top + 181, Pal.ramp("s"), align: .center)
+        ui.text(keys.summary, viewWidth / 2, top + 181, Pal.ramp("s"), align: .center)
         if savesItself {
             ui.text("Your journey saves itself. Close the \(place) whenever you like.", viewWidth / 2, top + 205, Pal.ramp("l"), align: .center)
         }
@@ -266,8 +267,7 @@ public final class Interface: GameReader {
     func drawPause() {
         dim(0.6)
         ui.text("Paused", viewWidth / 2, top + 32, Self.gold, align: .center, scale: 3)
-        var rows = [("WASD / Arrows", "Move"), ("J / Space", "Swing sword"), ("K / Shift", "Roll, brief invulnerability"),
-                    ("Q", "Drink a potion"), ("E", "Talk, read, open"), ("M / Tab", "Map"), ("F / N", "Fullscreen / Mute"), ("V", "Pixel art / Low poly"), ("Esc", "Resume")]
+        var rows = keys.all
         if showsQuitKey { rows.append(("Cmd+Q", "Quit")) }
         // Two columns when there are cheats to list as well.
         let middle = left + (showsCheats ? 84 : 176)
@@ -293,7 +293,7 @@ public final class Interface: GameReader {
         guard phaseTicks > 30 else { return }
         ui.text("Your light went out", viewWidth / 2, top + 80, Pal.ramp("WPR"), align: .center, scale: 2)
         if droppedCoins > 0 { ui.text("You dropped \(droppedCoins) glimmers", viewWidth / 2, top + 100, Self.gold, align: .center) }
-        if phaseTicks > 70 { ui.text("Press Enter to rekindle it", viewWidth / 2, top + 116, Pal.ramp("S"), align: .center) }
+        if phaseTicks > 70 { ui.text("Press " + keys.confirm + " to rekindle it", viewWidth / 2, top + 116, Pal.ramp("S"), align: .center) }
     }
 
     func drawVictory() {
@@ -308,7 +308,7 @@ public final class Interface: GameReader {
             ui.text(r.1, left + 254, top + 142 + k * 12, [Pal.white], outline: nil, align: .right)
         }
         if phaseTicks > 260 {
-            ui.text("Press Enter to keep exploring", viewWidth / 2, top + 120, Pal.ramp("YyO"), align: .center)
+            ui.text("Press " + keys.confirm + " to keep exploring", viewWidth / 2, top + 120, Pal.ramp("YyO"), align: .center)
         }
     }
 
@@ -367,7 +367,7 @@ public final class Interface: GameReader {
             ui.text(value, tx + 122, y, align: .right)
             y += 10
         }
-        ui.text("M  Close", tx, y0 + size - 7, Pal.ramp("s"))
+        ui.text(keys.map + "  Close", tx, y0 + size - 7, Pal.ramp("s"))
     }
 
     /// Covers whatever the player has not seen yet.

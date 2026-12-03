@@ -38,6 +38,8 @@ extension GameReader {
     var seed: UInt64 { game.seed }
     var showsQuitKey: Bool { game.showsQuitKey }
     var showsCheats: Bool { game.showsCheats }
+    var usesPad: Bool { game.usesPad }
+    var keys: KeyNames { usesPad ? .pad : .keyboard }
     var activeShrine: Int? { game.activeShrine }
     var wave: Int { game.wave }
     var waveDelay: Int { game.waveDelay }
@@ -121,13 +123,13 @@ extension GameReader {
     var prompt: (sign: Sprite, foot: Vec2, height: Float)? {
         guard phase == .playing, let target = interactTarget else { return nil }
         switch target {
-        case .npc(let i): return (Self.sign("Talk"), npcs[i].pos, 20)
+        case .npc(let i): return (sign("Talk"), npcs[i].pos, 20)
         case .prop(let id):
             let foot = world.props[id].tile.center + Vec2(0, 8)
             switch world.props[id].kind {
-            case .chest: return (Self.sign("Open"), foot, 15)
-            case .sign: return (Self.sign("Read"), foot, 13)
-            default: return (Self.sign("Examine"), foot, 24)
+            case .chest: return (sign("Open"), foot, 15)
+            case .sign: return (sign("Read"), foot, 13)
+            default: return (sign("Examine"), foot, 24)
             }
         }
     }
@@ -138,31 +140,40 @@ extension GameReader {
         c.rect(x, y + 1, w, h - 2, color)
     }
 
-    /// A key of the keyboard, seen a little from above. It is 11 pixels wide and 13 high.
-    static func key(_ c: inout Canvas, _ letter: String, _ x: Int, _ y: Int) {
-        box(&c, x, y, 11, 13, Pal.ink)
-        box(&c, x + 1, y + 1, 9, 11, Pal.index("N"))
-        box(&c, x + 1, y + 1, 9, 9, Pal.white)
-        c.text(letter, x + 3, y + 2, [Pal.ink], outline: nil)
+    /// A key of the keyboard, or a round button of a gamepad, seen a little from above. It is 13 pixels high, and 11 wide with one letter.
+    func key(_ c: inout Canvas, _ name: String, _ x: Int, _ y: Int) {
+        let w = keyWidth(name)
+        func cap(_ x: Int, _ y: Int, _ w: Int, _ h: Int, _ color: UInt8) {
+            guard usesPad else { return Self.box(&c, x, y, w, h, color) }
+            for k in 0..<h {
+                let edge = min(k, h - 1 - k), inset = edge == 0 ? 3 : edge < 3 ? 2 - edge / 2 : 0
+                c.rect(x + inset, y + k, w - 2 * inset, 1, color)
+            }
+        }
+        cap(x, y, w, 13, Pal.ink)
+        cap(x + 1, y + 1, w - 2, 11, Pal.index("N"))
+        cap(x + 1, y + 1, w - 2, usesPad ? 10 : 9, Pal.white)
+        c.text(name, x + (w - Font.width(name)) / 2, y + 2, [Pal.ink], outline: nil)
     }
+    func keyWidth(_ name: String) -> Int { max(11, Font.width(name) + 6) }
 
     /// It glows, so it can be read at night.
-    private static func sign(_ label: String) -> Sprite {
+    private func sign(_ label: String) -> Sprite {
         let w = Font.width(label) + 25, h = 17
         let x = 0, y = 0
         var canvas = Canvas(width: w, height: h + 3)
         let rim = Pal.index("t"), face = Pal.index("k"), middle = x + w / 2
         canvas.glowing { c in
-            box(&c, x, y, w, h, Pal.ink)
-            box(&c, x + 1, y + 1, w - 2, h - 2, rim)
-            box(&c, x + 2, y + 2, w - 4, h - 4, face)
+            Self.box(&c, x, y, w, h, Pal.ink)
+            Self.box(&c, x + 1, y + 1, w - 2, h - 2, rim)
+            Self.box(&c, x + 2, y + 2, w - 4, h - 4, face)
             // The pointer grows out of the lower edge.
             for k in 0..<4 {
                 c.rect(middle - 4 + k, y + h - 1 + k, 9 - 2 * k, 1, Pal.ink)
                 if k < 3 { c.rect(middle - 3 + k, y + h - 2 + k, 7 - 2 * k, 1, rim) }
                 if k < 2 { c.rect(middle - 2 + k, y + h - 3 + k, 5 - 2 * k, 1, face) }
             }
-            key(&c, "E", x + 4, y + 2)
+            key(&c, keys.talk, x + 4, y + 2)
             c.text(label, x + 19, y + 5, Pal.ramp("WWWJJT"), outline: nil)
         }
         return Sprite(width: canvas.width, height: canvas.height, pixels: canvas.pixels)

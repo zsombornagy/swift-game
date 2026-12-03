@@ -129,6 +129,29 @@ final class LowPolyTests: XCTestCase {
         XCTAssertEqual(window(at: Vec2(Float(house.tile.x * 16 + 32), Float(house.tile.y * 16 + 44))), 0, "in front of it")
     }
 
+    /// Both looks name the buttons of a gamepad once it is used, and what people say stays as long as the game thinks.
+    func testTextsNameWhatThePlayerUses() {
+        let g = Game(seed: 3, size: smallIsland), view = PixelRenderer(g)
+        func title() -> [UInt8] { view.render(); return view.interface.ui.pixels }
+        let keyboard = title()
+        g.usesPad = true
+        XCTAssertNotEqual(title(), keyboard)
+        g.usesPad = false
+        XCTAssertEqual(title(), keyboard)
+
+        g.begin()
+        g.player.pos = g.npcs[0].pos + Vec2(0, 14)
+        g.update(Input())
+        let sign = view.prompt?.sign.pixels
+        XCTAssertNotNil(sign)
+        g.usesPad = true
+        XCTAssertNotEqual(view.prompt?.sign.pixels, sign)
+        for k in [KeyNames.keyboard, .pad] {
+            XCTAssertEqual(k.potion.count, 1)
+            XCTAssertEqual(k.fill("@ to drink"), k.potion + " to drink")
+        }
+    }
+
     /// The platforms read vertices by these offsets.
     func testVertexLayout() {
         XCTAssertEqual(MemoryLayout<Vertex>.stride, 32)

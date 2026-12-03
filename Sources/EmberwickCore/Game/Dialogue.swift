@@ -113,7 +113,7 @@ extension Game {
                 say(n.name, ["So the lantern-bearer wakes at last. Look up. The Great Lantern is cold, and each night runs longer than the last.",
                              "Its three embers were carried off to the old shrines: in the Cinderwood, in Mirefen, and up on Rimefell.",
                              "Bring them home. Follow the paths, and read the signposts if you lose your way.",
-                             "And take these two flasks, the last I have. Q to drink, when it hurts and nothing is close enough to knock it from your hands."])
+                             "And take these two flasks, the last I have. @ to drink, when it hurts and nothing is close enough to knock it from your hands."])
                 dialogue?.gift = 2
             } else {
                 say(n.name, [found == 0 ? "Three shrines, three embers. The paths all start here at the lantern."

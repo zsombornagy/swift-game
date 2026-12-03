@@ -109,6 +109,8 @@ On Debian 13 the equivalent is `sudo apt install swiftlang libsdl2-dev pkg-confi
 | F / N | | Fullscreen / mute |
 | V | Right shoulder button | Pixel art / low-poly 3D |
 
+The texts in the game name the keys or the gamepad buttons, depending on which you touched last.
+
 ```sh
 swift run -c release Emberwick --demo       # watch the autopilot play
 swift run -c release Emberwick --seed 1234  # a particular island

@@ -19,6 +19,8 @@ final class Platform {
     private var swaps = false
     private var audio: SDL_AudioDeviceID = 0
     private var pad: OpaquePointer?
+    /// Rather than the keyboard, the last time.
+    private(set) var usesPad = false
     private var synth = Synth()
     private(set) var quit = false
     /// Buttons that went down since the last `input()`, so that a press
@@ -96,6 +98,7 @@ final class Platform {
             case SDL_QUIT: quit = true
             case SDL_KEYDOWN where e.key.repeat == 0:
                 let code = e.key.keysym.scancode
+                usesPad = false
                 for (k, b) in Self.keys where k == code { tapped.insert(b) }
                 let key = Int(code.rawValue) - Int(SDL_SCANCODE_1.rawValue)
                 // 1 to 9 are in a row, and 0 comes after them.
@@ -104,6 +107,7 @@ final class Platform {
                 if code == SDL_SCANCODE_V { swaps.toggle() }
                 if code == SDL_SCANCODE_N { synth.muted.toggle() }
             case SDL_CONTROLLERBUTTONDOWN:
+                usesPad = true
                 for (k, b) in Self.padButtons where k.rawValue == Int32(e.cbutton.button) { tapped.insert(b) }
                 if Int32(e.cbutton.button) == SDL_CONTROLLER_BUTTON_RIGHTSHOULDER.rawValue { swaps.toggle() }
             case SDL_CONTROLLERDEVICEADDED where pad == nil:
@@ -134,7 +138,7 @@ final class Platform {
         if let pad {
             let x = Float(SDL_GameControllerGetAxis(pad, SDL_CONTROLLER_AXIS_LEFTX)) / 32767
             let y = Float(SDL_GameControllerGetAxis(pad, SDL_CONTROLLER_AXIS_LEFTY)) / 32767
-            if Vec2(x, y).length > 0.25 { out.move = Vec2(x, y) }
+            if Vec2(x, y).length > 0.25 { out.move = Vec2(x, y); usesPad = true }
             func down(_ b: SDL_GameControllerButton) -> Float { Float(SDL_GameControllerGetButton(pad, b)) }
             let cross = Vec2(down(SDL_CONTROLLER_BUTTON_DPAD_RIGHT) - down(SDL_CONTROLLER_BUTTON_DPAD_LEFT),
                              down(SDL_CONTROLLER_BUTTON_DPAD_DOWN) - down(SDL_CONTROLLER_BUTTON_DPAD_UP))

@@ -158,6 +158,8 @@ func shaderText(_ i: Int32) -> UnsafeMutablePointer<UInt8> {
 
 @_expose(wasm, "allowCheats") @_cdecl("allowCheats")
 func allowCheats() { Session.current.game.showsCheats = true }
+/// Whether the player touched a gamepad last.
+@_expose(wasm, "usesPad") @_cdecl("usesPad") func usesPad(_ yes: Int32) { Session.current.game.usesPad = yes != 0 }
 
 /// `digit` is the raw value of a `Cheat`.
 @_expose(wasm, "cheat") @_cdecl("cheat")

@@ -130,7 +130,8 @@ extension PixelRenderer {
         guard x > -40, x < canvas.width + 40, y > -40, y < canvas.height + 60 else { return }
         let spot = switch e.kind {
         case .bat: 5
-        case .slime, .husk: 6
+        case .slime: e.big ? 9 : 6
+        case .husk: 6
         case .golem: 10
         case .king: 14
         }
@@ -141,7 +142,7 @@ extension PixelRenderer {
         var jitter = 0
         switch e.kind {
         case .slime:
-            sprite = MonsterArt.slime[e.state == .acting ? 2 : e.timer < 8 || (e.age / 20) & 1 == 1 ? 1 : 0]
+            sprite = (e.big ? MonsterArt.bigSlime : MonsterArt.slime)[e.state == .acting ? 2 : e.timer < 8 || (e.age / 20) & 1 == 1 ? 1 : 0]
             remap = MonsterArt.slimeTints[e.biome]
         case .bat: sprite = MonsterArt.bat[e.state == .acting ? 0 : (e.age / 6) & 1]
         case .husk: sprite = MonsterArt.husk[e.state == .windup ? 1 : 0]
@@ -167,7 +168,7 @@ extension PixelRenderer {
             lighting.cast(sprite, left: left, base: Float(y) + sky.shadow.y * Float(lift), flip: e.faceLeft, sky: sky)
             mirror(sprite, x - sprite.width / 2, y + 1 + lift, flip: e.faceLeft, remap: remap, cx, cy)
         }
-        if e.kind != .king && lift < 8 { occluders.append(Occluder(pos: e.pos, radius: e.kind == .golem ? 8 : 4.5)) }
+        if e.kind != .king && lift < 8 { occluders.append(Occluder(pos: e.pos, radius: e.kind == .golem ? 8 : e.big ? 6.5 : 4.5)) }
         if e.kind == .husk { lights.append(Light(pos: e.pos + Vec2(0, 2), radius: e.state == .windup ? 56 : 30, color: Light.violet, strength: 1, casts: false)) }
         if e.kind == .golem && e.state == .recovering {
             for k in 0..<3 {

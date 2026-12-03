@@ -185,8 +185,8 @@ extension Mesh {
 
     private static let slimes = ["hwHl", "oOyY", "pvvV", "xXZW"]
 
-    /// `stretch` is above 1 in the air and below it when it lands.
-    mutating func slime(_ b: Biome, stretch: Float) {
+    /// `stretch` is above 1 in the air and below it when it lands. Twins are two in one, with a face for each.
+    mutating func slime(_ b: Biome, stretch: Float, twins: Bool = false) {
         let was = pose
         pose = pose.scaled(1 / stretch.squareRoot(), stretch, 1 / stretch.squareRoot())
         let ramp = Paint.ramp(Self.slimes[b.rawValue])
@@ -197,11 +197,15 @@ extension Mesh {
             let a = Float(k) * 1.26, out = V3(sin(a), 0, cos(a))
             piece(V3(out.x * 0.8, 9, out.z * 0.8), V3(out.x * 2.4, 4.2 - Float(k % 2), out.z * 2.4), V3(out.z, 0, -out.x) * 0.9, V3(0, 1, 0), ramp[2], ramp[3])
         }
-        for x in [Float(-2.3), 2.3] {
-            blob(V3(x, 5.2, 6.0), V3(1.8, 2.0, 1.2), [Paint("K")], lumps: 0, detail: 2)
-            glow = 0.9
-            blob(V3(x, 5.3, 6.9), V3(0.95, 1.15, 0.6), [Paint("Y")], lumps: 0, detail: 2)
-            glow = 0
+        let body = pose
+        for face in 0..<(twins ? 2 : 1) {
+            if twins { pose = (face == 0 ? body.moved(0, -1.2, 0).turned(-0.45) : body.moved(0, 1.4, -0.2).turned(0.5)).scaled(0.95, 0.8, 1) }
+            for x in [Float(-2.3), 2.3] {
+                blob(V3(x, 5.2, 6.0), V3(1.8, 2.0, 1.2), [Paint("K")], lumps: 0, detail: 2)
+                glow = 0.9
+                blob(V3(x, 5.3, 6.9), V3(0.95, 1.15, 0.6), [Paint("Y")], lumps: 0, detail: 2)
+                glow = 0
+            }
         }
         pose = was
     }

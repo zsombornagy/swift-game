@@ -306,6 +306,7 @@ final class LowPolyTests: XCTestCase {
             let pose = Pose().turned(Float(turn) * 1.05 + 0.2)
             for n in Game(seed: 3, size: smallIsland).npcs { check("\(n.name), turn \(turn)") { $0.pose = pose; $0.villager(n, look: 0, tick: 0, blink: false) } }
             for b in Biome.allCases { check("slime \(b), turn \(turn)") { $0.pose = pose; $0.slime(b, stretch: 1) } }
+            check("big slime, turn \(turn)") { $0.pose = pose; $0.slime(.fen, stretch: 1, twins: true) }
             check("bat, turn \(turn)") { $0.pose = pose; $0.bat(flap: 0.4, dive: false) }
             check("husk, turn \(turn)") { $0.pose = pose; $0.husk(walk: 0.4, casting: 0.6) }
             check("golem, turn \(turn)") { $0.pose = pose; $0.golem(walk: 0.4, coiled: 0, dazed: false) }

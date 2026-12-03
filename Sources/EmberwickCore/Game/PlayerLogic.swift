@@ -143,7 +143,7 @@ extension Game {
         guard p > 0.1 && p < 0.75 else { return }
         for i in enemies.indices where enemies[i].lastSwing != player.swingID && enemies[i].state != .spawning {
             let d = enemies[i].body - player.body
-            let reach = player.reach + enemies[i].kind.radius
+            let reach = player.reach + enemies[i].radius
             guard d.length < reach, d.length < 12 || inArc(d) else { continue }
             hurt(enemy: i, damage: player.blow, from: player.body, swing: player.swingID)
         }
@@ -177,7 +177,7 @@ extension Game {
 
     private func thornRoll() {
         for i in enemies.indices where enemies[i].lastSwing != player.swingID && enemies[i].state != .spawning {
-            if enemies[i].body.distance(to: player.body) < enemies[i].kind.radius + 12 {
+            if enemies[i].body.distance(to: player.body) < enemies[i].radius + 12 {
                 hurt(enemy: i, damage: 1, from: player.body, swing: player.swingID)
             }
         }

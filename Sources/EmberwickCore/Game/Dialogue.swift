@@ -135,7 +135,7 @@ extension Game {
         case .trader:
             let first = ["A visitor! The village is so close, and still nobody ever looks behind the trees.",
                          "Careful where you step. What hops about out there leaves embers behind. A good swing puts them out.",
-                         "Oh! Nobody finds this place. That was rather the point of it.",
+                         "Oh! Nobody finds this place. Mind the fat slimes out there. There are two of them in each.",
                          "Shut the door! Oh, you're outside. So am I. Cold, isn't it?"]
             let again = ["Back so soon? I'll put the kettle on.", "Still in one piece, I see. Mostly.",
                          "You again. Mind the toadstools.", "You came back! In this weather!"]

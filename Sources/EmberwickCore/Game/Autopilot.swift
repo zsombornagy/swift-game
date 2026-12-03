@@ -80,7 +80,7 @@ public struct Autopilot {
         let to = near.body - p.body
         // Too close to begin.
         if p.charge == 0, to.length < 34 { return nil }
-        if p.charged { return Input(move: to.normalized, held: to.length < Game.swordReach + 4 + near.kind.radius ? [] : .attack) }
+        if p.charged { return Input(move: to.normalized, held: to.length < Game.swordReach + 4 + near.radius ? [] : .attack) }
         let away = to.normalized * -1 + to.normalized.perpendicular * 0.6
         return Input(move: to.length < 70 ? away : .zero, held: .attack)
     }
@@ -119,7 +119,7 @@ public struct Autopilot {
             let away = to.normalized * -1 + to.normalized.perpendicular * 0.5
             return Input(move: to.length < 60 ? away : .zero)
         }
-        if to.length < Game.swordReach + e.kind.radius - 4 {
+        if to.length < Game.swordReach + e.radius - 4 {
             if p.swing <= 3 {
                 if rng.chance(0.4) { retreat = 14 }
                 return Input(move: to.normalized, held: g.tick % 2 == 0 ? .attack : [])

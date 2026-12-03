@@ -220,7 +220,8 @@ extension LowPolyRenderer {
         case .slime:
             let t = 1 - (Float(e.timer) - blend) / 26
             let stretch = e.state == .acting ? 1 + sin(t * 2 * .pi + 0.6) * 0.18 : 1 + sin(age * 0.14) * 0.06 - smoothstep(9, 0, Float(e.timer)) * 0.22
-            figures.slime(e.biome, stretch: stretch)
+            if e.big { figures.pose = pose.scaled(1.5) }
+            figures.slime(e.biome, stretch: stretch, twins: e.big)
         case .bat: figures.bat(flap: sin(age * 0.5) * 0.9 + 0.1, dive: e.state == .acting)
         case .husk:
             figures.husk(walk: w.walk, casting: wound)

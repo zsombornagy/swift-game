@@ -43,6 +43,8 @@ struct Enemy: Sendable {
     var lastSwing = -1
     /// Which attack is running, for the king and for golems: 0 is a charge and 1 a slam.
     var move = 0
+    /// Two slimes in one, as they grow in Mirefen.
+    private(set) var big = false
 
     init(id: Int, kind: EnemyKind, biome: Biome, pos: Vec2) {
         self.id = id
@@ -52,7 +54,13 @@ struct Enemy: Sendable {
         home = pos
         hp = kind.maxHP
     }
-    var body: Vec2 { Vec2(pos.x, pos.y - kind.bodyHeight - z) }
+    var radius: Float { big ? 10.5 : kind.radius }
+    var body: Vec2 { Vec2(pos.x, pos.y - (big ? 7.5 : kind.bodyHeight) - z) }
+
+    mutating func grow() {
+        big = true
+        hp = 6
+    }
 }
 
 struct Projectile: Sendable {

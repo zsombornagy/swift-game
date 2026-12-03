@@ -173,6 +173,11 @@ public final class Catalog {
         group = "Monsters"
         monster("Slime", "MonsterArt.slime", .slime, looks: 4, steps: 40)
         monster("Slime jumping", "MonsterArt.slime[2]", .slime, .acting, looks: 4, steps: 1) { e, _ in e.z = 8 }
+        monster("Big slime", "MonsterArt.bigSlime", .slime, width: 36, looks: 4, steps: 40) { e, _ in e.grow() }
+        monster("Big slime jumping", "MonsterArt.bigSlime[2]", .slime, .acting, width: 36, looks: 4, steps: 1) { e, _ in
+            e.grow()
+            e.z = 8
+        }
         monster("Bat", "MonsterArt.bat", .bat, steps: 60)
         monster("Husk", "MonsterArt.husk", .husk, steps: 24)
         monster("Husk casting", "MonsterArt.husk[1]", .husk, .windup, steps: 24)

@@ -50,7 +50,7 @@ public struct Theme {
     public static func drawEverything() {
         _ = (CharacterArt.legsStand, CharacterArt.legsStep, CharacterArt.legsSideStand, CharacterArt.legsSideStep, CharacterArt.hero, CharacterArt.heroCast)
         _ = (CharacterArt.elder, CharacterArt.smith, CharacterArt.baker, CharacterArt.child, CharacterArt.traders)
-        _ = (MonsterArt.slime, MonsterArt.bat, MonsterArt.husk, MonsterArt.golem, MonsterArt.golemRaised, MonsterArt.king)
+        _ = (MonsterArt.slime, MonsterArt.bigSlime, MonsterArt.bat, MonsterArt.husk, MonsterArt.golem, MonsterArt.golemRaised, MonsterArt.king)
         _ = (ItemArt.heartFull, ItemArt.heartEmpty, ItemArt.coin, ItemArt.coinThin, ItemArt.potion, ItemArt.purse, ItemArt.ember, ItemArt.lantern)
         _ = (Scenery.chest, Scenery.chestOpen, Scenery.sign, Scenery.houses, Scenery.greatLantern, Scenery.lamp, Scenery.clutter)
         _ = (BridgeArt.bridgePosts, BridgeArt.bridgePiles, BridgeArt.bridgeRails, BridgeArt.bridgeSideRails)

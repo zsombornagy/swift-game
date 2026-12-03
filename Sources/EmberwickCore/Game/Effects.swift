@@ -7,7 +7,7 @@ extension Game {
             if projectiles[i].kind == .returned { homeIn(&projectiles[i]) }
             let p = projectiles[i]
             if p.kind == .returned {
-                if let j = enemies.firstIndex(where: { $0.state != .spawning && $0.body.distance(to: p.pos) < $0.kind.radius + p.radius + 2 }) {
+                if let j = enemies.firstIndex(where: { $0.state != .spawning && $0.body.distance(to: p.pos) < $0.radius + p.radius + 2 }) {
                     // Not part of any swing, so the sword can still hit as well.
                     hurt(enemy: j, damage: p.damage, from: p.pos - p.vel * 4, swing: enemies[j].lastSwing)
                     projectiles[i].life = 0
@@ -18,8 +18,8 @@ extension Game {
             } else if p.friendly {
                 // A wave shares its swing's number, so only one of the two can connect. Up close that is the wave, as hard as the blade.
                 for j in enemies.indices where enemies[j].lastSwing != p.swing && enemies[j].state != .spawning {
-                    if enemies[j].body.distance(to: p.pos) < enemies[j].kind.radius + p.radius {
-                        let near = enemies[j].body.distance(to: player.body) < player.reach + enemies[j].kind.radius
+                    if enemies[j].body.distance(to: p.pos) < enemies[j].radius + p.radius {
+                        let near = enemies[j].body.distance(to: player.body) < player.reach + enemies[j].radius
                         hurt(enemy: j, damage: near ? player.blow : p.damage, from: p.pos - p.vel * 4, swing: p.swing)
                     }
                 }

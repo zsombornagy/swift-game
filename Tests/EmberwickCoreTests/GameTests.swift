@@ -237,6 +237,26 @@ final class GameTests: XCTestCase {
         }
     }
 
+    func testABigSlimeFallsApartAndASpinCatchesBothHalves() {
+        func strike(charged: Bool) -> Game {
+            let g = started()
+            g.invincible = true
+            g.enemies = []
+            let i = g.spawn(.slime, biome: .fen, at: g.player.pos + Vec2(20, 0))
+            g.enemies[i].grow()
+            g.enemies[i].hp = 1
+            g.enemies[i].timer = 100
+            g.player.charge = charged ? Player.chargeFrames : 0
+            // Letting go of a full charge swings. Otherwise it takes a press.
+            for k in 0..<30 { g.update(Input(move: k == 0 ? Vec2(1, 0) : .zero, held: !charged && k == 0 ? .attack : [])) }
+            return g
+        }
+        let cut = strike(charged: false).enemies.filter { $0.biome == .fen }
+        XCTAssertEqual(cut.count, 2)
+        XCTAssertTrue(cut.allSatisfy { !$0.big && $0.hp == 2 })
+        XCTAssertTrue(strike(charged: true).enemies.filter { $0.biome == .fen }.isEmpty)
+    }
+
     func testADazedGolemTakesTwiceTheDamage() {
         let g = started()
         g.player.aim = Vec2(1, 0)

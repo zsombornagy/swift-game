@@ -4,6 +4,7 @@ extension Game {
         var e = Enemy(id: nextEnemyID, kind: kind, biome: biome, pos: p)
         nextEnemyID += 1
         e.cooldown = 40 + rng.int(0..<60)
+        if kind == .slime, biome == .fen, !bossActive, rng.chance(0.4) { e.grow() }
         enemies.append(e)
         return enemies.count - 1
     }
@@ -24,8 +25,9 @@ extension Game {
             }
         }
         enemies.removeAll { e in
-            guard let s = e.spawn, e.pos.distance(to: player.pos) > 420 else { return false }
-            world.spawns[s].alive = false
+            // Half a slime has no place to come back to.
+            guard e.shrine == nil, e.kind != .king, e.pos.distance(to: player.pos) > 420 else { return false }
+            if let s = e.spawn { world.spawns[s].alive = false }
             return true
         }
     }
@@ -51,7 +53,7 @@ extension Game {
                 e.knock *= 0.8
             }
             enemies[i] = e
-            if e.state != .spawning, e.frozen == 0, e.body.distance(to: player.body) < e.kind.radius + 5 {
+            if e.state != .spawning, e.frozen == 0, e.body.distance(to: player.body) < e.radius + 5 {
                 hurtPlayer(e.kind.contactDamage, from: e.body)
             }
         }
@@ -65,7 +67,7 @@ extension Game {
         for i in 0..<(enemies.count - 1) {
             for j in (i + 1)..<enemies.count {
                 let d = enemies[j].pos - enemies[i].pos
-                let want = (enemies[i].kind.radius + enemies[j].kind.radius) * 0.85
+                let want = (enemies[i].radius + enemies[j].radius) * 0.85
                 guard d.length < want, d.length > 0.01 else { continue }
                 let push = d.normalized * ((want - d.length) * 0.15)
                 world.move(&enemies[j].pos, by: push, half: enemies[j].kind.half, flying: enemies[j].kind.flies)
@@ -239,8 +241,31 @@ extension Game {
         }
     }
 
+    /// The two halves of a big slime hop apart. Only a spin catches them too.
+    private func halves(_ e: Enemy) -> [Enemy] {
+        let side = (e.body - player.body).normalized.perpendicular
+        return [Float(-1), 1].map { s in
+            var half = Enemy(id: nextEnemyID, kind: .slime, biome: e.biome, pos: e.pos)
+            nextEnemyID += 1
+            world.move(&half.pos, by: side * (6 * s), half: half.kind.half, flying: false)
+            half.home = e.home
+            half.shrine = e.shrine
+            half.hp = 2
+            // It was there all along, so it does not have to grow.
+            half.age = 30
+            half.state = .acting
+            half.timer = 26
+            half.vel = side * (1.3 * s)
+            half.faceLeft = half.vel.x < 0
+            half.lastSwing = player.spinning ? -1 : e.lastSwing
+            return half
+        }
+    }
+
     private func reapDead() {
+        var born: [Enemy] = []
         for e in enemies where e.hp <= 0 {
+            if e.big { born += halves(e) }
             stats.kills += 1
             switch e.kind {
             case .slime: play(.splat)
@@ -260,11 +285,12 @@ extension Game {
                 world.spawns[s].alive = false
                 world.spawns[s].readyAt = tick + 60 * 90
             }
-            if e.kind == .king { continue }
+            if e.kind == .king || e.big { continue }
             for _ in 0..<rng.int(e.kind.coins.lowerBound..<(e.kind.coins.upperBound + 1)) { drop(.coin, at: e.pos) }
         }
         let king = enemies.first { $0.kind == .king && $0.hp <= 0 }
         enemies.removeAll { $0.hp <= 0 }
+        enemies += born
         if let king { kingFalls(king) }
     }
 }

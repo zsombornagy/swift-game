@@ -47,6 +47,7 @@ public final class Game {
     var player: Player
     var enemies: [Enemy] = []
     var projectiles: [Projectile] = []
+    var hazards: [Hazard] = []
     var pickups: [Pickup] = []
     var particles: [Particle] = []
     var npcs: [NPC] = []
@@ -207,6 +208,7 @@ public final class Game {
         explore()
         updateSpawns()
         updateEnemies()
+        updateHazards()
         updateProjectiles()
         updatePickups()
         updateParticles()
@@ -390,6 +392,7 @@ public final class Game {
         player.invulnerable = 120
         dismissEnemies()
         projectiles.removeAll()
+        hazards.removeAll()
         if let s = activeShrine { world.setGates(shrine: s, closed: false) }
         activeShrine = nil
         if bossActive || bossNight { timeOfDay = 0.36 }

@@ -57,6 +57,7 @@ extension Game {
         stats.shrines[world.shrines[s].biome] = stats.ticks
         world.setGates(shrine: s, closed: false)
         activeShrine = nil
+        calmHazards()
         let c = world.shrines[s].center.center
         pickups.append(Pickup(kind: .ember(world.shrines[s].biome), pos: c + Vec2(0, 14), vel: .zero, z: 24, vz: 0))
         burst(c + Vec2(0, -12), "WYyO", count: 40, speed: 2.4)

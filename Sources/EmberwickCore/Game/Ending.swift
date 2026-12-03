@@ -30,6 +30,7 @@ extension Game {
         for p in projectiles { burst(p.pos, "WYyO", count: 5, speed: 1) }
         dismissEnemies()
         projectiles.removeAll()
+        hazards.removeAll()
         // He may have taken the last heart with his final blow.
         player.hp = player.maxHP
         player.swing = 0

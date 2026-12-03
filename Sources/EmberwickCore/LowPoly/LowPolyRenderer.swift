@@ -155,6 +155,7 @@ public final class LowPolyRenderer: GameReader {
         addFigures()
         addPickups()
         addProjectiles()
+        addHazards()
         addParticles()
         addWeather(area)
         addEnding()

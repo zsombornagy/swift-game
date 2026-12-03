@@ -55,6 +55,7 @@ public final class PixelRenderer: GameReader {
         frontCanvas.clear()
         mirrorCanvas.clear()
         painter.draw(world, into: &canvas, camX: cx, camY: cy)
+        drawHazards(cx, cy)
         drawScene(cx, cy)
         // Everything from here on belongs to the front layer.
         swap(&canvas, &frontCanvas)

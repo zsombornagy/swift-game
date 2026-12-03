@@ -182,6 +182,32 @@ final class GameTests: XCTestCase {
         XCTAssertTrue(gone.projectiles.isEmpty)
     }
 
+    /// Whoever stands there is hit once. Whoever rolls at the right moment is not, and finds the golem dazed.
+    func testARollGoesThroughTheRingOfIce() {
+        func slam(_ b: Biome, rolls: Bool) -> Game {
+            let g = started()
+            let i = g.spawn(.golem, biome: b, at: g.player.pos + Vec2(44, 0))
+            g.enemies[i].cooldown = 0
+            var rolled = false
+            for _ in 0..<(Game.slamWindup + 60) {
+                let close = g.hazards.contains { abs(g.player.pos.distance(to: $0.pos) - $0.radius) < 11 }
+                g.enemies = g.enemies.filter { $0.kind == .golem }
+                g.update(Input(held: rolls && close && !rolled ? .roll : []))
+                if close { rolled = true }
+                if g.hazards.isEmpty, rolled { break }
+            }
+            return g
+        }
+        let hit = slam(.snow, rolls: false), missed = slam(.snow, rolls: true)
+        XCTAssertEqual(hit.player.hp, hit.player.maxHP - 1)
+        XCTAssertEqual(missed.player.hp, missed.player.maxHP)
+        XCTAssertEqual(missed.enemies.first?.state, .recovering)
+        let elsewhere = started()
+        let i = elsewhere.spawn(.golem, biome: .autumn, at: elsewhere.player.pos + Vec2(44, 0))
+        elsewhere.enemies[i].cooldown = 0
+        for _ in 0..<80 { elsewhere.update(Input()); XCTAssertTrue(elsewhere.hazards.isEmpty) }
+    }
+
     func testADazedGolemTakesTwiceTheDamage() {
         let g = started()
         g.player.aim = Vec2(1, 0)

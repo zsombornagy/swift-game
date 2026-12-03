@@ -178,6 +178,7 @@ public final class Catalog {
         monster("Husk casting", "MonsterArt.husk[1]", .husk, .windup, steps: 24)
         monster("Golem", "MonsterArt.golem", .golem, width: 36, height: 40, steps: 24)
         monster("Golem about to charge", "MonsterArt.golem", .golem, .windup, width: 36, height: 40, steps: 4)
+        monster("Golem about to strike the ground", "MonsterArt.golemRaised", .golem, .windup, width: 36, height: 40, steps: 4) { e, _ in e.move = 1 }
         monster("Golem dazed", "MonsterArt.golem", .golem, .recovering, width: 36, height: 40, steps: 63)
         monster("Hollow King", "MonsterArt.king", .king, width: 50, height: 60, steps: 1)
         live("Hollow King burning up", "ProjectileArt.burning, MonsterArt.king", width: 50, height: 60, steps: 150) { g, foot, _, step in
@@ -216,6 +217,11 @@ public final class Catalog {
         shot("Bolt that was knocked back", "ProjectileArt.returned") { ProjectileArt.returned(angle: $0, age: $1) }
         shot("King's dark orb", "ProjectileArt.darkOrb") { ProjectileArt.darkOrb(angle: $0, age: $1) }
         shot("Cinder Ember's flame wave", "ProjectileArt.flameWave") { ProjectileArt.flameWave(angle: $0, age: $1, strength: 1) }
+        live("Ring of ice", "PixelRenderer.drawFrost", width: 160, height: 160, below: 80, steps: 50) { g, foot, _, step in
+            var h = Hazard.ring(foot)
+            h.age = step + 3
+            g.drawFrost(h, 0, 0)
+        }
         live("The sun", "ProjectileArt.sun", width: 44, height: 44, below: 22, steps: 120) { g, foot, _, step in
             let s = ProjectileArt.sun(radius: 14, age: step)
             g.canvas.blit(s, Int(foot.x) - s.width / 2, Int(foot.y) - s.height / 2)

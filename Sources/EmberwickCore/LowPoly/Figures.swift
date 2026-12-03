@@ -266,7 +266,8 @@ extension Mesh {
         }
     }
 
-    mutating func golem(walk: Float, coiled: Float, dazed: Bool) {
+    /// `raised` is how far the fists are above its head, 0 to 1.
+    mutating func golem(walk: Float, coiled: Float, dazed: Bool, raised: Float = 0) {
         let stone = Paint.ramp("nNs"), was = pose
         let lean: Float = coiled * 0.5 + (dazed ? 0.25 : 0)
         for s in [Float(-1), 1] {
@@ -289,8 +290,10 @@ extension Mesh {
             let swing = sin(walk + (s > 0 ? 0 : .pi)) * 2 - coiled * 4
             faceted = true
             blob(V3(s * 9.2, 9, swing * 0.4), V3(3.7, 3.6, 3.6), stone, seed: 5, lumps: 0.24, detail: 2)
-            blob(V3(s * 10.2, 4.6, swing * 0.7), V3(2.6, 3.0, 2.6), stone, seed: 6, lumps: 0.24, detail: 2)
-            blob(V3(s * 10.4, 0.2, swing), V3(3.5, 3.4, 3.6), stone, seed: 8, lumps: 0.22, detail: 2)
+            // The arm turns forward and up around the shoulder.
+            func hang(_ down: Float) -> V3 { V3(s * (10.3 - raised * 1.4), 9 - down * cos(raised * 2.9), swing * down / 8.8 + down * sin(raised * 2.9)) }
+            blob(hang(4.4), V3(2.6, 3.0, 2.6), stone, seed: 6, lumps: 0.24, detail: 2)
+            blob(hang(8.8), V3(3.5, 3.4, 3.6), stone, seed: 8, lumps: 0.22, detail: 2)
             faceted = false
             coat(V3(s * 9.2, 9.6, swing * 0.4), V3(3.6, 3.4, 3.5), Paint.ramp("Ghw"), count: 30, long: 3.2, wide: 1, lift: 0.3, low: 0.25, seed: 51)
         }

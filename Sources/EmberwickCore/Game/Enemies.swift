@@ -174,11 +174,19 @@ extension Game {
         }
     }
 
+    static let slamWindup = 44, slamRest = 72
+
     private func golem(_ e: inout Enemy, _ to: Vec2, _ dist: Float, _ sees: Bool) {
         guard sees else { return wander(&e, speed: 0.25) }
         switch e.state {
         case .windup:
-            if e.timer == 0 {
+            if e.timer == 0 && e.move == 1 {
+                hazards.append(.ring(e.pos))
+                e.state = .recovering
+                e.timer = Self.slamRest
+                play(.slam)
+                burst(e.pos, "WXiC", count: 18, speed: 2.2)
+            } else if e.timer == 0 {
                 e.state = .acting
                 e.timer = 42
                 e.vel = to.normalized * 3
@@ -199,7 +207,11 @@ extension Game {
             if e.timer == 0 { e.state = .idle; e.cooldown = 35 }
         default:
             _ = walk(&e, to.normalized * 0.5)
-            if dist < 110 && e.cooldown == 0 { e.state = .windup; e.timer = 30 }
+            guard dist < 110 && e.cooldown == 0 else { return }
+            // Up in the snow, it strikes the ground when someone is close. Whoever rolls through the ring finds it dazed.
+            e.move = e.biome == .snow && dist < 54 ? 1 : 0
+            e.state = .windup
+            e.timer = e.move == 1 ? Self.slamWindup : 30
         }
     }
 

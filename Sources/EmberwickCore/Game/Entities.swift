@@ -41,7 +41,7 @@ struct Enemy: Sendable {
     var spawn: Int?
     var shrine: Int?
     var lastSwing = -1
-    /// Boss only: which attack is running.
+    /// Which attack is running, for the king and for golems: 0 is a charge and 1 a slam.
     var move = 0
 
     init(id: Int, kind: EnemyKind, biome: Biome, pos: Vec2) {

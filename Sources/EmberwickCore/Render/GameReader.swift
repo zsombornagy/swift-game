@@ -11,6 +11,7 @@ extension GameReader {
     var player: Player { _read { yield game.player } }
     var enemies: [Enemy] { _read { yield game.enemies } }
     var projectiles: [Projectile] { _read { yield game.projectiles } }
+    var hazards: [Hazard] { _read { yield game.hazards } }
     var pickups: [Pickup] { _read { yield game.pickups } }
     var particles: [Particle] { _read { yield game.particles } }
     var npcs: [NPC] { _read { yield game.npcs } }

@@ -31,7 +31,22 @@ public struct Autopilot {
         case .kingFalls, .victory: return Input()
         case .playing: break
         }
-        return spin(g) ?? fight(g) ?? travel(g)
+        return mind(g, spin(g) ?? fight(g) ?? travel(g))
+    }
+
+    /// The same, but rolls through rings of ice, most of the time.
+    private func mind(_ g: Game, _ input: Input) -> Input {
+        let p = g.player
+        for h in g.hazards where h.hurts {
+            switch h.kind {
+            case .frost:
+                let gap = p.pos.distance(to: h.pos) - h.radius
+                if gap > 0, gap < 11, p.rollCooldown == 0, p.roll == 0, p.invulnerable == 0, g.tick / 60 % 4 != 0 {
+                    return Input(move: (h.pos - p.pos).normalized.perpendicular, held: g.tick % 2 == 0 ? input.held.union(.roll) : input.held.subtracting(.roll))
+                }
+            }
+        }
+        return input
     }
 
     // MARK: - Combat

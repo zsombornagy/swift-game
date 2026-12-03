@@ -146,7 +146,7 @@ extension Game {
         case .child:
             let lines = ["Stone golems can't turn when they charge. I saw one run into a wall! It just sat there! Hit it then, it cracks!",
                          hutRumor,
-                         "If you roll at just the right time nothing can touch you. I practise on the chickens.",
+                         "If you roll at just the right time nothing can touch you. Not even the ice that golems knock out of the ground on Rimefell! I practise on the chickens.",
                          "I bet there's treasure off the path. There's always treasure off the path.",
                          "Long grass is full of glimmers. Mum says don't cut it. You could cut it."]
             say(n.name, [lines[n.talks % lines.count]])

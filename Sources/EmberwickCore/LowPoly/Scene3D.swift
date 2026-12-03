@@ -227,7 +227,10 @@ extension LowPolyRenderer {
             shine(spot(pos + Vec2(0, 5), 14), lerp(34, 60, wound), wound > 0.4 ? Light.fire : Light.violet, 1 + wound * 0.4)
         case .golem:
             figures.pose = pose.moved(sin(age * 1.4) * 0.6 * wound, 0, 0)
-            figures.golem(walk: w.walk * 0.8, coiled: e.state == .acting ? 0.8 : wound, dazed: e.state == .recovering)
+            let slams = e.move == 1, time = Float(e.timer) - blend
+            let raised = !slams ? 0 : e.state == .windup ? smoothstep(0, 0.6, 1 - time / Float(Game.slamWindup))
+                : e.state == .recovering ? 1 - smoothstep(0, 6, Float(Game.slamRest) - time) : 0
+            figures.golem(walk: w.walk * 0.8, coiled: slams ? 0 : e.state == .acting ? 0.8 : wound, dazed: e.state == .recovering, raised: raised)
             guard e.state == .recovering else { break }
             sparks.glow = 1
             for k in 0..<3 {
@@ -431,6 +434,44 @@ extension LowPolyRenderer {
             sparks.glow = 0
             sparks.pose = Pose()
         }
+    }
+
+    func addHazards() {
+        for h in hazards where near(h.pos) {
+            switch h.kind {
+            case .frost: frost(h)
+            }
+        }
+        sparks.pose = Pose()
+    }
+
+    /// Splinters of ice break out of the ground in a ring that widens.
+    private func frost(_ h: Hazard) {
+        let power = h.strength, r = h.radius - 1.7 * (1 - blend), n = 56, noise = Noise(seed: 717)
+        guard power > 0.02 else { return }
+        roll(h.pos, radius: r, width: 15, color: Light.ice, strength: 0.6 * power)
+        // Blue enough to stand out from snow.
+        sparks.glow = 0.3
+        for k in 0..<n {
+            let a = (Float(k) + noise.cell(k, 3) * 0.6) / Float(n) * 2 * .pi, way = Vec2(angle: a), tall = (8 + noise.cell(k, 5) * 9) * power
+            sparks.pose = at(spot(h.pos + way * (r + noise.cell(k, 7) * 3))).turned(Self.yaw(way)).pitched(0.3 + noise.cell(k, 9) * 0.3)
+            sparks.post(0, 0, from: -2, to: tall, 2.2 + noise.cell(k, 11), 0.05, sides: 4, Paint(["C", "U", "c"][k % 3]))
+        }
+        sparks.glow = 0
+        // A breath of cold follows it.
+        glows.pose = Pose()
+        glows.material = .light
+        for k in 0..<n {
+            func rim(_ k: Int, _ r: Float) -> V3 { spot(h.pos + Vec2(angle: Float(k) / Float(n) * 2 * .pi, length: max(0, r)), 1.2) }
+            let cold = Paint("C"), on = 0.22 * power
+            glows.corner(rim(k, r), cold, alpha: on)
+            glows.corner(rim(k + 1, r), cold, alpha: on)
+            glows.corner(rim(k, r - 16), cold, alpha: 0)
+            glows.corner(rim(k + 1, r), cold, alpha: on)
+            glows.corner(rim(k + 1, r - 16), cold, alpha: 0)
+            glows.corner(rim(k, r - 16), cold, alpha: 0)
+        }
+        glows.material = .solid
     }
 
     private static let hot = Set(Pal.ramp("oOyYvV"))

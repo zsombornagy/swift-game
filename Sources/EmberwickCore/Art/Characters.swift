@@ -384,6 +384,31 @@ enum MonsterArt {
     .....KKKKKK
     """, mirrored: true))
 
+    static let golemRaised = skin("golemRaised", Sprite("""
+    .KKK.......
+    KsSsK......
+    KSssNK.....
+    KsssNKKKKKK
+    KNssKsSSSss
+    .KNKSsssssN
+    .KsKsNNNNNN
+    .KsKNKKKNNN
+    .KssKKCiKNN
+    .KSsNKCCKNN
+    .KssNNKKNNN
+    .KNsNNNNNnn
+    ..KNKNNNNKK
+    ...KKNnnNNN
+    ....KNNnnnn
+    ....KnNNNnn
+    ....KKnnnnn
+    ......KKKKK
+    ......KNNNK
+    .....KsNNnK
+    .....KNNnnK
+    .....KKKKKK
+    """, mirrored: true))
+
     /// The Hollow King: a crown, a hood full of nothing, and a lot of robe.
     static let king = skin("king", Sprite("""
     .....K......K......K

@@ -146,7 +146,7 @@ extension PixelRenderer {
         case .bat: sprite = MonsterArt.bat[e.state == .acting ? 0 : (e.age / 6) & 1]
         case .husk: sprite = MonsterArt.husk[e.state == .windup ? 1 : 0]
         case .golem:
-            sprite = MonsterArt.golem
+            sprite = e.state == .windup && e.move == 1 ? MonsterArt.golemRaised : MonsterArt.golem
             if e.state == .windup { jitter = (e.age / 2) & 1 == 0 ? 1 : -1 }
         case .king:
             sprite = MonsterArt.king

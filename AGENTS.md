@@ -62,6 +62,8 @@ to get wrong and what no test or compiler would tell you.
 
 - After any change to the game, run `scripts/build-web.sh`, or the browser version in `docs/` goes stale. Then run
   `node --test Tests/studio.test.mjs`.
+- The version is in `Version.swift` and in `iOS/Info.plist`. It goes up when the user wants a new release, and the commit gets a tag with
+  a "v" before it. Ask before you tag.
 - If the look changed, re-record the images in `docs/` and check that the README still describes the game.
 - Commit after every finished step, without waiting to be asked, with the rebuilt browser version and images in the same
   commit. One step is one change that makes sense by itself. Say what changed and why. Do not push unless asked.

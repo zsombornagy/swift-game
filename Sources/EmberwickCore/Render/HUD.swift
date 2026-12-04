@@ -56,6 +56,7 @@ public final class Interface: GameReader {
             if phase == .dead { drawDeath() }
         }
         drawMeter()
+        drawVersion()
     }
 
     /// As ARGB pixels, or 0 where there is nothing.
@@ -199,24 +200,41 @@ public final class Interface: GameReader {
     func drawMeter() {
         guard meter.current > 0 else { return }
         let y = viewHeight - 7, x = viewWidth - hidden.right - 3
-        let w = tiny(meter.current, x, y, Pal.index("s"))
-        _ = tiny(meter.low, x - w - 4, y, Pal.index(meter.low * 5 < meter.current * 4 ? "O" : "N"))
+        let w = tiny(String(meter.current), right: x, y, Pal.index("s"))
+        _ = tiny(String(meter.low), right: x - w - 4, y, Pal.index(meter.low * 5 < meter.current * 4 ? "O" : "N"))
     }
 
-    /// Digits of 3x5 pixels that end at `right`. Returns how wide the number is.
-    private func tiny(_ number: Int, _ right: Int, _ y: Int, _ c: UInt8) -> Int {
-        let digits = String(number).utf8.map { Int($0) - 48 }, w = digits.count * 4 - 1
+    /// In the other corner.
+    func drawVersion() {
+        let text = "v" + version
+        _ = tiny(text, right: hidden.left + 3 + Self.tinyWidth(text), viewHeight - 7, Pal.index("N"))
+    }
+
+    /// Digits of 3x5 pixels that end at `right`. Returns how wide they are.
+    private func tiny(_ text: String, right: Int, _ y: Int, _ c: UInt8) -> Int {
+        let w = Self.tinyWidth(text)
         for pass in 0..<2 {
-            for (k, d) in digits.enumerated() {
-                for i in 0..<15 where Self.tinyDigits[d] >> UInt16(14 - i) & 1 != 0 {
-                    let px = right - w + k * 4 + i % 3, py = y + i / 3
+            var left = right - w
+            for mark in text.utf8 {
+                let (bits, across) = Self.tinyMark(mark)
+                for i in 0..<15 where bits >> UInt16(14 - i) & 1 != 0 {
+                    let px = left + i % 3, py = y + i / 3
                     if pass == 0 { ui.rect(px - 1, py - 1, 3, 3, Pal.ink) } else { ui.set(px, py, c) }
                 }
+                left += across + 1
             }
         }
         return w
     }
-    /// Row by row, the top left pixel in the highest bit.
+    private static func tinyWidth(_ text: String) -> Int { text.utf8.reduce(-1) { $0 + tinyMark($1).width + 1 } }
+    /// Row by row, the top left pixel in the highest bit. A dot only takes up the first column.
+    private static func tinyMark(_ c: UInt8) -> (bits: UInt16, width: Int) {
+        switch c {
+        case 48...57: (tinyDigits[Int(c) - 48], 3)
+        case 46: (0b000_000_000_000_100, 1)
+        default: (0b000_101_101_101_010, 3)  // v
+        }
+    }
     private static let tinyDigits: [UInt16] = [
         0b111_101_101_101_111, 0b010_110_010_010_111, 0b111_001_111_100_111, 0b111_001_011_001_111, 0b101_101_111_001_001,
         0b111_100_111_001_111, 0b111_100_111_101_111, 0b111_001_001_010_010, 0b111_101_111_101_111, 0b111_101_111_001_111,

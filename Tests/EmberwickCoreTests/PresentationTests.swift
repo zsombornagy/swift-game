@@ -349,6 +349,18 @@ final class PresentationTests: XCTestCase {
         XCTAssertNotEqual(still, bent)
     }
 
+    /// The number is in the corner, and the iPhone app has the same one.
+    func testEverythingHasTheSameVersion() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let plist = try String(contentsOf: root.appendingPathComponent("iOS/Info.plist"), encoding: .utf8)
+        XCTAssertTrue(plist.contains("<key>CFBundleShortVersionString</key>\n\t<string>\(version)</string>"))
+        XCTAssertTrue(version.utf8.allSatisfy { $0 == 46 || (48...57).contains($0) }, "the small letters in the corner have nothing else")
+        let view = PixelRenderer(Game(seed: 7, size: smallIsland))
+        view.render()
+        let corner = (Game.height - 8..<Game.height).flatMap { y in (0..<20).map { view.layers.ui[y * Game.width + $0] } }
+        XCTAssertGreaterThan(corner.count { $0 != 0 }, 40)
+    }
+
     func testTheMeterShowsShortHitches() {
         var m = FrameMeter()
         for _ in 0..<60 { m.add(milliseconds: 1000 / 60) }

@@ -59,8 +59,8 @@ Nothing flickers while the camera moves, because all of it is computed at fixed 
 
 ### Four lands, in color
 
-In 3D, every land has one color for light and one for shade, for day and for night. Trees are made of leaves, mist parts around you, and whatever hides
-you turns to glass. [More about the 3D](docs/how-it-works.md#the-same-game-in-low-poly-3d)
+In 3D, everything has a thick black line around it, as in a comic. Every land has one color for light and one for shade, for day and for night. Mist parts
+around you, and whatever hides you turns to glass. [More about the 3D](docs/how-it-works.md#the-same-game-in-low-poly-3d)
 
 ![The meadow in the morning, the Cinderwood in the evening, Mirefen at night and Rimefell at noon](docs/pictures/lands.png)
 

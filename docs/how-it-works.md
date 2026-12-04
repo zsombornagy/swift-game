@@ -253,14 +253,19 @@ In the code: [`Lighting.swift`](../Sources/EmberwickCore/Render/Lighting.swift),
 
 ![The meadow in the morning, the Cinderwood in the evening, Mirefen at night and Rimefell at noon](pictures/lands.png)
 
-The second renderer reads the same game and builds it out of triangles. There are no model files. Trees are made of leaves, and people and monsters of
-strips of cloth, feathers and leaves.
+The second renderer reads the same game and builds it out of triangles. There are no model files. Trees are made of big, round clumps, and people and
+monsters of smooth, round shapes.
 
 - **Every land has two colors**, one for light and one for shade, for day and for night. Everything moves between them, so a scene holds together.
 - **Shadows stand still.** They are looked up by where a ray of sun meets the ground, and the shadow map moves only in whole steps of its own grid.
 - **Mist** drifts in banks and parts around you, and the sun draws shafts in it.
-- **Only people and monsters have an outline**, in a dark shade of their own color, so that they stand out from calm ground.
+- **Everything that stands has a thick black line around it.** The lines are found in the finished picture, in two short steps, where one thing ends and
+  another begins.
+- **Things are light, half light or dark**, with short steps between, as if painted with three colors.
+- **The ground is drawn, not built.** For every pixel, the graphics card works out patches, blades of grass, pebbles, and ridges in snow and sand, at
+  fixed places in the world. They are fainter than anything that stands on them.
 - **Whatever hides you turns to glass**, in a window that opens and closes softly.
+- **Large screens get a smaller picture.** The scene has at most 2560 by 1440 pixels and is stretched, and fewer if the game runs slowly. Text stays sharp.
 - **Hills are only for the eye.** The game is played on a plane, so a fight is exactly the same in both looks.
 
 The same shaders run in OpenGL 3.3 on the desktop, OpenGL ES 3.0 on an iPhone and WebGL 2 in the browser.
@@ -312,7 +317,7 @@ minute, because the games run side by side. On islands of the usual size, this i
 
 People take longer, and they learn from dying, which the bot does not.
 
-There are 127 tests for the game and 8 for the studio. Some of what they check:
+There are 131 tests for the game and 8 for the studio. Some of what they check:
 
 | | |
 |---|---|

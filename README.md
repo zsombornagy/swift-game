@@ -133,16 +133,19 @@ With a free Apple ID, the app opens for seven days. Press Run again after that. 
 | Q | Y | Drink a healing potion. It takes a moment, and a hit interrupts it |
 | E | A | Talk, read, open |
 | M or Tab | Back | Map |
-| Esc | Start | Pause |
+| Esc or P | Start | Menu |
 | F / N | | Fullscreen / mute |
 | V | Right shoulder button | Pixel art / low-poly 3D |
+
+**Every key and button can be changed** in the options, which are in the main menu and in the pause menu. So are the volumes of the music and
+of the sound effects. Escape, Enter, Start, the stick and the D-pad always work. The menus also take the mouse.
 
 On a touch screen, a joystick appears wherever your left thumb lands, and see-through buttons for everything else lie under the right
 one. Menus and dialogue are simply tapped. The texts in the game name the keys, the gamepad buttons or the touch buttons, depending on
 which you used last.
 
 An iPhone does not let a page fill the screen. Tap Share and then Add to Home Screen, and open the game from there: nothing is around it then.
-It keeps its own journey, apart from the one in Safari.
+It keeps its own journeys, apart from those in Safari.
 
 ```sh
 swift run -c release Emberwick --demo       # watch the autopilot play
@@ -156,12 +159,12 @@ With cheats on, the pause screen lists the keys. In the browser, add `?cheats` t
 
 When you are down to your last heart, you hear it beat, and red closes in from the edges of the view.
 
-**You can close the game at any time.** It saves by itself every few seconds, and the title screen offers to continue. A new game replaces the old one, so it asks
-first. A fight that was cut short starts over. The save is in `Application Support/Emberwick` on a Mac, and in the browser's own storage on the web.
+**You can close the game at any time.** It saves by itself every few seconds, and the main menu offers to continue. There is room for three
+journeys, each on its own island, and deleting one asks first. A fight that was cut short starts over. The saves are in `Application Support/Emberwick` on a Mac, and in the browser's own storage on the web.
 
-The two small numbers in the corner are frames a second: the worst of the last three seconds, orange after a hitch, and the current rate.
+The version is in the bottom left corner. The two small numbers on the right are frames a second: the worst of the last three seconds, orange after a hitch, and the current rate.
 
-Every new game starts on a new random island. When there is a game to continue, `--seed` and `?seed=` choose the island of the next new one. Its number is on the title screen, so you can come back to it or share it.
+Every new journey starts on a new random island, unless `--seed` or `?seed=` chooses it. Its number is on the title screen, so you can come back to it or share it.
 
 ## Redraw it and write its music
 
@@ -291,6 +294,7 @@ Sources/
     Art/            Sprites as text, and procedural scenery
     World/          Map data, world generation, terrain painting
     Game/           The simulation, which knows nothing about drawing: player, enemies, boss, dialogue, autopilot
+    Session/        Everything around a journey: devices, bindings, menu, settings and save slots
     Audio/          Synthesizer, tracker and music
     Theme/          Reads and writes themes
   Emberwick/        SDL2 shell: window, OpenGL, input, audio queue, main loop
@@ -303,3 +307,7 @@ Tests/
 On the desktop, SDL2 is only the window layer. It opens the window with OpenGL in it, reads the keyboard and gamepad, and accepts
 audio samples. The simulation runs at a fixed 60 steps a second and is deterministic: the same seed and the same input
 always give the same game.
+
+Every platform only tells the `Session` what happens to its keys, gamepads and fingers. Once for every step, `Controls` turns that into one
+`Input` of four bytes for each seat, and that is all the simulation gets. A test plays a journey again from nothing but the seed and those
+inputs. This is meant to carry a second player one day, on the same screen or over a network, but so far the simulation has one player.

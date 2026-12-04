@@ -8,7 +8,14 @@ public final class Interface: GameReader {
     /// Where the pixel art ends, at the top and at the bottom of the view, in game pixels.
     public private(set) var seam: (top: Int, bottom: Int) = (0, 0)
     /// Whether the journey really is kept. Not every browser allows it.
-    public var savesItself = true
+    var savesItself = true
+    /// The page of the menu that is open.
+    var menu: Menu?
+    var keys = KeyNames()
+    /// Whether what there is to close is a page in a browser.
+    var isPage = false
+    /// Whether the pause screen lists the cheat keys.
+    var cheats = false
     /// How much of the edges nobody can see, such as on a phone with round corners, in game pixels.
     public var hidden = (left: 0, right: 0, top: 0)
     var ui = Canvas(width: 0, height: 0)
@@ -33,6 +40,10 @@ public final class Interface: GameReader {
         looks = old.looks
         savesItself = old.savesItself
         hidden = old.hidden
+        menu = old.menu
+        keys = old.keys
+        isPage = old.isPage
+        cheats = old.cheats
     }
 
     func resize(width: Int, height: Int) {
@@ -55,6 +66,7 @@ public final class Interface: GameReader {
             if phase == .paused { drawPause() }
             if phase == .dead { drawDeath() }
         }
+        drawMenu()
         drawMeter()
         drawVersion()
     }
@@ -87,13 +99,13 @@ public final class Interface: GameReader {
         }
     }
 
-    private static let gold = Pal.ramp("YyyOO")
+    static let gold = Pal.ramp("YyyOO")
 
     /// Where full-screen texts laid out for the smallest view begin in this one.
     var left: Int { (viewWidth - Game.width) / 2 }
     var top: Int { (viewHeight - Game.height) / 2 }
 
-    private func panel(_ x: Int, _ y: Int, _ w: Int, _ h: Int) {
+    func panel(_ x: Int, _ y: Int, _ w: Int, _ h: Int) {
         ui.rect(x + 1, y, w - 2, h, Pal.ink)
         ui.rect(x, y + 1, w, h - 2, Pal.ink)
         ui.rect(x + 2, y + 1, w - 4, h - 2, Pal.index("B"))
@@ -106,7 +118,7 @@ public final class Interface: GameReader {
     }
 
     /// Darkens the world layer but not the interface on top of it.
-    private func dim(_ amount: Float) { worldDim = amount }
+    func dim(_ amount: Float) { worldDim = amount }
 
     func drawHUD() {
         // A new heart is not in the row until it lands there.
@@ -261,7 +273,7 @@ public final class Interface: GameReader {
         }
         guard d.shown >= d.pages[d.page].count else { return }
         if game.offersCharms { drawWardrobe() }
-        if offers && game.controls == .touch {
+        if offers && keys.kind == .touch {
             for (box, word) in [(answers.yes, "Yes"), (answers.no, "No")] {
                 panel(box.x, box.y, box.w, box.h)
                 ui.text(word, box.x + box.w / 2, box.y + 8, Pal.ramp("y"), outline: nil, align: .center)
@@ -292,81 +304,15 @@ public final class Interface: GameReader {
         let middle = Int(lerp(-out, Float(viewWidth) + out, looks.share).rounded())
         seam = (middle + lean / 2, middle - lean / 2)
         guard looks.shows.pixels, looks.shows.triangles else { return }
+        // It has to stay behind the pages that darken the world.
+        let light = Pal.index(menu == nil || menu?.page == .title ? "T" : "n")
         for y in 0..<viewHeight {
             let x = seamAt(y)
             ui.rect(x - 2, y, 4, 1, Pal.ink)
-            ui.rect(x - 1, y, 2, 1, Pal.index("T"))
+            ui.rect(x - 1, y, 2, 1, light)
         }
     }
     func seamAt(_ y: Int) -> Int { seam.top + (seam.bottom - seam.top) * y / max(1, viewHeight) }
-
-    /// Their names on both sides of the seam, and between them the key that changes it.
-    private func drawLooks() {
-        guard looks.both else { return }
-        let y = top + 110, x = seamAt(y)
-        let w = keyWidth(keys.look)
-        key(&ui, keys.look, x - w / 2, y - 3)
-        ui.text("Pixel art", x - w / 2 - 6, y, Pal.ramp(looks.lowPoly ? "s" : "YyO"), align: .right)
-        ui.text("Low-poly 3D", x + w / 2 + 7, y, Pal.ramp(looks.lowPoly ? "YyO" : "s"))
-    }
-
-    func drawTitle() {
-        ui.text("EMBERWICK", viewWidth / 2 + 2, top + 35, [Pal.index("r")], align: .center, scale: 5)
-        ui.text("EMBERWICK", viewWidth / 2, top + 32, Pal.ramp("WYyyOOoR"), align: .center, scale: 5)
-        ui.text("The nights are getting longer", viewWidth / 2, top + 76, Pal.ramp("S"), align: .center)
-        if hasSave { drawTitleMenu() } else { ui.text(keys.begin, viewWidth / 2, top + 162, Pal.ramp("YyO"), align: .center) }
-        drawLooks()
-        ui.text(keys.summary, viewWidth / 2, top + 181, Pal.ramp("s"), align: .center)
-        if savesItself {
-            ui.text("Your journey saves itself. Close the \(place) whenever you like.", viewWidth / 2, top + 205, Pal.ramp("l"), align: .center)
-        }
-        let journey = hasSave ? ", \(player.embers.count) of 3 embers, \(Self.time(stats.ticks))" : ""
-        ui.text("Island \(seed)" + journey, viewWidth / 2, top + 191, Pal.ramp(hasSave ? "s" : "N"), align: .center)
-        let theme = Theme.current
-        if !theme.name.isEmpty {
-            ui.text(theme.name + (theme.author.isEmpty ? "" : " by " + theme.author), viewWidth / 2, top + 90, Pal.ramp("y"), align: .center)
-        }
-    }
-
-    /// What there is to close.
-    #if os(iOS)
-    private let place = "game"
-    #else
-    private var place: String { showsQuitKey ? "game" : "page" }
-    #endif
-
-    private func drawTitleMenu() {
-        if titleMenu.asking { ui.text("This gives up your journey on island \(seed) for good.", viewWidth / 2, top + 136, align: .center) }
-        for (k, choice) in titleMenu.choices.enumerated() {
-            let y = top + 152 + k * 14, chosen = k == titleMenu.choice
-            ui.text(choice, viewWidth / 2, y, Pal.ramp(chosen ? "YyO" : "S"), align: .center)
-            if chosen { ui.blit(ItemArt.lantern, viewWidth / 2 - Font.width(choice) / 2 - 13, y) }
-        }
-    }
-
-    func drawPause() {
-        dim(0.6)
-        ui.text("Paused", viewWidth / 2, top + 32, Self.gold, align: .center, scale: 3)
-        var rows = keys.all
-        if showsQuitKey { rows.append(("Cmd+Q", "Quit")) }
-        // Two columns when there are cheats to list as well.
-        let middle = left + (showsCheats ? 84 : 176)
-        for (k, r) in rows.enumerated() {
-            ui.text(r.0, middle, top + 80 + k * 13, Pal.ramp("y"), align: .right)
-            ui.text(r.1, middle + 14, top + 80 + k * 13)
-        }
-        if savesItself {
-            // Nobody wakes in the middle of a fight; see `Save.swift`.
-            let fighting = activeShrine != nil || bossActive
-            ui.text(fighting ? "Your journey is saved, but this fight would start over." : "Your journey is saved. You can close the \(place) and continue later.",
-                    viewWidth / 2, top + 62, Pal.ramp("l"), align: .center)
-        }
-        guard showsCheats else { return }
-        for (k, c) in (Cheat.allCases.dropFirst() + [.invincible]).enumerated() {
-            ui.text("\(c.rawValue)", left + 252, top + 80 + k * 13, Pal.ramp("V"), align: .right)
-            ui.text(c.label, left + 260, top + 80 + k * 13)
-        }
-    }
 
     func drawDeath() {
         dim(min(0.85, Float(phaseTicks) / 70))

@@ -32,6 +32,8 @@ public final class LowPolyRenderer: GameReader {
     public struct Draw { public let pass: Pass, slot: Int, first: Int, count: Int }
 
     public let game: Game
+    /// The same as those of the interface, for the sign with a key on it.
+    var keys = KeyNames()
     public static let shadowSize = 2048, outlineCopies = 8
 
     public private(set) var uniforms = [Float](repeating: 0, count: Uniforms.count * 4)

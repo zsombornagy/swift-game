@@ -134,9 +134,9 @@ final class LowPolyTests: XCTestCase {
         let g = Game(seed: 3, size: smallIsland), view = PixelRenderer(g)
         func title() -> [UInt8] { view.render(); return view.interface.ui.pixels }
         let keyboard = title()
-        g.controls = .pad
+        view.interface.keys = KeyNames(.pad)
         XCTAssertNotEqual(title(), keyboard)
-        g.controls = .keyboard
+        view.interface.keys = KeyNames()
         XCTAssertEqual(title(), keyboard)
 
         g.begin()
@@ -144,40 +144,27 @@ final class LowPolyTests: XCTestCase {
         g.update(Input())
         let sign = view.prompt?.sign.pixels
         XCTAssertNotNil(sign)
-        g.controls = .pad
+        view.interface.keys = KeyNames(.pad)
         XCTAssertNotEqual(view.prompt?.sign.pixels, sign)
-        for k in [KeyNames.keyboard, .pad, .touch] { XCTAssertEqual(k.fill("@ to drink"), k.drink + " to drink") }
+        for k in [KeyNames(), KeyNames(.pad), KeyNames(.touch)] { XCTAssertEqual(k.fill("@ to drink"), k.drink + " to drink") }
     }
 
     /// Where there are no buttons, a finger goes by what is on the screen.
     func testTapsFindWhatIsThere() {
         let g = Game(seed: 3, size: smallIsland), view = PixelRenderer(g), i = view.interface
-        g.controls = .touch
-        i.looks.offer(lowPoly: false, g.phase)
-        view.render()
+        i.keys = KeyNames(.touch)
         func tick(_ b: Buttons = []) { g.update(Input(held: b)); g.update(Input()) }
-        for _ in 0..<30 { tick() }
-        XCTAssertEqual(i.tap(i.seamAt(i.top + 110), i.top + 114), .changeLook)
-        XCTAssertEqual(i.tap(10, 10), .press(.confirm))
         g.begin()
-        XCTAssertEqual(i.tap(10, 10), .press([]), "there are buttons for this")
+        XCTAssertEqual(i.tap(10, 10), [], "there are buttons for this")
 
         g.say("Trader", ["A potion?"])
         g.dialogue?.offer = .potion
-        XCTAssertEqual(i.tap(10, 10), .press(.interact), "it is still being written")
+        XCTAssertEqual(i.tap(10, 10), .interact, "it is still being written")
         while !i.offers { tick() }
         let yes = i.answers.yes, no = i.answers.no
-        XCTAssertEqual(i.tap(yes.x + yes.w / 2, yes.y + yes.h / 2), .press(.interact))
-        XCTAssertEqual(i.tap(no.x + no.w / 2, no.y + no.h / 2), .press(.roll))
-        XCTAssertEqual(i.tap(10, 10), .press([]), "nobody buys by accident")
-
-        // The second entry of the title menu, and then the first of the question it asks.
-        let next = Game(saved: g.save())!, menu = PixelRenderer(next).interface
-        for _ in 0..<30 { next.update(Input()) }
-        menu.resize(width: Game.width, height: Game.height)
-        guard case .press(let b) = menu.tap(Game.width / 2, menu.top + 170) else { return XCTFail() }
-        next.update(Input(held: b))
-        XCTAssertTrue(next.titleMenu.asking)
+        XCTAssertEqual(i.tap(yes.x + yes.w / 2, yes.y + yes.h / 2), .interact)
+        XCTAssertEqual(i.tap(no.x + no.w / 2, no.y + no.h / 2), .roll)
+        XCTAssertEqual(i.tap(10, 10), [], "nobody buys by accident")
     }
 
     /// Only people and monsters have a line around them, drawn after they are and before anything that is see-through.

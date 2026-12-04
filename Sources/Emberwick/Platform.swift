@@ -11,25 +11,15 @@ final class Platform {
     private let window: OpaquePointer
     private let context: SDL_GLContext
     let graphics: Graphics
-    private(set) var scale = 1
     /// What the last layers were made for.
     private var fitted: (view: ObjectIdentifier, width: Int, height: Int)?
-    /// The key that changes between pixel art and low poly went down.
-    private var swaps = false
     private var audio: SDL_AudioDeviceID = 0
-    private var pad: OpaquePointer?
-    /// Rather than the keyboard, the last time.
-    private(set) var usesPad = false
-    private var synth = Synth()
-    private(set) var quit = false
-    /// Buttons that went down since the last `input()`, so that a press
-    /// shorter than a frame is never lost.
-    private var tapped: Buttons = []
-    /// Number keys that went down since the last look.
-    private var digits: [Int] = []
+    /// Every gamepad there is, with the buttons that are down as `PadButton` counts them.
+    private var pads: [(id: SDL_JoystickID, pad: OpaquePointer, buttons: UInt32)] = []
+    var quit = false
 
     /// `hidden` is for captures.
-    init(title: String, muted: Bool, hidden: Bool = false) throws(GraphicsError) {
+    init(title: String, hidden: Bool = false) throws(GraphicsError) {
         // Holding A must walk, not offer accented letters. Homebrew's SDL2 runs on top of SDL3, which has this
         // hint (SDL_HINT_MAC_PRESS_AND_HOLD) but SDL2's headers do not. It has to be set before `SDL_Init`.
         SDL_SetHint("SDL_MAC_PRESS_AND_HOLD", "0")
@@ -59,7 +49,6 @@ final class Platform {
         // SDL2 starts out expecting text, which is what brings up the accents.
         SDL_StopTextInput()
         SDL_SetWindowMinimumSize(w, Int32(Game.width), Int32(Game.height))
-        synth.muted = muted
 
         // A silent game beats no game: carry on if there is no audio device.
         var want = SDL_AudioSpec()
@@ -72,7 +61,7 @@ final class Platform {
     }
 
     func shutdown() {
-        if let pad { SDL_GameControllerClose(pad) }
+        for p in pads { SDL_GameControllerClose(p.pad) }
         if audio != 0 { SDL_CloseAudioDevice(audio) }
         SDL_GL_DeleteContext(context)
         SDL_DestroyWindow(window)
@@ -81,74 +70,82 @@ final class Platform {
 
     // MARK: - Input
 
-    private static let keys: [(SDL_Scancode, Buttons)] = [
-        (SDL_SCANCODE_J, .attack), (SDL_SCANCODE_SPACE, .attack), (SDL_SCANCODE_X, .attack),
-        (SDL_SCANCODE_K, .roll), (SDL_SCANCODE_LSHIFT, .roll), (SDL_SCANCODE_C, .roll),
-        (SDL_SCANCODE_E, .interact), (SDL_SCANCODE_M, .map), (SDL_SCANCODE_TAB, .map),
-        (SDL_SCANCODE_Q, .drink), (SDL_SCANCODE_ESCAPE, .pause), (SDL_SCANCODE_RETURN, .confirm),
-    ]
-    private static let padButtons: [(SDL_GameControllerButton, Buttons)] = [
-        (SDL_CONTROLLER_BUTTON_X, .attack), (SDL_CONTROLLER_BUTTON_B, .roll), (SDL_CONTROLLER_BUTTON_A, .interact),
-        (SDL_CONTROLLER_BUTTON_Y, .drink), (SDL_CONTROLLER_BUTTON_BACK, .map), (SDL_CONTROLLER_BUTTON_START, .pause),
-    ]
-
-    func pumpEvents() {
-        var e = SDL_Event()
+    func pumpEvents(_ session: Session) {
+        var e = SDL_Event(), moved: Set<SDL_JoystickID> = []
         while SDL_PollEvent(&e) != 0 {
             switch SDL_EventType(rawValue: SDL_EventType.RawValue(e.type)) {
             case SDL_QUIT: quit = true
             case SDL_KEYDOWN where e.key.repeat == 0:
-                let code = e.key.keysym.scancode
-                usesPad = false
-                for (k, b) in Self.keys where k == code { tapped.insert(b) }
-                let key = Int(code.rawValue) - Int(SDL_SCANCODE_1.rawValue)
-                // 1 to 9 are in a row, and 0 comes after them.
-                if (0..<10).contains(key) { digits.append((key + 1) % 10) }
-                if code == SDL_SCANCODE_F { toggleFullscreen() }
-                if code == SDL_SCANCODE_V { swaps.toggle() }
-                if code == SDL_SCANCODE_N { synth.muted.toggle() }
+                guard let k = UInt8(exactly: e.key.keysym.scancode.rawValue) else { continue }
+                learn(k, e.key.keysym.sym, session)
+                session.press(key: k)
+            case SDL_KEYUP:
+                if let k = UInt8(exactly: e.key.keysym.scancode.rawValue) { session.release(key: k) }
+            case SDL_WINDOWEVENT where e.window.event == UInt8(SDL_WINDOWEVENT_FOCUS_LOST.rawValue): session.releaseKeys()
+            case SDL_MOUSEMOTION where e.motion.which != UInt32.max:
+                let p = spot(e.motion.x, e.motion.y, session)
+                session.point(x: p.x, y: p.y)
+            case SDL_MOUSEBUTTONDOWN where e.button.button == 1 && session.takesClicks:
+                let p = spot(e.button.x, e.button.y, session)
+                session.tap(x: p.x, y: p.y)
             case SDL_CONTROLLERBUTTONDOWN:
-                usesPad = true
-                for (k, b) in Self.padButtons where k.rawValue == Int32(e.cbutton.button) { tapped.insert(b) }
-                if Int32(e.cbutton.button) == SDL_CONTROLLER_BUTTON_RIGHTSHOULDER.rawValue { swaps.toggle() }
-            case SDL_CONTROLLERDEVICEADDED where pad == nil:
-                pad = SDL_GameControllerOpen(e.cdevice.which)
+                // Told at once, or a press shorter than a frame would be lost.
+                guard let k = pads.firstIndex(where: { $0.id == e.cbutton.which }), e.cbutton.button < 32 else { continue }
+                pads[k].buttons |= 1 << UInt32(e.cbutton.button)
+                tell(k, session)
+            case SDL_CONTROLLERBUTTONUP:
+                guard let k = pads.firstIndex(where: { $0.id == e.cbutton.which }), e.cbutton.button < 32 else { continue }
+                pads[k].buttons &= ~(1 << UInt32(e.cbutton.button))
+                tell(k, session)
+            case SDL_CONTROLLERAXISMOTION: moved.insert(e.caxis.which)
+            case SDL_CONTROLLERDEVICEADDED:
+                guard let pad = SDL_GameControllerOpen(e.cdevice.which) else { continue }
+                let id = SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(pad))
+                if !pads.contains(where: { $0.id == id }) { pads.append((id, pad, 0)) }
             case SDL_CONTROLLERDEVICEREMOVED:
-                if let p = pad, SDL_GameControllerGetAttached(p) == SDL_FALSE { SDL_GameControllerClose(p); pad = nil }
+                guard let k = pads.firstIndex(where: { $0.id == e.cdevice.which }) else { continue }
+                session.remove(pad: Int(pads[k].id))
+                SDL_GameControllerClose(pads[k].pad)
+                pads.remove(at: k)
             default: break
             }
         }
+        for k in pads.indices where moved.contains(pads[k].id) { tell(k, session) }
     }
 
-    private func toggleFullscreen() {
+    private func tell(_ k: Int, _ session: Session) {
+        let pad = pads[k].pad
+        func axis(_ a: SDL_GameControllerAxis) -> Float { Float(SDL_GameControllerGetAxis(pad, a)) / 32767 }
+        var buttons = pads[k].buttons
+        for (trigger, button) in [(SDL_CONTROLLER_AXIS_TRIGGERLEFT, PadButton.leftTrigger), (SDL_CONTROLLER_AXIS_TRIGGERRIGHT, .rightTrigger)] {
+            // SDL has other buttons with these numbers, such as paddles.
+            buttons &= ~(1 << UInt32(button.rawValue))
+            if axis(trigger) > 0.5 { buttons |= 1 << UInt32(button.rawValue) }
+        }
+        session.update(pad: Int(pads[k].id), buttons: buttons, stick: Vec2(axis(SDL_CONTROLLER_AXIS_LEFTX), axis(SDL_CONTROLLER_AXIS_LEFTY)))
+    }
+
+    /// Where the mouse is, in pixels of the game. `Graphics` puts its view in the middle.
+    private func spot(_ x: Int32, _ y: Int32, _ session: Session) -> (x: Int, y: Int) {
+        var w: Int32 = 1, h: Int32 = 1
+        SDL_GetWindowSize(window, &w, &h)
+        let size = size, l = session.view.layers
+        func place(_ at: Int32, _ window: Int32, _ pixels: Int32, _ view: Int) -> Int {
+            let p = Int(at) * Int(pixels) / max(1, Int(window)) - (Int(pixels) - view * session.scale) / 2
+            return p < 0 ? -1 : p / session.scale
+        }
+        return (place(x, w, size.w, l.width), place(y, h, size.h, l.height))
+    }
+
+    /// What is printed on the keys here.
+    func learnKeys(_ session: Session) {
+        for k in UInt8(4)...100 { learn(k, SDL_GetKeyFromScancode(SDL_Scancode(rawValue: SDL_Scancode.RawValue(k))), session) }
+    }
+    private func learn(_ k: UInt8, _ code: SDL_Keycode, _ session: Session) { if code > 0 { session.label(key: k, UInt32(code)) } }
+
+    func toggleFullscreen() {
         let full = SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN.rawValue != 0
         SDL_SetWindowFullscreen(window, full ? 0 : SDL_WINDOW_FULLSCREEN_DESKTOP.rawValue)
-    }
-
-    func drainSwap() -> Bool { defer { swaps = false }; return swaps }
-    func drainDigits() -> [Int] { defer { digits.removeAll() }; return digits }
-
-    func input() -> Input {
-        var out = Input()
-        if let state = SDL_GetKeyboardState(nil) {
-            func down(_ c: SDL_Scancode) -> Float { state[Int(c.rawValue)] != 0 ? 1 : 0 }
-            out.move.x = max(down(SDL_SCANCODE_D), down(SDL_SCANCODE_RIGHT)) - max(down(SDL_SCANCODE_A), down(SDL_SCANCODE_LEFT))
-            out.move.y = max(down(SDL_SCANCODE_S), down(SDL_SCANCODE_DOWN)) - max(down(SDL_SCANCODE_W), down(SDL_SCANCODE_UP))
-            for (k, b) in Self.keys where down(k) > 0 { out.held.insert(b) }
-        }
-        if let pad {
-            let x = Float(SDL_GameControllerGetAxis(pad, SDL_CONTROLLER_AXIS_LEFTX)) / 32767
-            let y = Float(SDL_GameControllerGetAxis(pad, SDL_CONTROLLER_AXIS_LEFTY)) / 32767
-            if Vec2(x, y).length > 0.25 { out.move = Vec2(x, y); usesPad = true }
-            func down(_ b: SDL_GameControllerButton) -> Float { Float(SDL_GameControllerGetButton(pad, b)) }
-            let cross = Vec2(down(SDL_CONTROLLER_BUTTON_DPAD_RIGHT) - down(SDL_CONTROLLER_BUTTON_DPAD_LEFT),
-                             down(SDL_CONTROLLER_BUTTON_DPAD_DOWN) - down(SDL_CONTROLLER_BUTTON_DPAD_UP))
-            if cross.length > 0 { out.move = cross }
-            for (k, b) in Self.padButtons where SDL_GameControllerGetButton(pad, k) != 0 { out.held.insert(b) }
-        }
-        out.held.formUnion(tapped)
-        tapped = []
-        return out
     }
 
     // MARK: - Output
@@ -161,17 +158,18 @@ final class Platform {
     }
 
     /// Fits the game to the window. Returns whether it has to be drawn again.
-    func fit(_ view: PixelRenderer) -> Bool {
+    func fit(_ session: Session) -> Bool {
         let size = size
-        scale = view.fit(width: Int(size.w), height: Int(size.h))
+        session.fit(width: Int(size.w), height: Int(size.h))
+        let view = session.view
         let now = (view: ObjectIdentifier(view), width: view.layers.width, height: view.layers.height)
         if let fitted, fitted == now { return false }
         fitted = now
         return true
     }
 
-    func present(_ view: PixelRenderer, _ world: LowPolyRenderer?, blend: Float) {
-        let (w, h) = size
+    func present(_ session: Session, blend: Float) {
+        let (w, h) = size, view = session.view, world = session.world, scale = session.scale
         if view.interface.looks.shows.triangles { world?.frame(blend: blend, width: Int(w), height: Int(h), zoom: scale, dim: view.interface.worldDim) }
         graphics.draw(view, world, blend: blend, scale: scale, width: w, height: h)
         SDL_GL_SwapWindow(window)
@@ -179,13 +177,12 @@ final class Platform {
 
     /// Tops the queue up to roughly 60 ms. Queueing from the main loop avoids
     /// a realtime callback, and with it any cross-thread state.
-    func pumpAudio(_ sounds: [Sound], mood: Mood) {
+    func pumpAudio(_ session: Session) {
+        session.collectSounds(audible: audio != 0)
         guard audio != 0 else { return }
-        synth.setMood(mood)
-        for s in sounds { synth.trigger(s) }
         let queued = Int(SDL_GetQueuedAudioSize(audio)) / 4
         let need = Synth.sampleRate * 6 / 100 - queued
         guard need > 0 else { return }
-        synth.render(need).withUnsafeBytes { _ = SDL_QueueAudio(audio, $0.baseAddress, UInt32($0.count)) }
+        session.synth.render(need).withUnsafeBytes { _ = SDL_QueueAudio(audio, $0.baseAddress, UInt32($0.count)) }
     }
 }

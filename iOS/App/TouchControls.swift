@@ -214,11 +214,11 @@ final class TouchControls: UIView {
     }
 
     /// Where the stick points, and the buttons that are held or were tapped since the last time.
-    func read() -> (move: Vec2, held: Buttons) {
+    func read() -> Input {
         var held = tapped
         tapped = []
         for case .on(let name?) in fingers.values { held.formUnion(name.button) }
-        return (move, held)
+        return Input(move: move, held: held)
     }
 
     // MARK: - Fingers

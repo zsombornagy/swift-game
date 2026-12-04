@@ -78,6 +78,10 @@ public struct Synth {
     private var echo = [Float](repeating: 0, count: Synth.sampleRate * 3 / 10)
     private var echoPos = 0
     public var muted = false
+    /// How loud songs and effects are, 0 to 1.
+    var musicGain: Float = 1, soundGain: Float = 1
+    /// The same on the way there, since a sudden change clicks.
+    private var gains: (music: Float, sound: Float) = (1, 1)
     /// Samples so far.
     private var clock = 0
     var variety = Variety()
@@ -110,7 +114,9 @@ public struct Synth {
             }
             voices.append(contentsOf: notes)
             var dry: Float = 0
-            for k in voices.indices { dry += voices[k].next() }
+            gains.music += (musicGain - gains.music) * 0.002
+            gains.sound += (soundGain - gains.sound) * 0.002
+            for k in voices.indices { dry += voices[k].next() * (voices[k].music ? gains.music : gains.sound) }
             if i & 63 == 0 { voices.removeAll { $0.finished } }
             let wet = echo[echoPos]
             echo[echoPos] = (dry + wet * 0.9) * 0.28

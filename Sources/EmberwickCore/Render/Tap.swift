@@ -1,28 +1,26 @@
-/// What a finger on the screen means where there are no buttons for it: on the title, in menus and in dialogue.
+/// What a finger on the screen means where there are no buttons for it: on the map and in dialogue.
 extension Interface {
-    public enum Tap: Equatable { case press(Buttons), changeLook }
-
     /// `x` and `y` are in game pixels of the view.
-    public func tap(_ x: Int, _ y: Int) -> Tap {
+    func tap(_ x: Int, _ y: Int) -> Buttons {
         switch phase {
-        case .title:
-            if looks.both, abs(y - top - 114) < 15, abs(x - seamAt(top + 110)) < 88 { return .changeLook }
-            guard hasSave else { return .press(.confirm) }
-            guard (top + 144..<top + 182).contains(y) else { return .press([]) }
-            game.titleMenu.choice = y < top + 163 ? 0 : 1
-            return .press(.confirm)
         case .dialogue:
-            guard offers else { return .press(.interact) }
+            guard offers else { return .interact }
             for (box, button) in [(answers.yes, Buttons.interact), (answers.no, .roll)] where abs(x - box.x - box.w / 2) < box.w / 2 + 4 && abs(y - box.y - box.h / 2) < box.h / 2 + 8 {
-                return .press(button)
+                return button
             }
-            for k in game.wardrobe.charms.indices where game.offersCharms {
-                let r = wardrobeRow(k)
-                if x >= r.x, x < r.x + r.w, y >= r.y, y < r.y + r.h { game.chooseCharm(k) }
-            }
-            return .press([])
-        case .map, .paused, .dead, .victory: return .press(.confirm)
-        case .playing, .kingFalls: return .press([])
+            return []
+        case .map, .dead, .victory: return .confirm
+        // The menu has its own; see `spot`.
+        case .title, .paused, .playing, .kingFalls: return []
+        }
+    }
+
+    /// Which one is there in the list at the lantern.
+    func charm(_ x: Int, _ y: Int) -> Int? {
+        guard offers, game.offersCharms else { return nil }
+        return game.wardrobe.charms.indices.first { k in
+            let r = wardrobeRow(k)
+            return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h
         }
     }
 

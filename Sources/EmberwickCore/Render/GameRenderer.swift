@@ -11,6 +11,7 @@ public final class PixelRenderer: GameReader {
     public internal(set) var layers = Layers(width: Game.width, height: Game.height)
     /// What lies over the world. It is the same however the world is drawn.
     public let interface: Interface
+    var keys: KeyNames { interface.keys }
     var canvas = Canvas(width: 0, height: 0)
     var playerCanvas = Canvas(width: 0, height: 0)
     var frontCanvas = Canvas(width: 0, height: 0)

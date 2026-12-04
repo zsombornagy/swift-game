@@ -1,5 +1,8 @@
+import EmberwickCore
+
 struct Options {
-    var seed = UInt64.random(in: 1...999_999)
+    /// Nil for a random one.
+    var seed: UInt64?
     var size: Int?
     var demo = false
     var mute = false
@@ -17,11 +20,12 @@ struct Options {
       --seed N         Play island N (default: a random one)
       --size N         Width of the map in tiles, 112 to 512 (default 512)
       --demo           Let the autopilot play
-      --3d             Start in low-poly 3D (V changes back and forth in game)
+      --3d             Start in low-poly 3D
       --cheats         Number keys jump around the game; the pause screen lists them
       --theme FILE     Change the look and the music. Repeat it to layer several; the last one wins
       --export-theme   Print the game's own colors, drawings and songs as a theme
-      --mute           Start without sound (N toggles in game)
+      --mute           Start without sound
+      --version        Print the version
 
     Headless capture, no window needed (but OpenGL with --3d):
       --capture DIR    Autopilot plays; save frames to DIR as BMP
@@ -56,6 +60,7 @@ struct Options {
             case "--capture":
                 guard let d = it.next() else { fail("--capture needs a directory") }
                 headlessDir = d
+            case "--version": print(version); leave(0)
             case "-h", "--help": print(Self.usage); leave(0)
             default: fail("Unknown option \(a)")
             }

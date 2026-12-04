@@ -33,13 +33,6 @@ public final class Game {
     /// Sounds requested since the platform layer last asked.
     public internal(set) var soundQueue: [Sound] = []
     public let seed: UInt64
-    /// Browsers have no quit key, so the pause screen leaves it out there.
-    public var showsQuitKey = true
-    /// Whether the pause screen lists the cheat keys.
-    public var showsCheats = false
-    public enum Controls: Int32, Sendable { case keyboard, pad, touch }
-    /// What the player touched last, so that the texts name the right buttons. Only for drawing.
-    public var controls = Controls.keyboard
     var invincible = false
 
     var world: World
@@ -90,13 +83,10 @@ public final class Game {
     /// On the whole island, opened or not.
     let chestCount: Int
 
-    /// Whether this is a journey that was saved, which the title screen offers to continue.
+    /// Whether this is a journey that was saved, and not a new one.
     public internal(set) var hasSave = false
-    /// Set when the player chose to give it up. Whoever runs the game then starts another one and calls `begin`.
-    public internal(set) var wantsNewGame = false
-    var titleMenu = TitleMenu()
-    /// Up or down, while it is held.
-    var titleWay = 0
+    /// Up or down, while it is held in a list.
+    var listWay = 0
     var savedAt = 0
     var savedPhase = Phase.title
     let layout: Int
@@ -171,9 +161,8 @@ public final class Game {
         switch phase {
         case .title:
             updateAmbient()
-            if hasSave {
-                updateTitleMenu(input)
-            } else if phaseTicks > 20, !pressed.isDisjoint(with: [.attack, .confirm, .interact]) {
+            // People have a menu for this, which does not pass on what it uses. See `Session`.
+            if phaseTicks > 20, !pressed.isDisjoint(with: [.attack, .confirm, .interact]) {
                 begin()
             }
         case .playing:

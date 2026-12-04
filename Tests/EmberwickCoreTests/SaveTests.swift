@@ -114,26 +114,6 @@ final class SaveTests: XCTestCase {
         XCTAssertNotNil(Game(saved: Array(huge.utf8)))
     }
 
-    func testTheTitleAsksBeforeAJourneyIsLost() throws {
-        let g = Game(seed: 5, size: smallIsland)
-        g.enter(.playing)
-        let saved = g.save()
-        func title(_ presses: [Input]) throws -> Game {
-            let t = try XCTUnwrap(Game(saved: saved))
-            for _ in 0..<30 { t.update(Input()) }
-            for p in presses { t.update(p); t.update(Input()) }
-            return t
-        }
-        let down = Input(move: Vec2(0, 1)), yes = Input(held: .confirm), no = Input(held: .pause)
-        XCTAssertEqual(try title([yes]).phase, .playing, "continuing is the first choice")
-        XCTAssertFalse(try title([down, yes]).wantsNewGame, "it has to ask")
-        XCTAssertFalse(try title([down, yes, yes]).wantsNewGame, "pressing on must not lose anything")
-        XCTAssertFalse(try title([down, yes, down, no, yes]).wantsNewGame)
-        let sure = try title([down, yes, down, yes])
-        XCTAssertTrue(sure.wantsNewGame)
-        XCTAssertEqual(sure.phase, .title)
-    }
-
     func testItSavesEveryFewSecondsAndWhenPaused() {
         let g = Game(seed: 5, size: smallIsland)
         XCTAssertNil(g.saveIfDue())

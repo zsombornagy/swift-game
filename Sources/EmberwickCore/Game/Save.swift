@@ -2,7 +2,6 @@
 ///
 /// It is not a snapshot: monsters, projectiles and cut grass are forgotten, and nobody wakes in the middle of a fight.
 extension Game {
-    private static let saveHeader = "emberwick-save 1"
     /// Steps between two saves.
     static let saveInterval = 300
 
@@ -25,7 +24,7 @@ extension Game {
             out.append(10)
         }
         func lands(_ has: (Biome) -> Bool) -> [Int] { Biome.allCases.filter(has).map { $0.rawValue } }
-        out.append(contentsOf: Self.saveHeader.utf8)
+        out.append(contentsOf: SavedLines.header.utf8)
         out.append(10)
         // Larger than an `Int` in the browser.
         out.append(contentsOf: ("seed " + String(seed)).utf8)
@@ -84,23 +83,9 @@ extension Game {
 
     /// Nil if this is not a save that can be read. It may be damaged or have been edited, so every value is checked.
     public convenience init?(saved: [UInt8]) {
-        var lines: [(name: String, values: [Int])] = [], seed: UInt64?, first = true
-        for raw in saved.split(separator: 10) {
-            if first {
-                guard Array(raw) == Array(Self.saveHeader.utf8) else { return nil }
-                first = false
-                continue
-            }
-            let w = Theme.words(raw)
-            guard let name = w.first else { continue }
-            if name == "seed" { if w.count == 2 { seed = UInt64(w[1]) } } else { lines.append((name, w.dropFirst().compactMap { Int($0) })) }
-        }
-        func values(_ name: String, _ count: Int) -> [Int]? {
-            guard let l = lines.first(where: { $0.name == name }), l.values.count >= count else { return nil }
-            return l.values
-        }
-        guard let seed, let size = values("size", 1)?[0], World.sizes.contains(size), let at = values("at", 2), let health = values("health", 2),
-              let things = values("belongings", 4) else { return nil }
+        guard let saved = SavedLines(saved) else { return nil }
+        let lines = saved.lines, seed = saved.seed, size = saved.size, at = saved.at, health = saved.health, things = saved.things
+        func values(_ name: String, _ count: Int) -> [Int]? { saved.values(name, count) }
         self.init(seed: seed, size: size)
         hasSave = true
 
@@ -176,37 +161,6 @@ extension Game {
         return Int(h >> 1)
     }
 
-    // MARK: - The title screen
-
-    /// What there is to choose from when a journey can be continued.
-    struct TitleMenu {
-        var choice = 0
-        /// Asks before the old journey is given up. The first choice is always the harmless one.
-        var asking = false
-        var choices: [String] { asking ? ["Keep it", "Start over"] : ["Continue", "New game"] }
-    }
-
-    func updateTitleMenu(_ input: Input) {
-        let way = input.move.y > 0.5 ? 1 : input.move.y < -0.5 ? -1 : 0
-        if way != 0 && way != titleWay {
-            let next = clamp(titleMenu.choice + way, 0, 1)
-            if next != titleMenu.choice { play(.blip) }
-            titleMenu.choice = next
-        }
-        titleWay = way
-        if titleMenu.asking, !pressed.isDisjoint(with: [.pause, .roll]) {
-            titleMenu = TitleMenu(choice: 1)
-            return play(.blip)
-        }
-        guard phaseTicks > 20, !pressed.isDisjoint(with: [.attack, .confirm, .interact]) else { return }
-        switch (titleMenu.asking, titleMenu.choice) {
-        case (false, 0): begin()
-        case (false, _): titleMenu = TitleMenu(asking: true); play(.blip)
-        case (true, 0): titleMenu = TitleMenu(); play(.blip)
-        default: wantsNewGame = true
-        }
-    }
-
     /// Leaves the title screen.
     public func begin() {
         play(.confirm)
@@ -216,5 +170,56 @@ extension Game {
         // It may be far from the village, so the camera does not travel there.
         snapCamera()
         showBanner(lastBiome.name, "Your lantern still burns")
+    }
+}
+
+/// The lines of a save, before anything is made of them.
+struct SavedLines {
+    static let header = "emberwick-save 1"
+    let lines: [(name: String, values: [Int])]
+    // Without these, there is no journey.
+    let seed: UInt64, size: Int, at: [Int], health: [Int], things: [Int]
+
+    init?(_ saved: [UInt8]) {
+        var lines: [(name: String, values: [Int])] = [], seed: UInt64?, first = true
+        for raw in saved.split(separator: 10) {
+            if first {
+                guard Array(raw) == Array(Self.header.utf8) else { return nil }
+                first = false
+                continue
+            }
+            let w = Theme.words(raw)
+            guard let name = w.first else { continue }
+            if name == "seed" { if w.count == 2 { seed = UInt64(w[1]) } } else { lines.append((name, w.dropFirst().compactMap { Int($0) })) }
+        }
+        self.lines = lines
+        guard let seed, let size = Self.values(lines, "size", 1)?[0], World.sizes.contains(size), let at = Self.values(lines, "at", 2),
+              let health = Self.values(lines, "health", 2), let things = Self.values(lines, "belongings", 4) else { return nil }
+        (self.seed, self.size, self.at, self.health, self.things) = (seed, size, at, health, things)
+    }
+
+    private static func values(_ lines: [(name: String, values: [Int])], _ name: String, _ count: Int) -> [Int]? {
+        guard let l = lines.first(where: { $0.name == name }), l.values.count >= count else { return nil }
+        return l.values
+    }
+    /// Nil if there are fewer than `count`.
+    func values(_ name: String, _ count: Int) -> [Int]? { Self.values(lines, name, count) }
+}
+
+/// What a menu says about a journey. It comes out of the save alone, since building the island takes a while.
+struct Journey: Equatable, Sendable {
+    let seed: UInt64
+    let embers: [Biome]
+    let hearts: Int, ticks: Int
+    let won: Bool
+
+    init?(_ saved: [UInt8]) {
+        guard let s = SavedLines(saved) else { return nil }
+        seed = s.seed
+        let has = s.values("embers", 0) ?? []
+        embers = Biome.allCases.filter { has.contains($0.rawValue) }
+        hearts = clamp(s.health[1], 2, 40) / 2
+        ticks = clamp(s.values("stats", 1)?[0] ?? 0, 0, 1_000_000_000)
+        won = s.values("lit", 1)?[0] == 1
     }
 }

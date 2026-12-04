@@ -15,8 +15,8 @@ extension Game {
 
     func updateDialogue(_ input: Input) {
         guard var d = dialogue else { return enter(.playing) }
-        let way = input.move.y > 0.5 ? 1 : input.move.y < -0.5 ? -1 : 0, turned = way != titleWay
-        titleWay = way
+        let way = input.move.y > 0.5 ? 1 : input.move.y < -0.5 ? -1 : 0, turned = way != listWay
+        listWay = way
         let length = d.pages[d.page].count
         if d.shown < length {
             d.shown += 1
@@ -81,7 +81,7 @@ extension Game {
             player.coins -= potionPrice
             player.potions += 1
             play(.flask)
-            let line = "There. Drink it with Q, somewhere quiet. One good knock and you'll be wearing it."
+            let line = "There. @ to drink it, somewhere quiet. One good knock and you'll be wearing it."
             if player.potions >= Player.potionLimit { return say(seller, [line, "That's all your belt will hold."]) }
             if player.coins < potionPrice { return say(seller, [line]) }
             say(seller, [player.potions == 1 ? line : "You have \(player.potions) now.",

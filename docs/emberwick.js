@@ -27,107 +27,84 @@ const message = document.getElementById("message");
 
 // MARK: Input
 
+// What a key does is up to the game, which lets the player change it. It knows keys by their place, with the numbers they have in USB.
+const KEYS = { Enter: 40, Escape: 41, Backspace: 42, Tab: 43, Space: 44, Minus: 45, Equal: 46, BracketLeft: 47, BracketRight: 48, Backslash: 49, Semicolon: 51,
+  Quote: 52, Backquote: 53, Comma: 54, Period: 55, Slash: 56, CapsLock: 57, Insert: 73, Home: 74, PageUp: 75, Delete: 76, End: 77, PageDown: 78,
+  ArrowRight: 79, ArrowLeft: 80, ArrowDown: 81, ArrowUp: 82, NumpadDivide: 84, NumpadMultiply: 85, NumpadSubtract: 86, NumpadAdd: 87, NumpadEnter: 88,
+  Numpad0: 98, NumpadDecimal: 99, IntlBackslash: 100, ShiftLeft: 225, ShiftRight: 229 };
+for (let i = 0; i < 26; i++) KEYS[`Key${String.fromCharCode(65 + i)}`] = 4 + i;
+for (let i = 1; i <= 9; i++) [KEYS[`Digit${i}`], KEYS[`Numpad${i}`]] = [29 + i, 88 + i];
+KEYS.Digit0 = 39;
+/** Which `PadButton` each button of a standard gamepad is. */
+const PAD = [0, 1, 2, 3, 9, 10, 15, 16, 4, 6, 7, 8, 11, 12, 13, 14];
+/** Where the cross begins, which other gamepads have somewhere else. */
+const CROSS = 12;
 // Raw values of `Buttons` in Input.swift.
-const ATTACK = 1, ROLL = 2, INTERACT = 4, MAP = 8, PAUSE = 16, CONFIRM = 32, DRINK = 64;
-const KEYS = {
-  KeyJ: ATTACK, Space: ATTACK, KeyX: ATTACK,
-  KeyK: ROLL, ShiftLeft: ROLL, KeyC: ROLL,
-  KeyE: INTERACT, KeyQ: DRINK, KeyM: MAP, Tab: MAP, Escape: PAUSE, KeyP: PAUSE, Enter: CONFIRM,
-};
-const MOVES = {
-  KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0],
-  KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1],
-};
-const PAD = { 0: INTERACT, 1: ROLL, 2: ATTACK, 3: DRINK, 8: MAP, 9: PAUSE };
-const PAD_MOVES = { 12: [0, -1], 13: [0, 1], 14: [-1, 0], 15: [1, 0] };
-const TOUCH_BUTTONS = { attack: ATTACK, roll: ROLL, interact: INTERACT, drink: DRINK, map: MAP, pause: PAUSE };
-const PAD_LOOK = 5; // the right shoulder button
+const TOUCH_BUTTONS = { attack: 1, roll: 2, interact: 4, map: 8, pause: 16, drink: 64 };
+// As in `Controls.Kind`. A device without a mouse starts with the screen.
+const KEYBOARD = 0, TOUCH = 2;
+const firstControls = matchMedia("(hover: none) and (pointer: coarse)").matches ? TOUCH : KEYBOARD;
 
-const down = new Set();
-let tapped = 0; // presses since the last step, so that a quick tap is never lost
-let muted = false;
-let swaps = false; // the key that changes the look went down
-// What was touched last, as in `Game.Controls`. A device without a mouse starts with the screen.
-const KEYBOARD = 0, PAD_BUTTONS = 1, TOUCH = 2;
-let controls = matchMedia("(hover: none) and (pointer: coarse)").matches ? TOUCH : KEYBOARD;
-let touch; // the buttons on the screen
-let padHeld = new Set(); // buttons of the gamepad in the last step
-
-addEventListener("keydown", (e) => {
-  startAudio();
-  if (e.metaKey || e.ctrlKey || e.altKey) return;
-  if (e.code in KEYS || e.code in MOVES) e.preventDefault();
-  if (e.repeat) return;
-  controls = KEYBOARD;
-  down.add(e.code);
-  tapped |= KEYS[e.code] ?? 0;
-  if (e.code === "KeyN") { muted = !muted; if (volume) volume.gain.value = muted ? 0 : 1; }
-  if (e.code === "KeyV") swaps = !swaps;
-  if (e.code === "KeyF") {
-    if (document.fullscreenElement) document.exitFullscreen();
-    else document.documentElement.requestFullscreen?.().catch(() => {});
-  }
-});
-addEventListener("keyup", (e) => down.delete(e.code));
-addEventListener("blur", () => down.clear());
-addEventListener("pointerdown", () => startAudio());
-addEventListener("pointerdown", (e) => { if (e.pointerType === "touch") controls = TOUCH; }, true);
-// On a touch screen, only this one counts as a click.
-addEventListener("pointerup", () => startAudio());
-addEventListener("touchend", () => startAudio());
-
-/** A gamepad whose buttons the browser knows, or else one that has enough of them. Most of those have the usual layout too. */
-function findPad() {
-  const pads = [...navigator.getGamepads?.() ?? []].filter((p) => p?.connected);
-  return pads.find((p) => p.mapping === "standard") ?? pads.find((p) => p.axes.length >= 2 && p.buttons.length >= 10);
+/**
+ * @param {() => void} act does what the game asks for. Browsers only fill the screen right after a key or a click.
+ */
+function listen(game, act) {
+  addEventListener("keydown", (e) => {
+    startAudio();
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const code = KEYS[e.code];
+    if (!code) return;
+    if (!e.shiftKey && [...e.key].length === 1) game.labelKey(code, e.key.codePointAt(0));
+    // Pressing it again while it is held changes nothing.
+    if (game.pressKey(code)) e.preventDefault();
+    act();
+  });
+  addEventListener("keyup", (e) => { if (KEYS[e.code]) game.releaseKey(KEYS[e.code]); });
+  addEventListener("blur", () => game.releaseKeys());
+  addEventListener("pointerdown", () => startAudio());
+  addEventListener("pointerdown", (e) => { if (e.pointerType === "touch") game.touched(); }, true);
+  // On a touch screen, only this one counts as a click.
+  addEventListener("pointerup", () => startAudio());
+  addEventListener("touchend", () => startAudio());
+  // Not every browser knows what is printed on the keys before they are pressed.
+  navigator.keyboard?.getLayoutMap?.().then((map) => {
+    for (const [name, label] of map) if (KEYS[name] && [...label].length === 1) game.labelKey(KEYS[name], label.codePointAt(0));
+  }).catch(() => {});
 }
 
-function readInput() {
-  let x = 0, y = 0, held = tapped;
-  tapped = 0;
-  for (const code of down) {
-    held |= KEYS[code] ?? 0;
-    const move = MOVES[code];
-    if (move) { x += move[0]; y += move[1]; }
+/** The gamepads whose buttons the browser knows, or else one that has enough of them. Most of those have the usual layout too. */
+function findPads() {
+  const pads = [...navigator.getGamepads?.() ?? []].filter((p) => p?.connected), known = pads.filter((p) => p.mapping === "standard");
+  return known.length ? known : pads.filter((p) => p.axes.length >= 2 && p.buttons.length >= 10).slice(0, 1);
+}
+
+let padsBefore = new Map();
+
+function readPads(game) {
+  const pads = new Map();
+  for (const p of findPads()) {
+    let buttons = 0;
+    p.buttons.forEach((b, i) => { if (b.pressed && i < (p.mapping === "standard" ? PAD.length : CROSS)) buttons |= 1 << PAD[i]; });
+    game.pad(p.index, buttons, p.axes[0] ?? 0, p.axes[1] ?? 0);
+    if (buttons & ~(padsBefore.get(p.index) ?? 0)) askForSound(game);
+    pads.set(p.index, buttons);
   }
-  x = Math.sign(x);
-  y = Math.sign(y);
-  const pad = findPad(), pressed = new Set();
-  if (pad) {
-    if (Math.hypot(pad.axes[0], pad.axes[1]) > 0.25) {
-      [x, y] = pad.axes;
-      controls = PAD_BUTTONS;
-    }
-    pad.buttons.forEach((b, i) => { if (b.pressed) pressed.add(i); });
-    for (const [button, bit] of Object.entries(PAD)) if (pressed.has(Number(button))) held |= bit;
-    if (pad.mapping === "standard") {
-      const moves = Object.entries(PAD_MOVES).filter(([button]) => pressed.has(Number(button)));
-      if (moves.length) [x, y] = [0, 1].map((k) => moves.reduce((sum, [, move]) => sum + move[k], 0));
-    }
-    if ([...pressed].some((b) => !padHeld.has(b))) {
-      controls = PAD_BUTTONS;
-      askForSound();
-    }
-    if (pressed.has(PAD_LOOK) && !padHeld.has(PAD_LOOK)) swaps = !swaps;
-  }
-  padHeld = pressed;
-  const thumbs = touch.read();
-  if (thumbs.move.some((v) => v)) [x, y] = thumbs.move;
-  for (const name of thumbs.held) held |= TOUCH_BUTTONS[name];
-  return [x, y, held];
+  for (const id of padsBefore.keys()) if (!pads.has(id)) game.removePad(id);
+  padsBefore = pads;
+}
+
+function readThumbs(game, touch) {
+  const { move, held } = touch.read();
+  game.thumbs(...move, [...held].reduce((sum, name) => sum | TOUCH_BUTTONS[name], 0));
 }
 
 // MARK: Sound
 
-let audio, volume, queuedUntil = 0;
+let audio, queuedUntil = 0;
 
 /** Browsers only allow sound after a key press or click. */
 function startAudio() {
-  if (!audio) {
-    audio = new AudioContext({ sampleRate: SAMPLE_RATE });
-    volume = new GainNode(audio, { gain: muted ? 0 : 1 });
-    volume.connect(audio.destination);
-  }
+  audio ??= new AudioContext({ sampleRate: SAMPLE_RATE });
   // An iPhone also interrupts it, such as for a call.
   if (audio.state !== "running") audio.resume();
 }
@@ -135,8 +112,8 @@ function startAudio() {
 let asked = false;
 
 /** Some browsers do not count a gamepad, so somebody who only uses that would never hear anything. */
-function askForSound() {
-  if (asked || muted || audio?.state === "running") return;
+function askForSound(game) {
+  if (asked || game.muted() || audio?.state === "running") return;
   asked = true;
   startAudio();
   setTimeout(() => {
@@ -158,7 +135,7 @@ function pumpAudio(game) {
     const buffer = new AudioBuffer({ length: AUDIO_CHUNK, sampleRate: SAMPLE_RATE });
     buffer.copyToChannel(new Float32Array(game.memory.buffer, pointer, AUDIO_CHUNK), 0);
     const source = new AudioBufferSourceNode(audio, { buffer });
-    source.connect(volume);
+    source.connect(audio.destination);
     source.start(queuedUntil / SAMPLE_RATE);
     queuedUntil += AUDIO_CHUNK;
   }
@@ -249,40 +226,38 @@ function present(game, scene, layers, scale, blend) {
 
 // MARK: Saving
 
-const SAVE = "emberwick-save";
-/** The look that was chosen last. It belongs to the player and not to the journey, so a new game keeps it. */
-const LOOK = "emberwick-look";
+/** Where the browser keeps a file of the game, such as "save.txt". */
+const placeOf = (name) => `emberwick-${name.replace(/\.txt$/, "")}`;
 
-function readLook() {
-  try { return localStorage.getItem(LOOK); } catch { return null; }
-}
-
-function writeLook(game) {
-  try { localStorage.setItem(LOOK, game.lowPoly() ? "3d" : "pixels"); } catch { /* Then it starts as pixel art again. */ }
-}
-
-function readSave() {
-  try { return localStorage.getItem(SAVE) ?? ""; } catch { return ""; }
+function giveFiles(game) {
+  for (let i = 0; i < game.fileCount(); i++) {
+    let text = "";
+    try { text = localStorage.getItem(placeOf(textAt(game, game.fileName(i)))) ?? ""; } catch { /* Then there is nothing. */ }
+    game.giveFile(giveText(game, text));
+  }
 }
 
 /** Some browsers refuse, such as in private windows. */
 function canSave() {
   try {
-    localStorage.setItem(`${SAVE}-test`, "1");
-    localStorage.removeItem(`${SAVE}-test`);
+    localStorage.setItem("emberwick-save-test", "1");
+    localStorage.removeItem("emberwick-save-test");
     return true;
   } catch { return false; }
 }
 
-function writeSave(game, now) {
-  const text = textAt(game, game.save(now ? 1 : 0));
-  if (!text) return;
-  try {
-    localStorage.setItem(SAVE, text);
-    game.savesItself(1);
-  } catch (error) {
-    console.warn("Cannot save the game.", error);
-    game.savesItself(0);
+function keepFiles(game, now) {
+  for (let i = game.takeFile(now ? 1 : 0); i >= 0; i = game.takeFile(0)) {
+    const text = textAt(game, game.fileText());
+    try {
+      const place = placeOf(textAt(game, game.fileName(i)));
+      if (text) localStorage.setItem(place, text);
+      else localStorage.removeItem(place);
+      game.keptFile(1);
+    } catch (error) {
+      console.warn("Cannot save the game.", error);
+      game.keptFile(0);
+    }
   }
 }
 
@@ -312,40 +287,32 @@ try {
   const problems = [];
   const game = await load(await readThemes(options.get("theme")), problems);
   for (const p of problems) console.warn(`Theme: ${p}`);
-  const seed = Number.parseInt(options.get("seed") ?? "", 10);
+  const seed = Number.parseInt(options.get("seed") ?? "", 10), chosen = Number.isFinite(seed);
   const size = Number.parseInt(options.get("size") ?? "", 10) || 0;
   const demo = options.has("demo");
-  const startNew = () => game.start(Number.isFinite(seed) ? seed : 1 + Math.floor(Math.random() * 999_999), size, demo ? 1 : 0);
   /** Why there is only pixel art, if that is so. */
   let no3D = "";
+  giveFiles(game);
+  game.start(chosen ? seed : 1 + Math.floor(Math.random() * 999_999), chosen ? 1 : 0, size, demo ? 1 : 0, options.has("cheats") ? 1 : 0, firstControls);
   // The autopilot's journeys are not worth keeping, and must not replace the player's.
-  const saved = demo ? "" : readSave();
-  if (!saved || !game.resume(giveText(game, saved))) startNew();
-  if (options.has("cheats")) game.allowCheats();
-  game.savesItself(!demo && canSave() ? 1 : 0);
-  game.offerLooks(options.has("3d") || !demo && readLook() === "3d" ? 1 : 0);
+  game.keptFile(!demo && canSave() ? 1 : 0);
+  game.fillsScreen(document.fullscreenEnabled ? 1 : 0);
+  game.offerLooks(options.has("3d") ? 1 : 0);
   message.hidden = true;
 
-  if (options.has("cheats")) {
-    addEventListener("keydown", (e) => {
-      const digit = /^Digit(\d)$/.exec(e.code);
-      if (digit && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) game.cheat(Number(digit[1]));
-    });
-  }
-
   // Closing the tab or switching to another app may be the last that is heard of the player.
-  document.addEventListener("visibilitychange", () => { if (!demo && document.hidden) writeSave(game, true); });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) keepFiles(game, true); });
 
   let layers, scale, fitted = "", scene, shown = 0;
-  touch = openTouch(document.getElementById("touch"), (x, y) => {
+  /** From a place on the page to a pixel of the game. */
+  const pixelAt = (x, y) => {
     const r = canvas.getBoundingClientRect(), pixel = r.width * scale / canvas.width;
-    const button = game.tap(Math.floor((x - r.x) / pixel), Math.floor((y - r.y) / pixel));
-    if (button < 0) swaps = !swaps;
-    else tapped |= button;
-  }, (name) => {
-    if (name === "look") swaps = !swaps;
-    else if (name === "full") say("To fill the screen, tap Share and then Add to Home Screen, and open the game from there. It keeps its own journey, so this one stays here.");
-    else tapped |= TOUCH_BUTTONS[name];
+    return [Math.floor((x - r.x) / pixel), Math.floor((y - r.y) / pixel)];
+  };
+  const touch = openTouch(document.getElementById("touch"), (x, y) => game.tap(...pixelAt(x, y)), (name) => {
+    if (name === "look") game.tapLook();
+    else if (name === "full") say("To fill the screen, tap Share and then Add to Home Screen, and open the game from there. It keeps its own journeys, so these stay here.");
+    else game.tapButton(TOUCH_BUTTONS[name]);
   });
   const startScene = () => {
     try {
@@ -357,6 +324,30 @@ try {
       console.warn(`No low-poly 3D: ${no3D}`);
     }
   };
+  const fillScreen = () => {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else document.documentElement.requestFullscreen?.().catch(() => {});
+  };
+  /** The triangles did not work so far, but may by now, such as after the graphics card was reset. */
+  const try3D = () => {
+    startScene();
+    if (scene) {
+      game.offerLowPoly();
+      hush();
+    } else say(`Low-poly 3D does not work here: ${no3D}.`);
+  };
+  const LOOK = 1, FULLSCREEN = 2;
+  const act = () => {
+    for (let r = game.takeRequest(); r; r = game.takeRequest()) {
+      if (r === LOOK) try3D();
+      else if (r === FULLSCREEN) fillScreen();
+    }
+  };
+  listen(game, act);
+  // Fingers have `touch`.
+  addEventListener("pointermove", (e) => { if (e.pointerType !== "touch" && game.takesClicks()) game.point(...pixelAt(e.clientX, e.clientY)); });
+  addEventListener("pointerdown", (e) => { if (e.pointerType !== "touch" && e.button === 0 && game.takesClicks()) game.tap(...pixelAt(e.clientX, e.clientY)); });
+
   let last = performance.now(), accumulator = STEP;
   const frame = (now) => {
     try {
@@ -367,18 +358,13 @@ try {
       let stepped = false;
       while (accumulator >= STEP) {
         accumulator -= STEP;
-        const input = readInput();
-        game.useControls(controls);
-        game.step(...input);
+        readPads(game);
+        readThumbs(game, touch);
+        game.step();
         stepped = true;
-        if (game.wantsNewGame()) {
-          startNew();
-          if (options.has("cheats")) game.allowCheats();
-          game.begin();
-          fitted = "";
-        }
       }
-      if (!demo) writeSave(game, false);
+      act();
+      keepFiles(game, false);
       pumpAudio(game);
       const size = windowSize();
       const resized = fitted !== size.join();
@@ -389,26 +375,13 @@ try {
         fitCanvas(layers, scale);
         keepClear(game, scale);
       }
-      if (swaps) {
-        if (no3D) {
-          // It may work by now, such as after the graphics card was reset.
-          startScene();
-          if (scene) {
-            game.offerLooks(1);
-            hush();
-          } else say(`Low-poly 3D does not work here: ${no3D}.`);
-        } else game.changeLook();
-        // Where there is only pixel art, the choice made before stays as it was.
-        if (!demo && !no3D) writeLook(game);
-      }
-      swaps = false;
       if (game.looks() & TRIANGLES) {
         if (!scene) startScene();
         else if (!scene.works()) {
           scene = undefined;
           no3D = "the browser has stopped it";
           console.warn(`No low-poly 3D: ${no3D}`);
-          if (game.lowPoly()) say(`The browser has stopped low-poly 3D. ${["Press V", "Press RB", "Tap the half circle"][controls]} to try again.`);
+          if (game.lowPoly()) say("The browser has stopped low-poly 3D. Change the look again to try once more.");
         }
         // There is still the pixel art.
         if (!scene) {
@@ -424,7 +397,7 @@ try {
       shown = looks;
       present(game, scene, layers, scale, accumulator / STEP);
       const needs = game.touchState();
-      touch.show(controls === TOUCH && !demo, { playing: needs & 1, target: needs & 2, potions: needs & 4 }, canvas.getBoundingClientRect().width * scale / canvas.width);
+      touch.show(game.uses() === TOUCH && !demo, { playing: needs & 1, target: needs & 2, potions: needs & 4 }, canvas.getBoundingClientRect().width * scale / canvas.width);
       requestAnimationFrame(frame);
     } catch (error) {
       fail(error);

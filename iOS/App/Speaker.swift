@@ -8,7 +8,6 @@ final class Speaker {
     private let engine = AVAudioEngine()
     private let player = AVAudioPlayerNode()
     private let format = AVAudioFormat(standardFormatWithSampleRate: Double(Synth.sampleRate), channels: 1)!
-    private var synth = Synth()
     /// Up to where there is sound, in samples since the player started.
     private var queuedUntil = 0
     private var wanted = false
@@ -52,7 +51,7 @@ final class Speaker {
         engine.stop()
     }
 
-    func pump(_ sounds: [Sound], mood: Mood) {
+    func pump(_ session: Session) {
         guard wanted else { return }
         guard engine.isRunning else {
             patience -= 1
@@ -69,8 +68,7 @@ final class Speaker {
             queuedUntil = now + Synth.sampleRate / 50
             fadeIn(seconds: 0.8)
         }
-        synth.setMood(mood)
-        for s in sounds { synth.trigger(s) }
+        session.collectSounds()
         // After a stall, pick up from a little after now instead of rushing to catch up, and without a click.
         if queuedUntil < now {
             queuedUntil = now + Synth.sampleRate / 50
@@ -79,7 +77,7 @@ final class Speaker {
         let need = now + Self.lead - queuedUntil
         // Not a tiny piece for every frame.
         guard need >= 256, let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(need)), let out = buffer.floatChannelData else { return }
-        let samples = synth.render(need)
+        let samples = session.synth.render(need)
         for i in 0..<need {
             out[0][i] = samples[i] * gain
             gain = min(1, gain + rise)

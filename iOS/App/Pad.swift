@@ -1,29 +1,34 @@
 import EmberwickCore
 import GameController
 
-/// A gamepad, with the same buttons as on a Mac.
+/// The gamepads, with the same buttons as on a Mac. What they do is up to the player; see `Bindings`.
 @MainActor
-final class Pad {
-    private var before: Buttons = []
-    private var lookBefore = false
+final class Pads {
+    /// A gamepad keeps its place in here, which is its number, for as long as it is there.
+    private var places: [GCController?] = []
 
-    /// `used` says whether the player touched it just now.
-    func read() -> (move: Vec2, held: Buttons, changesLook: Bool, used: Bool) {
-        guard let pad = GCController.controllers().lazy.compactMap({ $0.extendedGamepad }).first else {
-            before = []
-            lookBefore = false
-            return (.zero, [], false, false)
+    func read(into session: Session) {
+        let here = GCController.controllers().filter { $0.extendedGamepad != nil }
+        for k in places.indices {
+            guard let c = places[k], !here.contains(where: { $0 === c }) else { continue }
+            places[k] = nil
+            session.remove(pad: k)
         }
-        var held: Buttons = []
-        let buttons: [(GCControllerButtonInput?, Buttons)] = [
-            (pad.buttonX, .attack), (pad.buttonB, .roll), (pad.buttonA, .interact), (pad.buttonY, .drink), (pad.buttonOptions, .map), (pad.buttonMenu, .pause),
-        ]
-        for (button, meaning) in buttons where button?.isPressed == true { held.insert(meaning) }
-        // Up is positive here, and down is in the game.
-        let stick = Vec2(pad.leftThumbstick.xAxis.value, -pad.leftThumbstick.yAxis.value), cross = Vec2(pad.dpad.xAxis.value, -pad.dpad.yAxis.value)
-        let move = cross.length > 0.25 ? cross : stick.length > 0.25 ? stick : .zero
-        let look = pad.rightShoulder.isPressed
-        defer { (before, lookBefore) = (held, look) }
-        return (move, held, look && !lookBefore, move != .zero || !held.subtracting(before).isEmpty || look && !lookBefore)
+        for c in here where !places.contains(where: { $0 === c }) {
+            if let free = places.firstIndex(where: { $0 == nil }) { places[free] = c } else { places.append(c) }
+        }
+        for (k, c) in places.enumerated() {
+            guard let pad = c?.extendedGamepad else { continue }
+            let buttons: [(GCControllerButtonInput?, PadButton)] = [
+                (pad.buttonA, .a), (pad.buttonB, .b), (pad.buttonX, .x), (pad.buttonY, .y), (pad.buttonOptions, .back), (pad.buttonMenu, .start),
+                (pad.leftShoulder, .leftShoulder), (pad.rightShoulder, .rightShoulder), (pad.leftTrigger, .leftTrigger), (pad.rightTrigger, .rightTrigger),
+                (pad.leftThumbstickButton, .leftStick), (pad.rightThumbstickButton, .rightStick),
+                (pad.dpad.up, .up), (pad.dpad.down, .down), (pad.dpad.left, .left), (pad.dpad.right, .right),
+            ]
+            var down: UInt32 = 0
+            for (button, name) in buttons where button?.isPressed == true { down |= 1 << UInt32(name.rawValue) }
+            // Up is positive here, and down is in the game.
+            session.update(pad: k, buttons: down, stick: Vec2(pad.leftThumbstick.xAxis.value, -pad.leftThumbstick.yAxis.value))
+        }
     }
 }

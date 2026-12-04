@@ -6,13 +6,12 @@
  * @param hour 0 morning, 1 noon, 2 evening, 3 night
  */
 export function drawScene(game, place, hour) {
-  const CONFIRM = 32, TIME = 9;
-  game.start(3, 112, 0);
+  const TIME = 9;
+  game.start(3, 1, 112, 0, 0, 0);
   game.fit(768, 432);
-  const wait = (steps) => { for (let i = 0; i < steps; i++) game.step(0, 0, 0); };
-  // The title screen, where it is always nightfall, takes no keys at first.
-  wait(30);
-  game.step(0, 0, CONFIRM);
+  const wait = (steps) => { for (let i = 0; i < steps; i++) game.step(); };
+  wait(1);
+  game.begin();
   wait(1);
   // A game starts in the village.
   if (place !== 1) game.cheat(place);

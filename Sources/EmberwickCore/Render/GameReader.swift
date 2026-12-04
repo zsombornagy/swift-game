@@ -3,6 +3,8 @@
 /// brightly a lamp burns at this hour, is worked out here, so that they agree.
 protocol GameReader: AnyObject {
     var game: Game { get }
+    /// What the texts call the keys. It is not the game's business.
+    var keys: KeyNames { get }
 }
 
 extension GameReader {
@@ -35,17 +37,7 @@ extension GameReader {
     var droppedCoins: Int { game.droppedCoins }
     var chestCount: Int { game.chestCount }
     var hasSave: Bool { game.hasSave }
-    var titleMenu: Game.TitleMenu { game.titleMenu }
     var seed: UInt64 { game.seed }
-    var showsQuitKey: Bool { game.showsQuitKey }
-    var showsCheats: Bool { game.showsCheats }
-    var keys: KeyNames {
-        switch game.controls {
-        case .keyboard: .keyboard
-        case .pad: .pad
-        case .touch: .touch
-        }
-    }
     var activeShrine: Int? { game.activeShrine }
     var wave: Int { game.wave }
     var waveDelay: Int { game.waveDelay }
@@ -169,7 +161,7 @@ extension GameReader {
 
     /// A key of the keyboard, or a round button, seen a little from above. It is 13 pixels high, and 11 wide with one letter.
     func key(_ c: inout Canvas, _ name: String, _ x: Int, _ y: Int) {
-        let w = keyWidth(name), round = game.controls != .keyboard
+        let w = keyWidth(name), round = keys.kind != .keyboard
         func cap(_ x: Int, _ y: Int, _ w: Int, _ h: Int, _ color: UInt8) {
             guard round else { return Self.box(&c, x, y, w, h, color) }
             for k in 0..<h {
@@ -186,7 +178,7 @@ extension GameReader {
 
     /// It glows, so it can be read at night.
     private func sign(_ label: String) -> Sprite {
-        let keyed = !keys.talk.isEmpty, w = Font.width(label) + (keyed ? 25 : 14), h = 17
+        let keyed = !keys.talk.isEmpty, cap = keyWidth(keys.talk), w = Font.width(label) + (keyed ? cap + 14 : 14), h = 17
         let x = 0, y = 0
         var canvas = Canvas(width: w, height: h + 3)
         let rim = Pal.index("t"), face = Pal.index("k"), middle = x + w / 2
@@ -201,7 +193,7 @@ extension GameReader {
                 if k < 2 { c.rect(middle - 2 + k, y + h - 3 + k, 5 - 2 * k, 1, face) }
             }
             if keyed { key(&c, keys.talk, x + 4, y + 2) }
-            c.text(label, x + (keyed ? 19 : 7), y + 5, Pal.ramp("WWWJJT"), outline: nil)
+            c.text(label, x + (keyed ? cap + 8 : 7), y + 5, Pal.ramp("WWWJJT"), outline: nil)
         }
         return Sprite(width: canvas.width, height: canvas.height, pixels: canvas.pixels)
     }

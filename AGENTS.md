@@ -10,6 +10,8 @@ to get wrong and what no test or compiler would tell you.
 - `EmberwickCore` never imports Foundation or SDL. It also compiles to WebAssembly with Embedded Swift, which lacks some
   language features, and where `Int` has 32 bits: `Int(someUInt32)` can stop the game there and never does on a desktop.
 - The same seed and input must always give the same game. Drawing and saving must never change the simulation or use `Game.rng`.
+- The simulation learns about the outside only through `Input`, and cheats. Menus, settings, devices and save slots belong to `Session`,
+  which all platforms share. Do not give `Game` anything that only one player or one screen has, such as the names of keys.
 - Nothing that runs every frame may loop over the whole map.
 - Saves and themes come from outside. Whatever is in one, the game must not crash. Keep old saves readable: add lines, and do
   not change what existing ones mean.
@@ -40,6 +42,8 @@ to get wrong and what no test or compiler would tell you.
 - Some things exist twice and have to change together: 3D passes and vertex fields in `Graphics.swift` and `docs/lowpoly.js`,
   the touch
   controls in `docs/touch.js` and `iOS/App/TouchControls.swift`, and the theme format in `Theme.swift`, `Tracker.swift`, `docs/theme.js` and `docs/themes/README.md`.
+- A new key or button is an `Action` in `Bindings.swift`, never a key code in a platform. Never change the names that `Settings` writes.
+  Texts get the names of keys from `KeyNames`, and what people say has '@' for the one to drink with.
 - A seed does not have to keep its island from one version to the next, so change the generator freely.
 - Browsers on Windows translate the shaders to Direct3D, which refuses things that work everywhere else. Keep to what
   other WebGL 2 games do, above all in vertex shaders, and say that it was not tried there.

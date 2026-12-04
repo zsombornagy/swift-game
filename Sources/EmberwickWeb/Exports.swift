@@ -5,18 +5,12 @@ import EmberwickCore
 // thread, which is what makes the `nonisolated(unsafe)` state below safe.
 
 /// One running game, plus buffers whose addresses never change.
-private final class Session {
-    nonisolated(unsafe) static var current = Session(Game(seed: 7), demo: false)
-
-    let game: Game
-    let view: PixelRenderer
-    /// Made when it is first wanted.
-    var world: LowPolyRenderer?
-    var uploads: [(slot: Int, vertices: [Vertex])] = []
-    var draws: [Int32] = []
-    let demo: Bool
-    var autopilot = Autopilot()
-    var synth = Synth()
+private enum Page {
+    nonisolated(unsafe) static var session = Session(Session.Options(seed: 7))
+    nonisolated(unsafe) static var uploads: [(slot: Int, vertices: [Vertex])] = []
+    nonisolated(unsafe) static var draws: [Int32] = []
+    /// What the page has kept, until `start` takes it.
+    nonisolated(unsafe) static var files: [[UInt8]] = []
 
     static let maxSamples = 4096
     nonisolated(unsafe) static let samples = UnsafeMutablePointer<Float>.allocate(capacity: maxSamples)
@@ -25,16 +19,9 @@ private final class Session {
     /// Back, player and front layers, then the interface, as RGBA bytes.
     nonisolated(unsafe) static let pixels = UnsafeMutablePointer<UInt32>.allocate(capacity: maxLayer * 3 + Game.maxWidth * Game.maxHeight)
 
-    init(_ game: Game, demo: Bool) {
-        self.game = game
-        view = PixelRenderer(game)
-        game.showsQuitKey = false
-        self.demo = demo
-    }
-
-    func export() {
-        var out = Self.pixels
-        for layer in [view.layers.back, view.layers.player, view.layers.front, view.layers.ui] {
+    static func export(_ layers: [[UInt32]]) {
+        var out = pixels
+        for layer in layers {
             layer.withUnsafeBufferPointer { src in
                 // Canvas wants red and blue the other way round from SDL.
                 for i in 0..<src.count {
@@ -47,105 +34,140 @@ private final class Session {
     }
 }
 
-/// `size` is the width of the map in tiles, or 0 for the usual one.
+// MARK: - The session
+
+/// Starts over, with the files that were given before. `seed` is for the first new island, and with `same` for all of them.
+/// `size` is the width of new islands in tiles, or 0 for the usual one. `uses` is what the player has: 0 for the keyboard, 1 for a
+/// gamepad, 2 for the screen.
 @_expose(wasm, "start") @_cdecl("start")
-func start(seed: UInt32, size: Int32, demo: Int32) {
-    let old = Session.current.view.interface
-    Session.current = Session(Game(seed: UInt64(seed), size: size > 0 ? Int(size) : nil), demo: demo != 0)
-    Session.current.view.interface.carryOn(from: old)
+func start(seed: UInt32, same: Int32, size: Int32, demo: Int32, cheats: Int32, uses: Int32) {
+    var o = Session.Options(seed: UInt64(seed))
+    o.sameSeed = same != 0
+    o.size = size > 0 ? Int(size) : nil
+    o.demo = demo != 0
+    o.cheats = cheats != 0
+    Page.session = Session(o, files: Page.files, uses: Controls.Kind(rawValue: uses) ?? .keyboard)
+    Page.session.abilities.isPage = true
+    Page.session.abilities.hasKeyboard = true
+    Page.files = []
+}
+/// Straight into a journey, without the menu.
+@_expose(wasm, "begin") @_cdecl("begin") func begin() { Page.session.begin() }
+/// Whether the page can fill the screen when it is asked to.
+@_expose(wasm, "fillsScreen") @_cdecl("fillsScreen") func fillsScreen(_ yes: Int32) { Page.session.abilities.fillsScreen = yes != 0 }
+
+/// Advances one sixtieth of a second.
+@_expose(wasm, "step") @_cdecl("step") func step() { Page.session.step() }
+
+/// What only the page can do: 1 to try the triangles again, 2 to fill the screen or stop it, and 0 for nothing more.
+@_expose(wasm, "takeRequest") @_cdecl("takeRequest") func takeRequest() -> Int32 { Page.session.takeRequest()?.rawValue ?? 0 }
+
+// MARK: - Keys, gamepads and fingers
+
+/// `code` is the number of the key in USB. Returns whether the game has a use for it.
+@_expose(wasm, "pressKey") @_cdecl("pressKey") func pressKey(_ code: Int32) -> Int32 { Page.session.press(key: UInt8(truncatingIfNeeded: code)) ? 1 : 0 }
+@_expose(wasm, "releaseKey") @_cdecl("releaseKey") func releaseKey(_ code: Int32) { Page.session.release(key: UInt8(truncatingIfNeeded: code)) }
+@_expose(wasm, "releaseKeys") @_cdecl("releaseKeys") func releaseKeys() { Page.session.releaseKeys() }
+/// What is printed on a key, as a character of Unicode.
+@_expose(wasm, "labelKey") @_cdecl("labelKey")
+func labelKey(_ code: Int32, _ character: Int32) { Page.session.label(key: UInt8(truncatingIfNeeded: code), UInt32(truncatingIfNeeded: character)) }
+/// How a gamepad is now. A bit of `buttons` is a `PadButton`.
+@_expose(wasm, "pad") @_cdecl("pad")
+func pad(_ id: Int32, buttons: Int32, x: Float, y: Float) { Page.session.update(pad: Int(id), buttons: UInt32(bitPattern: buttons), stick: Vec2(x, y)) }
+@_expose(wasm, "removePad") @_cdecl("removePad") func removePad(_ id: Int32) { Page.session.remove(pad: Int(id)) }
+/// The thumbs on the screen, as they are now. `held` uses the raw values of `Buttons`.
+@_expose(wasm, "thumbs") @_cdecl("thumbs")
+func thumbs(x: Float, y: Float, held: Int32) { Page.session.update(thumbs: Input(move: Vec2(x, y), held: Buttons(rawValue: UInt16(truncatingIfNeeded: held)))) }
+@_expose(wasm, "touched") @_cdecl("touched") func touched() { Page.session.touched() }
+/// A button on the screen was tapped.
+@_expose(wasm, "tapButton") @_cdecl("tapButton") func tapButton(_ b: Int32) { Page.session.tap(Buttons(rawValue: UInt16(truncatingIfNeeded: b))) }
+@_expose(wasm, "tapLook") @_cdecl("tapLook") func tapLook() { Page.session.tapLook() }
+/// A finger or the mouse came down at this game pixel, where there are no buttons.
+@_expose(wasm, "tap") @_cdecl("tap") func tap(x: Int32, y: Int32) { Page.session.tap(x: Int(x), y: Int(y)) }
+@_expose(wasm, "point") @_cdecl("point") func point(x: Int32, y: Int32) { Page.session.point(x: Int(x), y: Int(y)) }
+/// Whether the mouse means something now.
+@_expose(wasm, "takesClicks") @_cdecl("takesClicks") func takesClicks() -> Int32 { Page.session.takesClicks ? 1 : 0 }
+/// What the player used last: 0 for the keyboard, 1 for a gamepad, 2 for the screen.
+@_expose(wasm, "uses") @_cdecl("uses") func uses() -> Int32 { Page.session.uses.rawValue }
+/// Which buttons a finger needs, added up: 1 while the player can act, 2 near something to use, 4 with a potion.
+@_expose(wasm, "touchState") @_cdecl("touchState")
+func touchState() -> Int32 {
+    let i = Page.session.view.interface
+    return (i.acts ? 1 : 0) + (i.canUse ? 2 : 0) + (i.hasPotion ? 4 : 0)
 }
 
-/// Advances one sixtieth of a second. `held` uses the raw values of `Buttons`.
-@_expose(wasm, "step") @_cdecl("step")
-func step(moveX: Float, moveY: Float, held: Int32) {
-    let s = Session.current
-    let input = s.demo ? s.autopilot.input(for: s.game)
-        : Input(move: Vec2(moveX, moveY), held: Buttons(rawValue: UInt16(truncatingIfNeeded: held)))
-    s.game.update(input)
-    s.world?.step()
-    s.view.interface.looks.step(s.game.phase)
-}
+// MARK: - Drawing
 
 @_expose(wasm, "render") @_cdecl("render")
 func render() -> UnsafeMutablePointer<UInt32> {
-    Session.current.view.render()
-    Session.current.export()
-    return Session.pixels
+    let view = Page.session.view
+    view.render()
+    Page.export([view.layers.back, view.layers.player, view.layers.front, view.layers.ui])
+    return Page.pixels
 }
 
 // MARK: - The two looks
 
-/// The page can draw both, and starts with this one.
-@_expose(wasm, "offerLooks") @_cdecl("offerLooks")
-func offerLooks(lowPoly: Int32) { Session.current.view.interface.looks.offer(lowPoly: lowPoly != 0, Session.current.game.phase) }
+/// The page can draw both. `lowPoly` is 1 to start with that, and 0 for the look that was chosen last.
+@_expose(wasm, "offerLooks") @_cdecl("offerLooks") func offerLooks(lowPoly: Int32) { Page.session.offerLooks(lowPoly: lowPoly != 0 ? true : nil) }
+/// After a request: the page can draw triangles after all.
+@_expose(wasm, "offerLowPoly") @_cdecl("offerLowPoly") func offerLowPoly() { Page.session.offerLowPoly() }
 /// The page cannot draw triangles, or not any more.
-@_expose(wasm, "onlyPixels") @_cdecl("onlyPixels") func onlyPixels() { Session.current.view.interface.looks.onlyPixels() }
-@_expose(wasm, "changeLook") @_cdecl("changeLook") func changeLook() { Session.current.view.interface.looks.change() }
+@_expose(wasm, "onlyPixels") @_cdecl("onlyPixels") func onlyPixels() { Page.session.view.interface.looks.onlyPixels() }
 /// Which one is chosen: 1 for low poly.
-@_expose(wasm, "lowPoly") @_cdecl("lowPoly") func lowPoly() -> Int32 { Session.current.view.interface.looks.lowPoly ? 1 : 0 }
+@_expose(wasm, "lowPoly") @_cdecl("lowPoly") func lowPoly() -> Int32 { Page.session.view.interface.looks.lowPoly ? 1 : 0 }
 /// What to draw: 1 for the pixel art, 2 for the triangles, 3 for both, with the seam between them.
 @_expose(wasm, "looks") @_cdecl("looks")
 func looks() -> Int32 {
-    let shows = Session.current.view.interface.looks.shows
+    let shows = Page.session.view.interface.looks.shows
     return (shows.pixels ? 1 : 0) + (shows.triangles ? 2 : 0)
 }
 /// Where the pixel art ends, in game pixels.
-@_expose(wasm, "seamTop") @_cdecl("seamTop") func seamTop() -> Int32 { Int32(Session.current.view.interface.seam.top) }
-@_expose(wasm, "seamBottom") @_cdecl("seamBottom") func seamBottom() -> Int32 { Int32(Session.current.view.interface.seam.bottom) }
+@_expose(wasm, "seamTop") @_cdecl("seamTop") func seamTop() -> Int32 { Int32(Page.session.view.interface.seam.top) }
+@_expose(wasm, "seamBottom") @_cdecl("seamBottom") func seamBottom() -> Int32 { Int32(Page.session.view.interface.seam.bottom) }
 
 // MARK: - Low poly
 
 /// Gets the world of triangles ready. Returns 1 if it is a new one, and whatever was kept for the old one can go.
-@_expose(wasm, "openScene") @_cdecl("openScene")
-func openScene() -> Int32 {
-    let s = Session.current
-    guard s.world == nil else { return 0 }
-    s.world = LowPolyRenderer(s.game)
-    return 1
-}
+@_expose(wasm, "openScene") @_cdecl("openScene") func openScene() -> Int32 { Page.session.openWorld() ? 1 : 0 }
 
 /// Whoever kept the triangles has lost them.
-@_expose(wasm, "closeScene") @_cdecl("closeScene") func closeScene() { Session.current.world = nil }
+@_expose(wasm, "closeScene") @_cdecl("closeScene") func closeScene() { Page.session.closeWorld() }
 
 /// Only the interface, as RGBA bytes.
 @_expose(wasm, "renderInterface") @_cdecl("renderInterface")
 func renderInterface() -> UnsafeMutablePointer<UInt32> {
-    let view = Session.current.view
+    let view = Page.session.view
     view.renderInterface()
-    view.layers.ui.withUnsafeBufferPointer { src in
-        for i in 0..<src.count {
-            let c = src[i]
-            Session.pixels[i] = (c & 0xFF00_FF00) | (c >> 16 & 0xFF) | (c & 0xFF) << 16
-        }
-    }
-    return Session.pixels
+    Page.export([view.layers.ui])
+    return Page.pixels
 }
 
 /// Puts a frame together. What to do with it is in the functions below, until the next call.
 @_expose(wasm, "sceneFrame") @_cdecl("sceneFrame")
 func sceneFrame(blend: Float, width: Int32, height: Int32, zoom: Int32) {
-    let s = Session.current
+    let s = Page.session
     guard let world = s.world else { return }
     world.frame(blend: blend, width: Int(width), height: Int(height), zoom: Int(zoom), dim: s.view.interface.worldDim)
-    s.uploads = world.takeUploads()
-    s.draws.removeAll(keepingCapacity: true)
-    for d in world.draws { s.draws += [d.pass.rawValue, Int32(d.slot), Int32(d.first), Int32(d.count)] }
+    Page.uploads = world.takeUploads()
+    Page.draws.removeAll(keepingCapacity: true)
+    for d in world.draws { Page.draws += [d.pass.rawValue, Int32(d.slot), Int32(d.first), Int32(d.count)] }
 }
 
-@_expose(wasm, "uploadCount") @_cdecl("uploadCount") func uploadCount() -> Int32 { Int32(Session.current.uploads.count) }
-@_expose(wasm, "uploadSlot") @_cdecl("uploadSlot") func uploadSlot(_ i: Int32) -> Int32 { Int32(Session.current.uploads[Int(i)].slot) }
+@_expose(wasm, "uploadCount") @_cdecl("uploadCount") func uploadCount() -> Int32 { Int32(Page.uploads.count) }
+@_expose(wasm, "uploadSlot") @_cdecl("uploadSlot") func uploadSlot(_ i: Int32) -> Int32 { Int32(Page.uploads[Int(i)].slot) }
 @_expose(wasm, "uploadBytes") @_cdecl("uploadBytes")
-func uploadBytes(_ i: Int32) -> Int32 { Int32(Session.current.uploads[Int(i)].vertices.count * MemoryLayout<Vertex>.stride) }
+func uploadBytes(_ i: Int32) -> Int32 { Int32(Page.uploads[Int(i)].vertices.count * MemoryLayout<Vertex>.stride) }
 // Nothing touches these arrays before the page has read them, so the pointers stay good for that long.
 @_expose(wasm, "uploadData") @_cdecl("uploadData")
-func uploadData(_ i: Int32) -> UnsafeRawPointer? { Session.current.uploads[Int(i)].vertices.withUnsafeBytes { $0.baseAddress } }
+func uploadData(_ i: Int32) -> UnsafeRawPointer? { Page.uploads[Int(i)].vertices.withUnsafeBytes { $0.baseAddress } }
 /// Four numbers for each: pass, slot, first vertex and how many.
-@_expose(wasm, "drawCount") @_cdecl("drawCount") func drawCount() -> Int32 { Int32(Session.current.draws.count / 4) }
+@_expose(wasm, "drawCount") @_cdecl("drawCount") func drawCount() -> Int32 { Int32(Page.draws.count / 4) }
 @_expose(wasm, "drawData") @_cdecl("drawData")
-func drawData() -> UnsafeRawPointer? { Session.current.draws.withUnsafeBytes { $0.baseAddress } }
+func drawData() -> UnsafeRawPointer? { Page.draws.withUnsafeBytes { $0.baseAddress } }
 @_expose(wasm, "uniformCount") @_cdecl("uniformCount") func uniformCount() -> Int32 { Int32(Shaders.uniformCount * 4) }
 @_expose(wasm, "uniformData") @_cdecl("uniformData")
-func uniformData() -> UnsafeRawPointer? { Session.current.world?.uniforms.withUnsafeBytes { $0.baseAddress } }
+func uniformData() -> UnsafeRawPointer? { Page.session.world?.uniforms.withUnsafeBytes { $0.baseAddress } }
 @_expose(wasm, "shadowSize") @_cdecl("shadowSize") func shadowSize() -> Int32 { Int32(LowPolyRenderer.shadowSize) }
 
 /// 0 and 1 are the two shaders for shadows, 2 and 3 those for everything else, and 4 takes the place of 3 for what may turn to glass.
@@ -156,70 +178,50 @@ func shaderText(_ i: Int32) -> UnsafeMutablePointer<UInt8> {
 
 // MARK: - Cheats and measuring
 
-@_expose(wasm, "allowCheats") @_cdecl("allowCheats")
-func allowCheats() { Session.current.game.showsCheats = true }
-/// What the player touched last: 0 for the keyboard, 1 for a gamepad, 2 for the screen.
-@_expose(wasm, "useControls") @_cdecl("useControls") func useControls(_ kind: Int32) { Session.current.game.controls = Game.Controls(rawValue: kind) ?? .keyboard }
 /// How much of the view is hidden at its edges, in game pixels.
 @_expose(wasm, "keepClear") @_cdecl("keepClear")
-func keepClear(left: Int32, right: Int32, top: Int32) { Session.current.view.interface.hidden = (Int(left), Int(right), Int(top)) }
-/// Which buttons a finger needs, added up: 1 while the player can act, 2 near something to use, 4 with a potion.
-@_expose(wasm, "touchState") @_cdecl("touchState")
-func touchState() -> Int32 {
-    let i = Session.current.view.interface
-    return (i.acts ? 1 : 0) + (i.canUse ? 2 : 0) + (i.hasPotion ? 4 : 0)
-}
-/// A finger came down at this game pixel, where there are no buttons. Returns the raw value of `Buttons`, or -1 to change the look.
-@_expose(wasm, "tap") @_cdecl("tap")
-func tap(x: Int32, y: Int32) -> Int32 {
-    switch Session.current.view.interface.tap(Int(x), Int(y)) {
-    case .press(let b): Int32(b.rawValue)
-    case .changeLook: -1
-    }
-}
+func keepClear(left: Int32, right: Int32, top: Int32) { Page.session.view.interface.hidden = (Int(left), Int(right), Int(top)) }
 
 /// `digit` is the raw value of a `Cheat`.
 @_expose(wasm, "cheat") @_cdecl("cheat")
 func cheat(digit: Int32) {
-    if let c = Cheat(rawValue: Int(digit)) { Session.current.game.cheat(c) }
+    if let c = Cheat(rawValue: Int(digit)) { Page.session.game.cheat(c) }
 }
 
 /// Once for every frame shown, with the time since the one before.
 @_expose(wasm, "countFrame") @_cdecl("countFrame")
-func countFrame(milliseconds: Float) { Session.current.view.interface.meter.add(milliseconds: milliseconds) }
+func countFrame(milliseconds: Float) { Page.session.view.interface.meter.add(milliseconds: milliseconds) }
 
 /// World x, world y, player x, player y, in screen pixels.
 @_expose(wasm, "offsets") @_cdecl("offsets")
 func offsets(blend: Float, scale: Int32) -> UnsafeMutablePointer<Float> {
-    let o = Session.current.view.placement(blend: blend, scale: Int(scale))
-    Session.offsets[0] = o.world.x
-    Session.offsets[1] = o.world.y
-    Session.offsets[2] = o.player.x
-    Session.offsets[3] = o.player.y
-    return Session.offsets
+    let o = Page.session.view.placement(blend: blend, scale: Int(scale))
+    Page.offsets[0] = o.world.x
+    Page.offsets[1] = o.world.y
+    Page.offsets[2] = o.player.x
+    Page.offsets[3] = o.player.y
+    return Page.offsets
 }
 
 /// Passes new sound effects to the synth. Called even while there is no audio,
 /// so that effects do not pile up and play all at once later.
-@_expose(wasm, "collectSounds") @_cdecl("collectSounds")
-func collectSounds(audible: Int32) {
-    let s = Session.current
-    s.synth.setMood(s.game.mood)
-    for sound in s.game.drainSounds() where audible != 0 { s.synth.trigger(sound) }
-}
+@_expose(wasm, "collectSounds") @_cdecl("collectSounds") func collectSounds(audible: Int32) { Page.session.collectSounds(audible: audible != 0) }
+/// Whether the player turned the sound off.
+@_expose(wasm, "muted") @_cdecl("muted") func muted() -> Int32 { Page.session.synth.muted ? 1 : 0 }
 
 @_expose(wasm, "audio") @_cdecl("audio")
 func audio(count: Int32) -> UnsafeMutablePointer<Float> {
-    let out = Session.current.synth.render(min(Int(count), Session.maxSamples))
-    Session.samples.update(from: out, count: out.count)
-    return Session.samples
+    let out = Page.session.synth.render(min(Int(count), Page.maxSamples))
+    Page.samples.update(from: out, count: out.count)
+    return Page.samples
 }
 
 /// Takes the window in screen pixels and returns how many of them a game pixel covers.
 /// Afterwards, the sizes below may have changed.
 @_expose(wasm, "fit") @_cdecl("fit")
 func fit(width: Int32, height: Int32) -> Int32 {
-    Int32(Session.current.view.fit(width: Int(width), height: Int(height)))
+    Page.session.fit(width: Int(width), height: Int(height))
+    return Int32(Page.session.scale)
 }
 
 // MARK: - The sprite page
@@ -263,10 +265,10 @@ func sprite(_ i: Int32, look: Int32, step: Int32) -> UnsafeMutablePointer<UInt32
 @_expose(wasm, "spriteWidth") @_cdecl("spriteWidth") func spriteWidth() -> Int32 { Int32(Gallery.size.width) }
 @_expose(wasm, "spriteHeight") @_cdecl("spriteHeight") func spriteHeight() -> Int32 { Int32(Gallery.size.height) }
 
-@_expose(wasm, "viewWidth") @_cdecl("viewWidth") func viewWidth() -> Int32 { Int32(Session.current.view.layers.width) }
-@_expose(wasm, "viewHeight") @_cdecl("viewHeight") func viewHeight() -> Int32 { Int32(Session.current.view.layers.height) }
-@_expose(wasm, "layerWidth") @_cdecl("layerWidth") func layerWidth() -> Int32 { Int32(Session.current.view.layers.layerWidth) }
-@_expose(wasm, "layerHeight") @_cdecl("layerHeight") func layerHeight() -> Int32 { Int32(Session.current.view.layers.layerHeight) }
+@_expose(wasm, "viewWidth") @_cdecl("viewWidth") func viewWidth() -> Int32 { Int32(Page.session.view.layers.width) }
+@_expose(wasm, "viewHeight") @_cdecl("viewHeight") func viewHeight() -> Int32 { Int32(Page.session.view.layers.height) }
+@_expose(wasm, "layerWidth") @_cdecl("layerWidth") func layerWidth() -> Int32 { Int32(Page.session.view.layers.layerWidth) }
+@_expose(wasm, "layerHeight") @_cdecl("layerHeight") func layerHeight() -> Int32 { Int32(Page.session.view.layers.layerHeight) }
 
 // MARK: - Themes
 
@@ -312,28 +314,26 @@ func useTheme(count: Int32) -> UnsafeMutablePointer<UInt8> {
 @_expose(wasm, "themeTemplate") @_cdecl("themeTemplate")
 func themeTemplate() -> UnsafeMutablePointer<UInt8> { Exchange.write(Theme.template()) }
 
-// MARK: - Saving
+// MARK: - Files
 
-/// Whether the page can keep the journey. The game only promises it if so.
-@_expose(wasm, "savesItself") @_cdecl("savesItself") func savesItself(_ yes: Int32) { Session.current.view.interface.savesItself = yes != 0 }
+/// What the page keeps between two visits. The names come from `Session.files`.
+@_expose(wasm, "fileCount") @_cdecl("fileCount") func fileCount() -> Int32 { Int32(Session.files.count) }
+@_expose(wasm, "fileName") @_cdecl("fileName") func fileName(_ i: Int32) -> UnsafeMutablePointer<UInt8> { Exchange.write(Array(Session.files[Int(i)].utf8)) }
 
-/// Instead of `start`, with a save in the text buffer. Returns 0 if it cannot be read.
-@_expose(wasm, "resume") @_cdecl("resume")
-func resume(count: Int32) -> Int32 {
-    guard let game = Game(saved: Exchange.read(count)) else { return 0 }
-    Session.current = Session(game, demo: false)
-    return 1
+/// Before `start`, one after the other: each file, from the text buffer. One that is missing is empty.
+@_expose(wasm, "giveFile") @_cdecl("giveFile") func giveFile(count: Int32) { Page.files.append(Exchange.read(count)) }
+
+/// Which file has to be kept now, or -1. Its text is where `fileText` says, and an empty one is not needed any more. `now` saves in any case.
+@_expose(wasm, "takeFile") @_cdecl("takeFile")
+func takeFile(now: Int32) -> Int32 {
+    if now != 0 { Page.session.saveNow() }
+    guard let (k, text) = Page.session.takeFile() else { return -1 }
+    _ = Exchange.write(text)
+    return Int32(k)
 }
-/// Whether the player gave up the saved journey. The page then calls `start` and `begin`.
-@_expose(wasm, "wantsNewGame") @_cdecl("wantsNewGame") func wantsNewGame() -> Int32 { Session.current.game.wantsNewGame ? 1 : 0 }
-@_expose(wasm, "begin") @_cdecl("begin") func begin() { Session.current.game.begin() }
-
-/// The journey as text if it is time to save it, or `now` in any case. Otherwise, the text is empty.
-@_expose(wasm, "save") @_cdecl("save")
-func save(now: Int32) -> UnsafeMutablePointer<UInt8> {
-    let game = Session.current.game
-    return Exchange.write(now != 0 ? game.save() : game.saveIfDue() ?? [])
-}
+@_expose(wasm, "fileText") @_cdecl("fileText") func fileText() -> UnsafeMutablePointer<UInt8> { Exchange.buffer }
+/// Whether the page can keep files. The game only promises it if so.
+@_expose(wasm, "keptFile") @_cdecl("keptFile") func keptFile(_ yes: Int32) { Page.session.kept(yes != 0) }
 
 // MARK: - The music page
 
@@ -354,7 +354,7 @@ func playNote(note: Int32, instrument: Int32) { Player.jukebox.audition(note: In
 
 @_expose(wasm, "songAudio") @_cdecl("songAudio")
 func songAudio(count: Int32) -> UnsafeMutablePointer<Float> {
-    let out = Player.jukebox.render(min(Int(count), Session.maxSamples))
-    Session.samples.update(from: out, count: out.count)
-    return Session.samples
+    let out = Player.jukebox.render(min(Int(count), Page.maxSamples))
+    Page.samples.update(from: out, count: out.count)
+    return Page.samples
 }

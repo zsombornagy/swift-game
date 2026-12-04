@@ -66,7 +66,8 @@ to get wrong and what no test or compiler would tell you.
 
 - After any change to the game, run `scripts/build-web.sh`, or the browser version in `docs/` goes stale. Then run
   `node --test Tests/studio.test.mjs`.
-- If the look changed, re-record the images in `docs/` and check that the README still describes the game.
+- If the look changed, re-record the images in `docs/` and check that the README still describes the game. `scripts/make-pictures.sh` takes those
+  in `docs/pictures`. Look at them afterwards: a fight may have gone another way. Numbers and claims in `docs/how-it-works.md` go stale too.
 - Commit after every finished step, without waiting to be asked, with the rebuilt browser version and images in the same
   commit. One step is one change that makes sense by itself. Say what changed and why. Do not push unless asked.
 

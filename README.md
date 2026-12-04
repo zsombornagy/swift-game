@@ -34,7 +34,7 @@ three embers from three shrines, and relight it before the Hollow King stops you
 | **Saves** | Three journeys that save themselves, survive new versions, and never wake you up in the middle of a fight. |
 | **Sound** | A synthesizer with 46 effects, and eleven songs that follow the land, the hour and the fight. |
 | **Tools** | A sprite editor and a music tracker in the browser, and themes that change the look and the songs. |
-| **Tests** | 128 of them, with a bot that plays whole games from the title to the ending. |
+| **Tests** | 130 of them, with a bot that plays whole games from the title to the ending. |
 
 **[How it works](docs/how-it-works.md)** goes through all of this with pictures. Here is the short version.
 
@@ -98,8 +98,8 @@ The map shows only what you have seen, and next to it how the journey has gone s
 
 ### A bot that finishes the game
 
-The whole game runs without a window, so it can be tested without one. A bot plays it from the title to the ending, with the buttons that a player has,
-though it knows the whole map from the start.
+The whole game runs without a window, so it can be tested without one. A bot plays it from the title to the ending, with the buttons that a player has.
+It knows only what its own map shows, so it has to find the shrines first.
 Other tests generate hundreds of islands, solve every puzzle, damage saves, and make sure that nothing flickers, blinks or lurches.
 [More about the tests](docs/how-it-works.md#tests-and-a-bot-that-finishes-the-game)
 

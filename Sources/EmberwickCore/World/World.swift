@@ -317,7 +317,7 @@ struct World: Sendable {
     }
 
     /// Breadth-first distances (in steps) from `start` over walkable tiles.
-    func distances(from start: Tile) -> Grid<Int32> {
+    func distances(from start: Tile, within known: Grid<Bool>? = nil) -> Grid<Int32> {
         var dist = Grid<Int32>(size: size, repeating: -1)
         guard contains(start) else { return dist }
         dist[start] = 0
@@ -327,7 +327,7 @@ struct World: Sendable {
             head += 1
             let d = dist[t]
             for q in t.neighbors {
-                guard contains(q), dist[q] < 0, !blocksWalk(q) else { continue }
+                guard contains(q), dist[q] < 0, !blocksWalk(q), known?[q] ?? true else { continue }
                 dist[q] = d + 1
                 queue.append(q)
             }

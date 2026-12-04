@@ -49,6 +49,39 @@ final class GameTests: XCTestCase {
         XCTAssertLessThan(large.potionPrice * 3, large.whetstonePrice)
     }
 
+    /// Whatever lies where it has not been must not make a difference to where it goes.
+    func testAutopilotKnowsOnlyWhatItHasSeen() {
+        let g = Game(seed: 5, size: smallIsland)
+        var bot = Autopilot(), compared = 0
+        while g.stats.shrines.count < 2 && g.tick < 60 * 60 * 20 {
+            g.update(bot.input(for: g))
+            _ = g.drainSounds()
+            guard g.phase == .playing, g.tick % 97 == 0 else { continue }
+            // Without memories, so that it has to make up its mind again.
+            var a = Autopilot(), b = Autopilot()
+            let before = a.input(for: g), world = g.world
+            world.ground.forEachTile { t in
+                guard !g.explored[t] else { return }
+                g.world.ground[t] = .water
+                g.world.propAt[t] = -1
+            }
+            let after = b.input(for: g)
+            g.world = world
+            XCTAssertEqual(before.move, after.move, "step \(g.tick)")
+            XCTAssertEqual(before.held, after.held, "step \(g.tick)")
+            compared += 1
+        }
+        XCTAssertEqual(g.stats.shrines.count, 2)
+        XCTAssertGreaterThan(compared, 50)
+    }
+
+    func testAutopilotOpensChestsOnItsWay() {
+        let g = Game(seed: 7)
+        var bot = Autopilot()
+        while g.stats.chests == 0 && g.tick < 60 * 60 * 20 { g.update(bot.input(for: g)); _ = g.drainSounds() }
+        XCTAssertGreaterThan(g.stats.chests, 0)
+    }
+
     /// It stands for a person, who does not react the moment a monster shows up.
     func testAutopilotTakesAMomentToNotice() {
         let g = started()

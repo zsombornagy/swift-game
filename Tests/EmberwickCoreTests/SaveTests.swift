@@ -32,7 +32,9 @@ final class SaveTests: XCTestCase {
         XCTAssertEqual(b.timeOfDay, a.timeOfDay, accuracy: 0.001)
         XCTAssertEqual(b.stats.shrines, a.stats.shrines)
         XCTAssertEqual([b.stats.ticks, b.stats.kills, b.stats.earned], [a.stats.ticks, a.stats.kills, a.stats.earned])
-        XCTAssertEqual(b.world.props.count { $0.kind == .chest && !$0.active }, 1)
+        let opened = { (g: Game) in g.world.props.indices.filter { g.world.props[$0].kind == .chest && !g.world.props[$0].active } }
+        XCTAssertEqual(opened(b), opened(a))
+        XCTAssertFalse(opened(a).isEmpty)
         XCTAssertTrue(b.pickups.contains { $0.kind == .purse(31) })
         // Saving must not wear anything down.
         XCTAssertEqual(b.save(), try XCTUnwrap(Game(saved: b.save()).map { g in g.begin(); return g.save() }))

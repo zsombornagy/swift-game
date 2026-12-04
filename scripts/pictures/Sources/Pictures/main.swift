@@ -222,16 +222,37 @@ func takeIsland() {
     steps.append(draw(g.world))
     guard g.world.ground == done.ground, g.world.propAt == done.propAt else { failToStart("The steps of the island are not those of the game any more") }
     keep(.sheet(steps.map { $0.enlarged(3) }, columns: 5), "island")
+}
 
-    // How many steps it is to a shrine from everywhere, in bands.
-    let far = done.distances(from: done.shrines[0].center), most = Float(far.cells.max() ?? 1)
-    let colors = far.cells.map { d -> UInt32 in
-        guard d >= 0 else { return 0xFF15_1020 }
-        let t = Float(d) / most, band: Float = d / 5 % 2 == 0 ? 1 : 0.8
-        func mix(_ a: Float, _ b: Float) -> UInt32 { UInt32(lerp(a, b, t) * band) }
-        return 0xFF00_0000 | mix(255, 60) << 16 | mix(214, 60) << 8 | mix(90, 150)
+// MARK: - How the bot finds its way
+
+/// What it knows of the island at four moments, and where it has been.
+func takeBot() {
+    let g = Game(seed: 9, size: 112), island = draw(g.world), zoom = 4
+    var bot = Autopilot(), trail: [Vec2] = [], shots: [Picture] = []
+    let moments: [(Game) -> Bool] = [
+        { g in g.player.pos.distance(to: g.world.village.center) > 12 * 16 }, { g in g.world.shrines.contains { g.found($0) } },
+        { g in g.stats.shrines.count == 2 }, { g in g.phase == .victory },
+    ]
+    while shots.count < moments.count {
+        guard g.tick < 60 * 60 * 30 else { failToStart("The bot did not finish the island in its picture") }
+        g.update(bot.input(for: g))
+        _ = g.drainSounds()
+        trail.append(g.player.pos)
+        guard moments[shots.count](g) else { continue }
+        var known = island
+        for k in known.pixels.indices where !g.explored.cells[k] { known.pixels[k] = 0xFF2A_2438 }
+        var shot = known.enlarged(zoom)
+        func dot(_ p: Vec2, _ size: Int, _ color: UInt32) {
+            let x = Int(p.x) * zoom / tileSize - size / 2, y = Int(p.y) * zoom / tileSize - size / 2
+            for dy in 0..<size { for dx in 0..<size where (0..<shot.width).contains(x + dx) && (0..<shot.height).contains(y + dy) { shot.pixels[(y + dy) * shot.width + x + dx] = color } }
+        }
+        for p in trail { dot(p, 2, 0xFF10_0818) }
+        dot(g.player.pos, 12, 0xFF10_0818)
+        dot(g.player.pos, 8, 0xFFFF_FFFF)
+        shots.append(shot)
     }
-    keep(Picture(colors, width: far.size, height: far.size).enlarged(4), "bot")
+    keep(.sheet(shots, columns: 4), "bot")
 }
 
 /// How the land gets its shape. The last one has to be what the game makes of it.
@@ -433,6 +454,7 @@ func takeMenu() {
 takeLight()
 takeFights()
 takeIsland()
+takeBot()
 takeLand()
 takeSizes()
 takeGround()

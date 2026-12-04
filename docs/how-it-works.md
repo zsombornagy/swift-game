@@ -282,24 +282,29 @@ In the code: [`Synth.swift`](../Sources/EmberwickCore/Audio/Synth.swift), [`Soun
 
 ## Tests, and a bot that finishes the game
 
-A bot can play the whole game by itself. It shops, dodges, clears the shrines and beats the king. It can only press the buttons that a player has, and it
-needs a moment to notice a monster, as a person does.
+A bot can play the whole game by itself. It greets the villagers, buys what it can afford, opens chests, dodges, clears the shrines and beats the king. It
+can only press the buttons that a player has, and it needs a moment to notice a monster, as a person does.
 
-But it does not explore. It knows the whole map from the start, with every shrine and every hidden trader, and always goes to the nearest shrine that is
-left. It is there to show that an island can be finished and how hard the fights are, not how easily a person finds the way.
+**It knows only what its own map shows.** At first, that is the land around the village. It follows a path to where the known land ends, sees a little
+more, and goes on from there, until a shrine comes into view. If there is no path left to follow, it looks around in the wild. It buys
+potions only from traders that it has come across.
 
-To find its way, it counts how many steps every tile is away from where it wants to go. Then it keeps walking to a neighboring tile with a smaller
-number. In this picture it wants to go to a shrine. Yellow tiles are close to it, blue ones are far away, and each stripe is five steps wide:
+Here is what it knew of one island when it left the village, when it saw the first shrine, after two shrines, and at the end. The black line is
+where it walked:
 
-![A small island, yellow near one shrine and blue far from it, in bands of five steps](pictures/bot.png)
+![Four maps of one small island, with more and more of it uncovered along the paths to the three shrines](pictures/bot.png)
+
+It is still no person. It does not push the stones in the ruin or look for charms, and it never gets bored or curious. Whether the game is fun, only
+friends and family can tell.
 
 It is also how difficulty was tuned: change the numbers, let it play a dozen islands, and compare how badly it got hurt.
 
-There are 120 tests for the game and 8 for the studio. Some of what they check:
+There are 122 tests for the game and 8 for the studio. Some of what they check:
 
 | | |
 |---|---|
 | **It can be won** | The bot plays four small islands and a full-size one from the title to the ending. It also finishes a journey that was saved and loaded. |
+| **The bot does not peek** | Everything it has not seen is replaced by water, and it must still decide the same. |
 | **Every island works** | On 60 islands, everything that matters can be reached. On more than 200, all three charms can. |
 | **Every puzzle has a solution** | A solver finds the fewest pushes, and then the hero walks there and makes them. |
 | **Replays are exact** | 6,000 steps of random keys, played again from the seed and the input alone, end in the same save. |

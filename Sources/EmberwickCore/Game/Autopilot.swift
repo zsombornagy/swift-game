@@ -1,5 +1,5 @@
-/// Plays the game through the same `Input` a person uses. It powers demo mode,
-/// and lets the tests prove that generated worlds can be finished.
+/// Plays the game through the same `Input` a person uses, and knows only as much of the island as its map shows. It powers
+/// demo mode, and lets the tests prove that generated worlds can be finished, and that a stranger finds the way.
 public struct Autopilot {
     private var field = Grid<Int32>(size: 0, repeating: 0)
     private var fieldGoal: Tile?
@@ -16,6 +16,15 @@ public struct Autopilot {
     static let noticing = 30..<75
     /// Where money lies that it found no way to. It goes from tile to tile, and cannot squeeze past a tree as a person can.
     private var givenUp: [Vec2] = []
+    /// Where it goes to see what lies beyond.
+    private var edge: Tile?
+    /// Until when it does not try again to reach a shrine that it has only seen from afar.
+    private var noWayUntil = 0
+    /// The chest it is going to, since when, and those that are not worth the way or cannot be reached.
+    private var chest: (tile: Tile, since: Int)?
+    private var leftAlone: [Tile] = []
+    /// How many steps out of its way a chest may be.
+    private static let detour = 40
 
     public init() {}
 
@@ -167,28 +176,101 @@ public struct Autopilot {
         }
         // Potions come after the sword.
         if p.potions == 0, p.damage > 1, p.coins >= g.potionPrice * 3, 
-           let trader = g.npcs.filter({ $0.role == .trader }).min(by: { $0.pos.distance(to: p.pos) < $1.pos.distance(to: p.pos) }) {
+           let trader = g.npcs.filter({ $0.role == .trader && g.explored[Tile($0.pos)] }).min(by: { $0.pos.distance(to: p.pos) < $1.pos.distance(to: p.pos) }) {
             return visit(g, trader.pos)
         }
 
-        // Spend money when at home, and go there for the sword before it is lost.
+        if let way = open(g) { return way }
+
+        // Say hello to everyone, spend money when at home, and go there for the sword before it is lost.
         let home = Tile(p.pos).distance(to: g.world.village) < 12
         if home || p.embers.count == 3 || p.damage == 1 && p.coins >= g.whetstonePrice {
             for n in g.npcs {
                 let wants = switch n.role {
                 case .elder: n.talks == 0
-                case .smith: p.damage == 1 && p.coins >= g.whetstonePrice
-                case .baker: p.damage > 1 && p.cakes < Game.cakeLimit && p.coins >= g.cakePrice
-                case .child, .trader: false
+                case .smith: n.talks == 0 || p.damage == 1 && p.coins >= g.whetstonePrice
+                case .baker: n.talks == 0 || p.damage > 1 && p.cakes < Game.cakeLimit && p.coins >= g.cakePrice
+                case .child: n.talks == 0
+                case .trader: false
                 }
                 if wants { return visit(g, n.pos) }
             }
         }
-        let open = g.world.shrines.filter { !$0.cleared }
-        if let next = open.min(by: { $0.center.distance(to: Tile(p.pos)) < $1.center.distance(to: Tile(p.pos)) }) {
-            return follow(g, next.center, refresh: 120)
+        if g.world.shrines.allSatisfy({ $0.cleared }) { return visit(g, g.world.village.center) }
+        let seen = g.world.shrines.filter { !$0.cleared && g.found($0) }
+        if g.tick >= noWayUntil, let next = seen.min(by: { $0.center.distance(to: Tile(p.pos)) < $1.center.distance(to: Tile(p.pos)) }) {
+            let way = follow(g, next.center, refresh: 120)
+            // Seen across water, perhaps, and the way there is not known yet.
+            if field[Tile(p.pos)] >= 0 { return way }
+            noWayUntil = g.tick + 300
         }
-        return visit(g, g.world.village.center)
+        return explore(g)
+    }
+
+    // MARK: - Finding the way
+
+    /// Goes where a path leaves the land it knows, and without one to the nearest place from which there is more to see.
+    private mutating func explore(_ g: Game) -> Input {
+        if shove > 0 { shove -= 1; return Input(move: shoveDir) }
+        if edge.map({ !leadsOn(g, $0) }) ?? true { edge = nearestEdge(g) }
+        guard let edge else {
+            // It squeezed in between some trees, and from tile to tile there is no way out.
+            push()
+            return Input(move: shoveDir)
+        }
+        let way = follow(g, edge, refresh: 120)
+        // It may have been washed up somewhere else in the meantime.
+        if field[Tile(g.player.pos)] < 0 { self.edge = nil }
+        return way
+    }
+
+    private func leadsOn(_ g: Game, _ t: Tile) -> Bool { t.neighbors.contains { g.explored.contains($0) && !g.explored[$0] } }
+
+    private func nearestEdge(_ g: Game) -> Tile? {
+        var seen = Grid(size: g.world.size, repeating: false), queue = [Tile(g.player.pos)], head = 0, other: Tile?
+        guard seen.contains(queue[0]) else { return nil }
+        seen[queue[0]] = true
+        while head < queue.count {
+            let t = queue[head]
+            head += 1
+            if leadsOn(g, t) {
+                let ground = g.world.ground[t]
+                // At the end of a path, the gate of a shrine is in view before the shrine is.
+                if ground == .path || ground == .plank || ground == .stone { return t }
+                if other == nil { other = t }
+            }
+            for q in t.neighbors where seen.contains(q) && !seen[q] && g.explored[q] && !g.world.blocksWalk(q) {
+                seen[q] = true
+                queue.append(q)
+            }
+        }
+        return other
+    }
+
+    /// Opens chests that come into view, if they are not far out of its way. Those with a charm are a matter of their own.
+    private mutating func open(_ g: Game) -> Input? {
+        let here = Tile(g.player.pos)
+        if chest == nil, g.tick % 16 == 0 {
+            // Not more than the smallest window shows.
+            let wide = Game.width / 2 / tileSize, high = Game.height / 2 / tileSize, middle = Tile(g.camera)
+            for y in (middle.y - high)...(middle.y + high) {
+                for x in (middle.x - wide)...(middle.x + wide) {
+                    let t = Tile(x, y)
+                    guard let id = g.world.prop(t), g.world.props[id].kind == .chest, g.world.props[id].variant == 0, g.world.props[id].active,
+                          !leftAlone.contains(t), t.distance(to: here) < (chest?.tile.distance(to: here) ?? .infinity) else { continue }
+                    chest = (t, g.tick)
+                }
+            }
+        }
+        guard let c = chest else { return nil }
+        guard let id = g.world.prop(c.tile), g.world.props[id].active else { chest = nil; return nil }
+        let way = visit(g, c.tile.center), steps = field[here]
+        if steps < 0 || steps > Self.detour || g.tick - c.since > 60 * 30 {
+            leftAlone.append(c.tile)
+            chest = nil
+            return nil
+        }
+        return way
     }
 
     private mutating func visit(_ g: Game, _ target: Vec2) -> Input {
@@ -197,11 +279,17 @@ public struct Autopilot {
         return i
     }
 
-    /// Walks downhill on a breadth-first distance field centred on the goal.
+    /// Anywhere, for a moment.
+    private mutating func push() {
+        shove = 24
+        shoveDir = Vec2(angle: rng.range(0, 2 * .pi))
+    }
+
+    /// Walks downhill on a breadth-first distance field centred on the goal, over land that it has seen.
     private mutating func follow(_ g: Game, _ goal: Tile, refresh: Int, finish: Vec2? = nil) -> Input {
         fieldAge += 1
         if fieldGoal != goal || fieldAge > refresh || field.size == 0 {
-            field = g.world.distances(from: goal)
+            field = g.world.distances(from: goal, within: g.explored)
             fieldGoal = goal
             fieldAge = 0
         }
@@ -212,8 +300,7 @@ public struct Autopilot {
         if p.distance(to: anchor) > 10 { anchor = p; stuck = 0 } else { stuck += 1 }
         if stuck > 60 {
             stuck = 0
-            shove = 24
-            shoveDir = Vec2(angle: rng.range(0, 2 * .pi))
+            push()
         }
         let here = Tile(p)
         if here == goal, let finish { return Input(move: (finish - p).normalized) }

@@ -213,6 +213,7 @@ extension Game {
 
     func hurtPlayer(_ damage: Int, from: Vec2) {
         guard !invincible, player.invulnerable == 0, phase == .playing, player.hp > 0 else { return }
+        let damage = damage + (!player.embers.isEmpty && (activeShrine != nil || bossActive) ? difficulty.harm : 0)
         player.hp -= damage
         stats.damageTaken += damage
         player.invulnerable = 50

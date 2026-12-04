@@ -66,6 +66,7 @@ final class SessionTests: XCTestCase {
         let desk = Desk()
         XCTAssertEqual(desk.labels, ["New journey", "Options", "Quit"])
         desk.take("New journey")
+        desk.take("Normal")
         XCTAssertEqual(desk.phase, .playing)
         XCTAssertNil(desk.page)
         XCTAssertNotNil(Journey(desk.files[0]), "a new journey is kept at once")
@@ -79,6 +80,7 @@ final class SessionTests: XCTestCase {
 
         desk.take("Journeys")
         desk.take("2")
+        desk.take("Normal")
         XCTAssertEqual(desk.phase, .playing)
         let first = try XCTUnwrap(Journey(desk.files[0])), second = try XCTUnwrap(Journey(desk.files[1]))
         XCTAssertNotEqual(first.seed, second.seed, "every journey has its own island")
@@ -102,9 +104,37 @@ final class SessionTests: XCTestCase {
         XCTAssertEqual(next.files[1], left, "playing one leaves the others alone")
     }
 
+    func testAJourneyCanBeHarder() throws {
+        let desk = Desk(), seed = desk.session.game.seed
+        desk.take("New journey")
+        XCTAssertEqual(desk.page, .difficulty(0))
+        XCTAssertEqual(desk.labels, ["Normal", "Hard", "Nightmare", "Back"])
+        desk.press(Key.escape)
+        XCTAssertEqual(desk.page, .title)
+        XCTAssertEqual(desk.files[0], [], "looking does not begin anything")
+        desk.take("New journey")
+        desk.take("Nightmare")
+        XCTAssertEqual(desk.phase, .playing)
+        XCTAssertEqual(desk.session.game.difficulty, .nightmare)
+        XCTAssertEqual(desk.session.game.seed, seed, "it is the island behind the title")
+        XCTAssertEqual(try XCTUnwrap(Journey(desk.files[0])).difficulty, .nightmare)
+        // It stays that way, and the next one can be different.
+        let next = Desk(desk.files)
+        next.take("Continue")
+        XCTAssertEqual(next.session.game.difficulty, .nightmare)
+        next.press(Key.escape)
+        next.take("Main menu")
+        next.take("Journeys")
+        next.take("2")
+        XCTAssertEqual(next.page, .difficulty(1))
+        next.take("Hard")
+        XCTAssertEqual(next.session.game.difficulty, .hard)
+    }
+
     func testDeletingAsksFirst() {
         let desk = Desk()
         desk.take("New journey")
+        desk.take("Normal")
         desk.press(Key.escape)
         desk.take("Main menu")
         let kept = desk.files
@@ -126,6 +156,7 @@ final class SessionTests: XCTestCase {
         XCTAssertEqual(desk.labels, ["New journey", "Options", "Quit"])
         XCTAssertFalse(desk.session.game.hasSave, "nor behind the title")
         desk.take("New journey")
+        desk.take("Normal")
         XCTAssertNotNil(Journey(desk.files[0]))
     }
 
@@ -153,6 +184,7 @@ final class SessionTests: XCTestCase {
         XCTAssertEqual(desk.labels, ["Delete", "Back"])
         desk.press(Key.escape)
         desk.take("2")
+        desk.take("Normal")
         XCTAssertEqual(desk.phase, .playing)
         XCTAssertEqual(desk.files[0], strange)
     }
@@ -174,6 +206,8 @@ final class SessionTests: XCTestCase {
 
     func testWhatClosesTheMenuDoesNotReachTheGame() {
         let desk = Desk()
+        desk.press(Key.space)
+        XCTAssertEqual(desk.page, .difficulty(0))
         // Space is also the sword.
         desk.session.press(key: Key.space)
         desk.run(30)
@@ -207,6 +241,7 @@ final class SessionTests: XCTestCase {
 
     func testTheMenuWorksWithAnyDevice() {
         let desk = Desk()
+        desk.press(pad: .a)
         desk.press(pad: .a)
         XCTAssertEqual(desk.phase, .playing)
         desk.press(pad: .start)
@@ -321,6 +356,7 @@ final class SessionTests: XCTestCase {
 
         let next = Desk(desk.files)
         next.take("New journey")
+        next.take("Normal")
         next.session.press(key: k)
         next.run(2)
         XCTAssertGreaterThan(next.session.game.player.swing + next.session.game.player.charge, 0)
@@ -359,6 +395,7 @@ final class SessionTests: XCTestCase {
         settings = Settings(text: Array(line.utf8))
         XCTAssertTrue(Action.allCases.allSatisfy { settings.bindings.codes($0, .keyboard) == [nil, nil, nil] })
         let desk = Desk([[], [], [], settings.text])
+        desk.press(Key.enter)
         desk.press(Key.enter)
         XCTAssertEqual(desk.phase, .playing)
         desk.press(Key.escape)
@@ -423,6 +460,7 @@ final class SessionTests: XCTestCase {
         desk.press(31)
         XCTAssertEqual(desk.phase, .title, "there is no journey yet")
         desk.take("New journey")
+        desk.take("Normal")
         desk.press(Key.escape)
         desk.press(31)
         XCTAssertEqual(desk.phase, .playing)
@@ -478,6 +516,7 @@ final class SessionTests: XCTestCase {
     func testAJourneyCanBePlayedAgainFromItsInput() {
         let desk = Desk()
         desk.take("New journey")
+        desk.take("Normal")
         let twin = Game(seed: desk.session.game.seed, size: smallIsland)
         // As many steps on the title screen, which takes part in the clock.
         while twin.tick < desk.session.game.tick - desk.session.game.stats.ticks { twin.update(Input()) }
@@ -506,6 +545,7 @@ final class SessionTests: XCTestCase {
     func testAFingerPicksACharm() {
         let desk = Desk()
         desk.take("New journey")
+        desk.take("Normal")
         desk.session.touched()
         let g = desk.session.game, i = desk.session.view.interface
         g.player.charms = [.feather, .whirlwind, .glassHeart]

@@ -31,6 +31,7 @@ extension Game {
         out.append(10)
         line("size", [world.size])
         line("layout", [layout])
+        line("difficulty", [difficulty.rawValue])
         let fighting = bossActive || bossNight || phase == .kingFalls, p = restingPlace, won = lanternLit || phase == .kingFalls
         line("at", [Int(p.x), Int(p.y)])
         line("time", [Int((fighting ? (won ? 0.30 : 0.36) : timeOfDay) * 10_000)])
@@ -86,7 +87,7 @@ extension Game {
         guard let saved = SavedLines(saved) else { return nil }
         let lines = saved.lines, seed = saved.seed, size = saved.size, at = saved.at, health = saved.health, things = saved.things
         func values(_ name: String, _ count: Int) -> [Int]? { saved.values(name, count) }
-        self.init(seed: seed, size: size)
+        self.init(seed: seed, size: size, difficulty: saved.difficulty)
         hasSave = true
 
         let most = 1_000_000
@@ -202,6 +203,8 @@ struct SavedLines {
         guard let l = lines.first(where: { $0.name == name }), l.values.count >= count else { return nil }
         return l.values
     }
+    /// Journeys from before there was a choice are normal ones.
+    var difficulty: Difficulty { values("difficulty", 1).flatMap { Difficulty(rawValue: $0[0]) } ?? .normal }
     /// Nil if there are fewer than `count`.
     func values(_ name: String, _ count: Int) -> [Int]? { Self.values(lines, name, count) }
 }
@@ -212,6 +215,7 @@ struct Journey: Equatable, Sendable {
     let embers: [Biome]
     let hearts: Int, ticks: Int
     let won: Bool
+    let difficulty: Difficulty
 
     init?(_ saved: [UInt8]) {
         guard let s = SavedLines(saved) else { return nil }
@@ -221,5 +225,6 @@ struct Journey: Equatable, Sendable {
         hearts = clamp(s.health[1], 2, 40) / 2
         ticks = clamp(s.values("stats", 1)?[0] ?? 0, 0, 1_000_000_000)
         won = s.values("lit", 1)?[0] == 1
+        difficulty = s.difficulty
     }
 }

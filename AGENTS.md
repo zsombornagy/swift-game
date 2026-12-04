@@ -45,6 +45,7 @@ The style itself is an experiment, and no rule. `docs/how-it-works.md` describes
   controls in `docs/touch.js` and `iOS/App/TouchControls.swift`, and the theme format in `Theme.swift`, `Tracker.swift`, `docs/theme.js` and `docs/themes/README.md`.
 - A new key or button is an `Action` in `Bindings.swift`, never a key code in a platform. Never change the names that `Settings` writes.
   Texts get the names of keys from `KeyNames`, and what people say has '@' for the one to drink with.
+- What makes a journey harder goes into `Difficulty.swift`. Normal must not change by it, and neither must the island: saves count on that.
 - A seed does not have to keep its island from one version to the next, so change the generator freely.
 - Browsers on Windows translate the shaders to Direct3D, which refuses things that work everywhere else. Keep to what
   other WebGL 2 games do, above all in vertex shaders, and say that it was not tried there.
@@ -52,6 +53,7 @@ The style itself is an experiment, and no rule. `docs/how-it-works.md` describes
 ## Checking your work
 
 - Run `swift test -Xswiftc -O`. Without optimization it takes minutes.
+- After changing fights or monsters, let the bot play on every difficulty, before and after: `MEASURE=1 swift test -Xswiftc -O --filter Measure`.
 - Tests cannot tell whether something looks good. Capture frames and look at them, in every land and at different times of
   day. Add `--3d` for the other look, which needs a display with OpenGL (`xvfb-run` is enough):
 

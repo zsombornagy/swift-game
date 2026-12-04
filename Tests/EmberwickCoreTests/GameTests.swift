@@ -49,6 +49,55 @@ final class GameTests: XCTestCase {
         XCTAssertLessThan(large.potionPrice * 3, large.whetstonePrice)
     }
 
+    /// The island and everything on it are the same, or a save would not fit any more. Only monsters are added.
+    func testDifficultyLeavesTheIslandAlone() {
+        for size in [smallIsland, World.standardSize] {
+            let normal = Game(seed: 7, size: size)
+            for d in [Difficulty.hard, .nightmare] {
+                let g = Game(seed: 7, size: size, difficulty: d), n = normal.world.spawns.count
+                XCTAssertEqual(g.layout, normal.layout)
+                XCTAssertEqual(g.world.propAt, normal.world.propAt)
+                XCTAssertEqual(g.world.spawns.prefix(n).map(\.tile), normal.world.spawns.map(\.tile))
+                XCTAssertGreaterThan(g.world.spawns.count, n)
+                let steps = g.world.distances(from: Tile(g.player.pos))
+                for s in g.world.spawns.dropFirst(n) {
+                    XCTAssertGreaterThan(steps[s.tile], 0)
+                    XCTAssertGreaterThan(s.tile.distance(to: g.world.village), 16)
+                }
+            }
+        }
+    }
+
+    func testHarderMeansLessTimeAndMoreHarm() {
+        func cost(_ d: Difficulty, embers: Bool) -> Int {
+            let g = Game(seed: 7, size: smallIsland, difficulty: d)
+            g.enter(.playing)
+            if embers { g.player.embers = [.autumn] }
+            g.activeShrine = 0
+            let before = g.player.hp
+            g.hurtPlayer(1, from: g.player.pos + Vec2(5, 0))
+            return before - g.player.hp
+        }
+        XCTAssertEqual(Difficulty.allCases.map { cost($0, embers: false) }, [1, 1, 1], "the first shrine is hard enough")
+        XCTAssertEqual(Difficulty.allCases.map { cost($0, embers: true) }, [1, 1, 2])
+        for n in [18, 26, 30, 44] {
+            XCTAssertEqual(Difficulty.normal.hurried(n), n)
+            XCTAssertLessThan(Difficulty.hard.hurried(n), n)
+            XCTAssertLessThan(Difficulty.nightmare.hurried(n), Difficulty.hard.hurried(n))
+            // About as long as a person needs to react.
+            XCTAssertGreaterThan(Difficulty.nightmare.hurried(n), 12)
+        }
+    }
+
+    func testTheBotWinsHarderJourneysToo() {
+        for d in [Difficulty.hard, .nightmare] {
+            let g = Game(seed: 2, size: smallIsland, difficulty: d)
+            var bot = Autopilot()
+            while g.phase != .victory && g.tick < 60 * 60 * 60 { g.update(bot.input(for: g)); _ = g.drainSounds() }
+            XCTAssertEqual(g.phase, .victory, "\(d): deaths \(g.stats.deaths)")
+        }
+    }
+
     /// Whatever lies where it has not been must not make a difference to where it goes.
     func testAutopilotKnowsOnlyWhatItHasSeen() {
         let g = Game(seed: 5, size: smallIsland)

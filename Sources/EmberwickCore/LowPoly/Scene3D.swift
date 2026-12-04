@@ -232,7 +232,7 @@ extension LowPolyRenderer {
         case .golem: (22, 30)
         case .king: (46, 40)
         }
-        let wound = e.state == .windup && windup > 0 ? smoothstep(0, 0.7, 1 - Float(e.timer) / windup) : 0
+        let wound = e.state == .windup && windup > 0 ? smoothstep(0, 0.7, 1 - Float(e.timer) / (windup * game.difficulty.pace)) : 0
         figures.tint = nil
         var rise: Float = 1
         if e.state == .spawning { rise = 1 - (Float(e.timer) - blend + 1) / 45; figures.tint = (Paint("v"), 1 - smoothstep(0.7, 1, rise) * 0.6) }
@@ -254,7 +254,7 @@ extension LowPolyRenderer {
         case .golem:
             figures.pose = pose.moved(sin(age * 1.4) * 0.6 * wound, 0, 0)
             let slams = e.move == 1, time = Float(e.timer) - blend
-            let raised = !slams ? 0 : e.state == .windup ? smoothstep(0, 0.6, 1 - time / Float(Game.slamWindup))
+            let raised = !slams ? 0 : e.state == .windup ? smoothstep(0, 0.6, 1 - time / (Float(Game.slamWindup) * game.difficulty.pace))
                 : e.state == .recovering ? 1 - smoothstep(0, 6, Float(Game.slamRest) - time) : 0
             figures.golem(walk: w.walk * 0.8, coiled: slams ? 0 : e.state == .acting ? 0.8 : wound, dazed: e.state == .recovering, raised: raised)
             guard e.state == .recovering else { break }

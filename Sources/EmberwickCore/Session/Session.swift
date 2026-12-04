@@ -144,8 +144,8 @@ public final class Session {
         return readable.contains(settings.slot) ? settings.slot : readable.first
     }
 
-    private func newGame() -> Game {
-        Game(seed: options.sameSeed ? options.seed : UInt64(nextSeed.int(1..<1_000_000)), size: options.size)
+    private func newGame(_ d: Difficulty = .normal) -> Game {
+        Game(seed: options.sameSeed ? options.seed : UInt64(nextSeed.int(1..<1_000_000)), size: options.size, difficulty: d)
     }
 
     private func show(_ next: Game) {
@@ -158,12 +158,12 @@ public final class Session {
         namesAreStale = true
     }
 
-    /// Continues what is in this slot, or starts something new there.
-    func play(_ k: Int) {
+    /// Continues what is in this slot, or starts something new there, which is as hard as `d` says.
+    func play(_ k: Int, _ d: Difficulty = .normal) {
         guard slots.indices.contains(k) else { return }
         if slots[k].isEmpty {
             // Unless it is the one behind the title already, and nobody has played it.
-            if slot != nil || game.phase != .title { show(newGame()) }
+            if slot != nil || game.phase != .title { show(newGame(d)) } else if game.difficulty != d { show(Game(seed: game.seed, size: options.size, difficulty: d)) }
         } else if slot != k || game.phase != .title {
             guard let saved = Game(saved: slots[k]) else { return }
             show(saved)
@@ -384,7 +384,7 @@ public final class Session {
         switch menus.last?.page {
         case .title, nil: return
         case .paused: return resume()
-        case .journeys, .journey, .erase, .options, .keys: menus.removeLast()
+        case .journeys, .journey, .erase, .difficulty, .options, .keys: menus.removeLast()
         }
         game.play(.blip)
     }
@@ -417,7 +417,7 @@ public final class Session {
             case .keys(let keys):
                 menus[menus.count - 1].column = clamp(menu.column + way, 0, keys.count - 1)
                 game.play(.blip)
-            case .none, .slot: break
+            case .none, .slot, .about: break
             }
         }
         if steps.contains(.accept) { perform(row.command) }
@@ -436,7 +436,7 @@ public final class Session {
             guard let part = spot.part else { return }
             menus[menus.count - 1].column = part
             perform(row.command)
-        case .none, .text, .slot: perform(row.command)
+        case .none, .text, .slot, .about: perform(row.command)
         }
     }
 
@@ -456,6 +456,7 @@ public final class Session {
             open(page)
         case .back: back()
         case .play(let k): play(k)
+        case .start(let k, let d): play(k, d)
         case .erase(let k):
             erase(k)
             // Back to all of them, past the page about this one.
@@ -531,7 +532,7 @@ public final class Session {
             menus[k].rows = rows(menus[k].page)
             switch menus[k].page {
             case .journey(let j), .erase(let j): menus[k].about = state(j)
-            case .title, .journeys, .paused, .options, .keys: break
+            case .title, .journeys, .difficulty, .paused, .options, .keys: break
             }
             menus[k].choice = clamp(menus[k].choice, 0, menus[k].rows.count - 1)
         }
@@ -545,7 +546,7 @@ public final class Session {
             var out: [Menu.Row] = []
             if let k = latest { out.append(.init(label: "Continue", command: .play(k))) }
             if slots.allSatisfy({ $0.isEmpty }) {
-                out.append(.init(label: "New journey", command: .play(0)))
+                out.append(.init(label: "New journey", command: .open(.difficulty(0))))
             } else {
                 out.append(.init(label: "Journeys", command: .open(.journeys)))
             }
@@ -555,11 +556,13 @@ public final class Session {
         case .journeys:
             return slots.indices.map { k in
                 let state = state(k)
-                return Menu.Row(label: String(k + 1), value: .slot(state), command: state == .empty ? .play(k) : .open(.journey(k)))
+                return Menu.Row(label: String(k + 1), value: .slot(state), command: .open(state == .empty ? .difficulty(k) : .journey(k)))
             } + [back]
         case .journey(let k):
             let go = state(k) == .unreadable ? [] : [Menu.Row(label: "Continue", command: .play(k))]
             return go + [.init(label: "Delete", command: .open(.erase(k))), back]
+        case .difficulty(let k):
+            return Difficulty.allCases.map { .init(label: $0.label, value: .about($0.about), command: .start(k, $0)) } + [back]
         case .erase(let k):
             // The first choice is always the harmless one.
             return [.init(label: "Keep it", command: .back), .init(label: "Delete it", command: .erase(k))]

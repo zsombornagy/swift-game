@@ -149,7 +149,7 @@ public final class Interface: GameReader {
             ui.rect(x - 2, y - 2, w + 4, 9, Pal.ink)
             ui.rect(x - 1, y - 1, w + 2, 7, Pal.index("n"))
             ui.rect(x, y, w, 5, Pal.ink)
-            let fill = w * max(0, king.hp) / king.kind.maxHP
+            let fill = w * max(0, king.hp) / king.fullHP
             ui.rect(x, y, fill, 5, Pal.index("v"))
             ui.rect(x, y, fill, 2, Pal.index("V"))
         }
@@ -325,6 +325,7 @@ public final class Interface: GameReader {
     func drawVictory() {
         guard phaseTicks > 120 else { return }
         ui.text("Dawn returns", viewWidth / 2, top + 24, Pal.ramp("WYyO"), align: .center, scale: 3)
+        if game.difficulty != .normal { ui.text("after a journey on \(game.difficulty.label)", viewWidth / 2, top + 50, Pal.ramp("YyO"), align: .center) }
         guard phaseTicks > 200 else { return }
         let rows = [("Time", Self.time(stats.king ?? stats.ticks)), ("Foes felled", "\(stats.kills)"), ("Lights out", "\(stats.deaths)"),
                     ("Chests", "\(stats.chests) of \(chestCount)"), ("Grass cut", "\(stats.grassCut)")]
@@ -390,13 +391,15 @@ public final class Interface: GameReader {
         }
         if let king = stats.king { ui.text("Dawn came at " + Self.time(king), tx, y, Pal.ramp("y")) }
         y += 9
-        for (name, value) in [("Time", Self.time(stats.ticks)), ("Foes felled", "\(stats.kills)"), ("Lights out", "\(stats.deaths)"),
+        // It is tight with one more.
+        let harder = game.difficulty == .normal ? [] : [("Difficulty", game.difficulty.label)]
+        for (name, value) in harder + [("Time", Self.time(stats.ticks)), ("Foes felled", "\(stats.kills)"), ("Lights out", "\(stats.deaths)"),
                               ("Hearts lost", "\(stats.damageTaken / 2)"), ("Potions drunk", "\(stats.potions)"),
                               ("Glimmers found", "\(stats.earned)"), ("Chests", "\(stats.chests) of \(chestCount)"),
                               ("Charms", "\(player.charms.count) of \(world.charms.count)")] {
             ui.text(name, tx, y, Pal.ramp("s"))
             ui.text(value, tx + 122, y, align: .right)
-            y += 10
+            y += harder.isEmpty ? 10 : 9
         }
         ui.text(keys.closeMap, tx, y0 + size - 7, Pal.ramp("s"))
     }

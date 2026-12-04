@@ -28,13 +28,13 @@ three embers from three shrines, and relight it before the Hollow King stops you
 |---|---|
 | **Two renderers** | Pixel art, lit on the CPU, and low-poly 3D on the graphics card. One key changes between them, even in the middle of a fight. |
 | **Light** | Sun, moon and lamps with real shadows, clouds, mist, water with reflections, and a day that takes five minutes. |
-| **Fights** | Four kinds of monsters, three lands with dangers of their own, and a boss who uses all of them. |
+| **Fights** | Four kinds of monsters, three lands with dangers of their own, and a boss who uses all of them. Three difficulties. |
 | **World** | Every seed grows another island, up to 512 x 512 tiles, and every one of them can be finished. |
 | **Input** | Keyboard, gamepad, mouse and touch. Every key can be changed, and the texts name what you are using. |
 | **Saves** | Three journeys that save themselves, survive new versions, and never wake you up in the middle of a fight. |
 | **Sound** | A synthesizer with 46 effects, and eleven songs that follow the land, the hour and the fight. |
 | **Tools** | A sprite editor and a music tracker in the browser, and themes that change the look and the songs. |
-| **Tests** | 130 of them, with a bot that plays whole games from the title to the ending. |
+| **Tests** | 135 of them, with a bot that plays whole games from the title to the ending. |
 
 **[How it works](docs/how-it-works.md)** goes through all of this with pictures. Here is the short version.
 
@@ -78,7 +78,7 @@ No press is lost between two frames, and none counts twice. Every key can be cha
 few seconds, as a few lines of text, and checks every value when it reads them.
 [More about input](docs/how-it-works.md#input) and [saves](docs/how-it-works.md#saves)
 
-![Left: three journeys in the menu. Right: choosing a new key for the sword](docs/pictures/menu.png)
+![Three journeys, the choice of how hard a new one will be, a new key for the sword, and the map at the end of a journey](docs/pictures/menu.png)
 
 ### An island from a number
 
@@ -231,6 +231,8 @@ swift run -c release Emberwick --cheats     # number keys jump to shrines, the b
 With cheats on, the pause screen lists the keys. In the browser, add `?cheats` to the address.
 
 When you are down to your last heart, you hear it beat, and red closes in from the edges of the view.
+
+**A new journey can be Normal, Hard or Nightmare.** It stays that way until its end, and the map shows which it is.
 
 **You can close the game at any time.** It saves by itself every few seconds, and the main menu offers to continue. There is room for three
 journeys, each on its own island, and deleting one asks first. A fight that was cut short starts over. The saves are in `Application Support/Emberwick` on a Mac, and in the browser's own storage on the web.

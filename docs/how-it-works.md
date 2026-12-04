@@ -57,7 +57,7 @@ In the code: [`main.swift`](../Sources/Emberwick/main.swift), [`Game.swift`](../
 Keyboard, gamepad, mouse and touch all end up as the same thing: one stick and seven buttons, in four bytes per step. The simulation
 gets nothing else, so a list of them is a complete replay.
 
-![Left: three journeys in the menu. Right: choosing a new key for the sword](pictures/menu.png)
+![Three journeys, the choice of how hard a new one will be, a new key for the sword, and the map at the end of a journey](pictures/menu.png)
 
 What it takes to make that feel right:
 
@@ -106,6 +106,10 @@ Every attack shows itself before it hurts, and each has an answer: a swing, a sp
 
 A swing in the right moment knocks a bolt back at whoever threw it. Holding the sword back charges a spin. In the shrines the next wave does not wait
 for the last straggler, and each shrine you cleanse makes the next one harder.
+
+**There are three difficulties**, chosen when a journey begins. Normal is the one everything was tuned on. On Hard, monsters give less
+warning, rest less, shoot faster and come in larger numbers, also beside the paths, and the king has more health. Nightmare goes further,
+and once you have an ember, every hit in a shrine or from the king costs half a heart more. The island stays the same.
 
 Three charms trade one strength for another, and only one can be worn at a time. One of them lies behind a puzzle of stones to push onto plates.
 
@@ -174,6 +178,7 @@ emberwick-save 1                        the version of the format
 seed 7                                  enough to grow the whole island again
 size 112
 layout 1040752396                       a fingerprint of the island
+difficulty 0                            normal, hard or nightmare
 at 1347 565                             where the hero stands
 time 9156                               the hour
 health 12 12                            in half hearts
@@ -297,9 +302,17 @@ where it walked:
 It is still no person. It does not push the stones in the ruin or look for charms, and it never gets bored or curious. Whether the game is fun, only
 friends and family can tell.
 
-It is also how difficulty was tuned: change the numbers, let it play a dozen islands, and compare how badly it got hurt.
+It is also how difficulty is tuned: change the numbers, let it play 24 islands of each size on every difficulty, and compare. That takes about a
+minute, because the games run side by side. On islands of the usual size, this is what it went through, in the middle of 24 games:
 
-There are 122 tests for the game and 8 for the studio. Some of what they check:
+| | Normal | Hard | Nightmare |
+|---|---|---|---|
+| Deaths | 0 | 1 | 11 |
+| Minutes | 11 | 15 | 31 |
+
+People take longer, and they learn from dying, which the bot does not.
+
+There are 127 tests for the game and 8 for the studio. Some of what they check:
 
 | | |
 |---|---|

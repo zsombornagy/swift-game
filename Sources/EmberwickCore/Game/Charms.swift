@@ -110,7 +110,7 @@ extension Game {
             activeSite = nil
             return
         }
-        let plan = Self.guards(of: site.charm)
+        let plan = Self.guards(of: site.charm).map { $0 + [EnemyKind.bat, .husk].prefix(difficulty.crowd) }
         guard enemies.count(where: { $0.site == k }) <= (wave < plan.count && wave > 0 ? 1 : 0) else { return }
         if waveDelay > 0 { waveDelay -= 1; return }
         guard wave < plan.count else {

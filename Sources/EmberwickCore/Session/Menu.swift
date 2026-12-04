@@ -1,12 +1,14 @@
 /// One page of the menu: what there is to choose from, and what is chosen. `Session` fills it and does what it says,
 /// and `Interface` draws it and knows where everything is.
 struct Menu: Equatable, Sendable {
-    enum Page: Equatable, Sendable { case title, journeys, journey(Int), erase(Int), paused, options, keys(Bindings.Device) }
+    enum Page: Equatable, Sendable { case title, journeys, journey(Int), erase(Int), difficulty(Int), paused, options, keys(Bindings.Device) }
 
     enum Command: Equatable, Sendable {
         case open(Page), back
-        /// Continues the journey in this slot, or starts one.
+        /// Continues the journey in this slot.
         case play(Int)
+        /// Starts one there.
+        case start(Int, Difficulty)
         case erase(Int)
         case resume, leave, quit
         case music, sound, look, fullscreen
@@ -21,7 +23,7 @@ struct Menu: Equatable, Sendable {
     }
 
     /// What stands beside the name.
-    enum Value: Equatable, Sendable { case none, volume(Int), text(String), slot(Slot), keys([String?]) }
+    enum Value: Equatable, Sendable { case none, volume(Int), text(String), slot(Slot), keys([String?]), about(String) }
 
     struct Row: Equatable, Sendable {
         let label: String

@@ -8,7 +8,7 @@ extension Interface {
     private func box(_ menu: Menu, _ k: Int) -> Box {
         switch menu.page {
         case .title: return (viewWidth / 2 - 70, top + 119 + k * 14, 140, 14)
-        case .journeys:
+        case .journeys, .difficulty:
             let slots = menu.rows.count - 1
             return k < slots ? (left + 52, top + 40 + k * 42, 280, 38) : (left + 122, top + 46 + slots * 42, 140, 16)
         case .journey, .erase: return (left + 122, top + 118 + k * 16, 140, 16)
@@ -32,7 +32,7 @@ extension Interface {
             case .keys(let keys): return .init(row: k, part: dx < Self.keysFrom ? nil : min(keys.count - 1, (dx - Self.keysFrom) / keyWidth(keys.count)))
             // Left of the first step is silence.
             case .volume: return .init(row: k, part: dx < Self.volumeFrom - 20 ? nil : clamp((dx - Self.volumeFrom + Self.volumeStep) / Self.volumeStep, 0, 10))
-            case .none, .text, .slot: return .init(row: k)
+            case .none, .text, .slot, .about: return .init(row: k)
             }
         }
         return nil
@@ -106,6 +106,7 @@ extension Interface {
         switch menu.page {
         case .title, .paused: break
         case .journeys: heading("Journeys")
+        case .difficulty: heading("How hard will it be?")
         case .journey(let k), .erase(let k):
             heading("Journey \(k + 1)")
             if let slot = menu.about { draw(slot, String(k + 1), (left + 52, top + 40, 280, 38), false) }
@@ -136,7 +137,7 @@ extension Interface {
             case .paused, .options:
                 x = b.x + 16
                 ui.text(row.label, x, y, color)
-            case .title, .journeys, .journey, .erase, .keys:
+            case .title, .journeys, .journey, .erase, .difficulty, .keys:
                 x = b.x + b.w / 2 - Font.width(row.label) / 2
                 ui.text(row.label, x, y, color)
             }
@@ -155,6 +156,11 @@ extension Interface {
             }
             ui.text(v == 0 ? "Off" : "", b.x + Self.volumeFrom + 10 * Self.volumeStep + 4, y, Pal.ramp("s"))
         case .slot(let slot): draw(slot, row.label, b, chosen)
+        case .about(let text):
+            panel(b.x, b.y, b.w, b.h)
+            if chosen { ui.rect(b.x + 3, b.y + 3, b.w - 6, b.h - 6, Pal.index("n")); ui.blit(ItemArt.lantern, b.x + 14, b.y + 14) }
+            ui.text(row.label, b.x + 40, b.y + 9, color)
+            ui.text(text, b.x + 40, b.y + 21, Pal.ramp("s"))
         case .keys(let names):
             if chosen { ui.rect(b.x, b.y, b.w, b.h, Pal.index("n")) }
             ui.text(row.label, b.x + 6, y, color)
@@ -182,9 +188,11 @@ extension Interface {
             ui.text(Self.time(j.ticks), b.x + b.w - 12, b.y + 21, Pal.ramp("s"), align: .right)
             ui.text("\(j.hearts)", b.x + b.w - 12, b.y + 9, color, align: .right)
             ui.blit(ItemArt.heartFull, b.x + b.w - 14 - Font.width("\(j.hearts)") - 10, b.y + 8)
+            let harder = j.difficulty != .normal
+            if harder { ui.text(j.difficulty.label, b.x + 168, b.y + 23, Pal.ramp("O"), align: .center) }
             for (k, land) in [Biome.autumn, .fen, .snow].enumerated() {
                 let has = j.embers.contains(land)
-                ui.blit(has ? ItemArt.ember : ItemArt.emberEmpty, b.x + 150 + k * 14, b.y + 12, remap: has ? ItemArt.emberTints[land] : nil)
+                ui.blit(has ? ItemArt.ember : ItemArt.emberEmpty, b.x + 150 + k * 14, b.y + (harder ? 6 : 12), remap: has ? ItemArt.emberTints[land] : nil)
             }
         }
     }

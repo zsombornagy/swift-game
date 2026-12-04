@@ -2,14 +2,14 @@
 extension Game {
     private func waves(for b: Biome) -> [[EnemyKind]] {
         // Each shrine cleansed makes every wave of the next one worse.
-        let extra = player.embers.count
+        let found = player.embers.count, extra = found + difficulty.crowd
         var w: [[EnemyKind]] = switch b {
         case .autumn: [[.slime, .slime, .slime, .bat, .bat], [.bat, .bat, .bat, .slime, .slime, .husk], [.husk, .husk, .husk, .slime, .slime], [.husk, .husk, .husk, .husk, .bat, .bat, .golem]]
         case .fen: [[.slime, .slime, .slime, .husk, .husk], [.husk, .husk, .husk, .bat, .bat, .bat], [.slime, .slime, .slime, .slime, .slime, .husk, .husk], [.husk, .husk, .husk, .husk, .bat, .slime, .golem]]
         default: [[.bat, .bat, .bat, .bat, .slime], [.golem, .slime, .slime, .slime, .bat], [.bat, .bat, .bat, .husk, .husk, .husk], [.golem, .golem, .golem, .bat, .bat]]
         }
         // Whoever comes to their first shrine may still have a blunt sword.
-        if extra == 0 { for k in w.indices { w[k].removeLast() } }
+        if found == 0 { for k in w.indices { w[k].removeLast() } }
         for k in w.indices { for n in 0..<extra { w[k].append(n == 0 ? .bat : .husk) } }
         return w
     }
@@ -122,7 +122,7 @@ extension Game {
     /// What he does with the embers he once carried off. Every fifth of his health below three brings the next.
     private func power(_ e: Enemy) -> Biome? {
         let fifths = e.hp * 5
-        return fifths >= e.kind.maxHP * 3 ? nil : fifths >= e.kind.maxHP * 2 ? .autumn : fifths >= e.kind.maxHP ? .fen : .snow
+        return fifths >= e.fullHP * 3 ? nil : fifths >= e.fullHP * 2 ? .autumn : fifths >= e.fullHP ? .fen : .snow
     }
 
     static let powerColors: [Biome: String] = [.autumn: "YyOo", .fen: "lHwh", .snow: "WiCU"]
@@ -185,10 +185,10 @@ extension Game {
             e.state = .acting
             switch e.move {
             case 0:
-                let n = enraged ? 20 : 16
+                let n = (enraged ? 20 : 16) + difficulty.crowd * 2
                 let offset = rng.range(0, 1)
                 for k in 0..<n {
-                    let v = Vec2(angle: (Float(k) + offset) / Float(n) * 2 * .pi, length: 1.5)
+                    let v = Vec2(angle: (Float(k) + offset) / Float(n) * 2 * .pi, length: 1.5 * difficulty.boltSpeed)
                     projectiles.append(Projectile(kind: .dark, pos: e.body, vel: v, life: 150, from: e.id))
                 }
                 play(.dark)
@@ -210,14 +210,14 @@ extension Game {
             } else if e.move == 2 && e.timer % 9 == 0 {
                 // A slow spiral aimed roughly at the player.
                 let a = to.angle + sin(Float(e.timer) * 0.11) * 0.7
-                projectiles.append(Projectile(kind: .dark, pos: e.body, vel: Vec2(angle: a, length: 2.1), life: 120, from: e.id))
+                projectiles.append(Projectile(kind: .dark, pos: e.body, vel: Vec2(angle: a, length: 2.1 * difficulty.boltSpeed), life: 120, from: e.id))
                 play(.dark)
             } else if e.move == 3 {
                 usePower(e)
             }
             if e.timer == 0 {
                 e.state = .recovering
-                e.timer = enraged ? 26 : 45
+                e.timer = difficulty.hurried(enraged ? 26 : 45)
                 if enraged && e.move == 0 && enemies.count < 3 {
                     let s = spawn(.slime, biome: e.power ?? .fen, at: e.pos)
                     if e.power == .fen { enemies[s].grow() }
@@ -227,7 +227,7 @@ extension Game {
                 }
             }
         case .recovering:
-            if e.timer == 0 { e.state = .idle; e.cooldown = enraged ? 25 : 45 }
+            if e.timer == 0 { e.state = .idle; e.cooldown = difficulty.hurried(enraged ? 25 : 45) }
         default:
             let drift = dist > 60 ? to.normalized * 0.9 : to.normalized.perpendicular * 0.7
             e.pos += drift
@@ -236,7 +236,7 @@ extension Game {
                 let skips = e.powerAge > 130 && rng.chance(0.3)
                 e.move = (e.move + (skips ? 2 : 1)) % (enraged ? 4 : 3)
                 e.state = .windup
-                e.timer = enraged ? 24 : 32
+                e.timer = difficulty.hurried(enraged ? 24 : 32)
             }
         }
         let c = world.village.center, d = e.pos - c

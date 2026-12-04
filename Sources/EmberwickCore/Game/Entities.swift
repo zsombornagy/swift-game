@@ -29,6 +29,8 @@ struct Enemy: Sendable {
     var vel = Vec2.zero
     var knock = Vec2.zero
     var hp: Int
+    /// What it began with.
+    private(set) var fullHP: Int
     var state = EnemyState.idle
     var timer = 0
     var cooldown = 60
@@ -54,13 +56,14 @@ struct Enemy: Sendable {
     /// Two slimes in one, as they grow in Mirefen.
     private(set) var big = false
 
-    init(id: Int, kind: EnemyKind, biome: Biome, pos: Vec2) {
+    init(id: Int, kind: EnemyKind, biome: Biome, pos: Vec2, hp: Int? = nil) {
         self.id = id
         self.kind = kind
         self.biome = biome
         self.pos = pos
         home = pos
-        hp = kind.maxHP
+        fullHP = hp ?? kind.maxHP
+        self.hp = fullHP
     }
     var radius: Float { big ? 10.5 : kind.radius }
     var body: Vec2 { Vec2(pos.x, pos.y - (big ? 7.5 : kind.bodyHeight) - z) }

@@ -349,8 +349,8 @@ func takeGround() {
 // MARK: - The menu
 
 func takeMenu() {
-    func played(_ seed: UInt64, until: (Game) -> Bool) -> [UInt8] {
-        let g = Game(seed: seed, size: 112)
+    func played(_ seed: UInt64, _ d: Difficulty, until: (Game) -> Bool) -> [UInt8] {
+        let g = Game(seed: seed, size: 112, difficulty: d)
         var bot = Autopilot()
         g.begin()
         while !until(g) && g.tick < 60 * 60 * 45 {
@@ -361,7 +361,7 @@ func takeMenu() {
     }
     var options = Session.Options(seed: 7)
     options.size = 112
-    let session = Session(options, files: [played(7) { $0.player.embers.count == 2 && $0.phase == .playing }, played(11) { $0.phase == .victory && $0.phaseTicks > 300 }])
+    let session = Session(options, files: [played(7, .normal) { $0.player.embers.count == 2 && $0.phase == .playing }, played(11, .hard) { $0.phase == .victory && $0.phaseTicks > 300 }])
     (session.abilities.quits, session.abilities.hasKeyboard, session.abilities.fillsScreen) = (true, true, true)
     func press(_ keys: UInt8...) {
         for k in keys {
@@ -385,11 +385,19 @@ func takeMenu() {
     session.step()
     take("Journeys")
     let journeys = page()
+    take("3")
+    let difficulty = page()
     press(Key.escape)
+    take("2")
+    take("Continue")
+    press(Bindings().codes(.map, .keyboard)[0]!)
+    let map = page()
+    press(Key.escape, Key.escape)
+    take("Main menu")
     take("Options")
     take("Keyboard")
     take("Sword")
-    keep(.sheet([journeys, page()], columns: 2), "menu")
+    keep(.sheet([journeys, difficulty, page(), map], columns: 2), "menu")
 }
 
 // MARK: - The four lands in 3D

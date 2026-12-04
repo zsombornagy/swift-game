@@ -116,10 +116,14 @@ public final class Game {
     /// It is still the midnight he brought with him.
     var bossNight = false
 
+    public let difficulty: Difficulty
+
     /// `size` is the width of the map in tiles, sea included. Nil is the usual size.
-    public init(seed: UInt64, size: Int? = nil) {
+    public init(seed: UInt64, size: Int? = nil, difficulty: Difficulty = .normal) {
         self.seed = seed
+        self.difficulty = difficulty
         world = World(seed: seed, size: size ?? World.standardSize)
+        if let gap = difficulty.lurkers { world.addLurkers(gap) }
         explored = Grid(size: world.size, repeating: false)
         layout = Self.layout(of: world)
         chestCount = world.props.count { $0.kind == .chest && $0.variant == 0 }

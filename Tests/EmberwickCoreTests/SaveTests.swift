@@ -50,6 +50,19 @@ final class SaveTests: XCTestCase {
         XCTAssertNotNil(after.stats.king)
     }
 
+    func testDifficultyIsKept() throws {
+        let g = Game(seed: 3, size: smallIsland, difficulty: .hard)
+        g.begin()
+        XCTAssertEqual(try XCTUnwrap(Game(saved: g.save())).difficulty, .hard)
+        // Journeys from before there was a choice, and nonsense.
+        let text = String(decoding: g.save(), as: UTF8.self)
+        for line in ["", "difficulty 9\n", "difficulty -1\n", "difficulty\n"] {
+            let other = text.replacingOccurrences(of: "difficulty 1\n", with: line)
+            XCTAssertNotEqual(other, text)
+            XCTAssertEqual(try XCTUnwrap(Game(saved: Array(other.utf8))).difficulty, .normal)
+        }
+    }
+
     /// Nobody wakes in the middle of a fight, dead, or without an ember that was won.
     func testFightsStartOver() throws {
         let g = Game(seed: 3, size: smallIsland)

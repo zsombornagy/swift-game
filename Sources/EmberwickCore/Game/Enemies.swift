@@ -1,7 +1,7 @@
 extension Game {
     @discardableResult
     func spawn(_ kind: EnemyKind, biome: Biome, at p: Vec2) -> Int {
-        var e = Enemy(id: nextEnemyID, kind: kind, biome: biome, pos: p)
+        var e = Enemy(id: nextEnemyID, kind: kind, biome: biome, pos: p, hp: kind == .king ? difficulty.kingHP : nil)
         nextEnemyID += 1
         e.cooldown = 40 + rng.int(0..<60)
         if kind == .slime, biome == .fen, !bossActive, rng.chance(0.4) { e.grow() }
@@ -119,7 +119,7 @@ extension Game {
             if e.timer == 0 {
                 e.z = 0
                 e.state = .idle
-                e.timer = sees ? 14 + rng.int(0..<16) : 60 + rng.int(0..<90)
+                e.timer = sees ? difficulty.hurried(14 + rng.int(0..<16)) : 60 + rng.int(0..<90)
                 dust(e.pos)
                 // In the Cinderwood they are hot enough to leave something behind.
                 if e.biome == .autumn, sees, rng.chance(0.6) { hazards.append(.embers(e.pos)) }
@@ -141,7 +141,7 @@ extension Game {
         switch e.state {
         case .acting:
             _ = walk(&e, e.vel)
-            if e.timer == 0 { e.state = .idle; e.cooldown = 45 + rng.int(0..<40) }
+            if e.timer == 0 { e.state = .idle; e.cooldown = difficulty.hurried(45 + rng.int(0..<40)) }
         case .windup:
             _ = walk(&e, to.normalized * -0.5)
             if e.timer == 0 {
@@ -155,7 +155,7 @@ extension Game {
             let spin: Float = e.id.isMultiple(of: 2) ? 1 : -1
             let radial = to.normalized * ((dist - 58) * 0.03)
             _ = walk(&e, to.normalized.perpendicular * (0.95 * spin) + radial)
-            if e.cooldown == 0 { e.state = .windup; e.timer = 18 }
+            if e.cooldown == 0 { e.state = .windup; e.timer = difficulty.hurried(18) }
         }
     }
 
@@ -165,16 +165,16 @@ extension Game {
         case .windup:
             e.faceLeft = to.x < 0
             if e.timer == 0 {
-                projectiles.append(Projectile(kind: .ember, pos: e.body, vel: to.normalized * 2, life: 120, from: e.id))
+                projectiles.append(Projectile(kind: .ember, pos: e.body, vel: to.normalized * (2 * difficulty.boltSpeed), life: 120, from: e.id))
                 play(.shoot)
                 e.state = .idle
-                e.cooldown = 60 + rng.int(0..<30)
+                e.cooldown = difficulty.hurried(60 + rng.int(0..<30))
             }
         default:
             let dir = dist < 62 ? to.normalized * -0.75 : dist > 105 ? to.normalized * 0.6
                 : to.normalized.perpendicular * (e.id.isMultiple(of: 2) ? 0.4 : -0.4)
             _ = walk(&e, dir)
-            if e.cooldown == 0 && dist < 165 { e.state = .windup; e.timer = 26 }
+            if e.cooldown == 0 && dist < 165 { e.state = .windup; e.timer = difficulty.hurried(26) }
         }
     }
 
@@ -208,14 +208,14 @@ extension Game {
                 e.timer = 28
             }
         case .recovering:
-            if e.timer == 0 { e.state = .idle; e.cooldown = 35 }
+            if e.timer == 0 { e.state = .idle; e.cooldown = difficulty.hurried(35) }
         default:
             _ = walk(&e, to.normalized * 0.5)
             guard dist < 110 && e.cooldown == 0 else { return }
             // Up in the snow, it strikes the ground when someone is close. Whoever rolls through the ring finds it dazed.
             e.move = e.biome == .snow && dist < 54 ? 1 : 0
             e.state = .windup
-            e.timer = e.move == 1 ? Self.slamWindup : 30
+            e.timer = difficulty.hurried(e.move == 1 ? Self.slamWindup : 30)
         }
     }
 

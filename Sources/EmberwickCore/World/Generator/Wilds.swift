@@ -60,14 +60,8 @@ extension WorldGenerator {
             guard spacing.allows(t) else { continue }
             // Paths are the safer way, though not a safe one.
             if rng.chance(0.9), disc(t, 10).contains(where: { world.ground[$0.tile] == .path }) { continue }
-            let b = world.biome(t), r = rng.unit()
-            let kind: EnemyKind = switch b {
-            case .meadow: .slime
-            case .autumn: r < 0.5 ? .slime : r < 0.8 ? .bat : .husk
-            case .fen: r < 0.45 ? .slime : r < 0.85 ? .husk : .bat
-            case .snow: r < 0.4 ? .bat : r < 0.75 ? .slime : .golem
-            }
-            world.spawns.append(Spawn(kind: kind, tile: t, biome: b))
+            let b = world.biome(t)
+            world.spawns.append(Spawn(kind: .roaming(b, rng.unit()), tile: t, biome: b))
             spacing.add(t)
         }
     }
@@ -138,6 +132,38 @@ extension WorldGenerator {
             for (dx, dy) in [(-1, 2), (4, 2), (5, 1), (-2, 1)] where rng.chance(0.6) {
                 let t = Tile(h.tile.x + dx, h.tile.y + dy)
                 if world.ground(t) == world.biome(t).ground && roomy(t, busy) { place(.clutter, t) }
+            }
+        }
+    }
+}
+
+private extension EnemyKind {
+    /// Who lives in a land. `r` is a random number from 0 to 1.
+    static func roaming(_ b: Biome, _ r: Float) -> EnemyKind {
+        switch b {
+        case .meadow: .slime
+        case .autumn: r < 0.5 ? .slime : r < 0.8 ? .bat : .husk
+        case .fen: r < 0.45 ? .slime : r < 0.85 ? .husk : .bat
+        case .snow: r < 0.4 ? .bat : r < 0.75 ? .slime : .golem
+        }
+    }
+}
+
+extension World {
+    /// More monsters beside the paths, at least so many tiles from each other, for those who want it harder. The island is finished
+    /// by then and nothing else on it changes.
+    mutating func addLurkers(_ gap: Float) {
+        var rng = RNG(seed: seed ^ 0x10BB_1E5), spacing = Spacing(gap, size: size)
+        let steps = distances(from: Tile(village.x, village.y + 2))
+        for y in 0..<size {
+            for x in 0..<size where ground[Tile(x, y)] == .path && rng.chance(0.5) {
+                let way = Vec2(angle: rng.range(0, 2 * .pi), length: rng.range(3, 9))
+                let t = Tile(x + Int(way.x.rounded()), y + Int(way.y.rounded()))
+                guard contains(t), steps[t] > 0, ground[t] == biome[t].ground, t.distance(to: village) > 16, spacing.allows(t),
+                      shrines.allSatisfy({ $0.center.distance(to: t) > 13 }), huts.allSatisfy({ $0.distance(to: t) > 13 }),
+                      charms.allSatisfy({ $0.tile.distance(to: t) > 10 }) else { continue }
+                spawns.append(Spawn(kind: .roaming(biome[t], rng.unit()), tile: t, biome: biome[t]))
+                spacing.add(t)
             }
         }
     }

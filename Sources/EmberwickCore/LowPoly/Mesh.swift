@@ -97,6 +97,8 @@ struct Mesh {
     var material = Material.solid
     /// The wind takes hold of what is higher than `calm`, the more the higher up. In the units of the mesh.
     var wind: Float = 0, calm: Float = 0
+    /// What sways in one piece: how far, and where in a gust it is, 1 to 255. Only for leaves, which carry that in place of their glow.
+    private var piece: (sway: UInt32, gust: UInt32)?
     /// Everything turns this color, all the way at 1.
     var tint: (paint: Paint, amount: Float)?
     /// Whether it turns to glass where it hides the player. The ground does not.
@@ -115,6 +117,7 @@ struct Mesh {
     }
 
     private func extra(_ height: Float, _ last: Float) -> UInt32 {
+        if let piece { return piece.sway | piece.gust << 8 | material.rawValue << 16 | UInt32(clamp(last, 0, 1) * 255) << 24 }
         let sway = wind > 0 ? clamp((height - calm) * wind, 0, 1) : 0
         return UInt32(sway * 255) | UInt32(glow * 255) << 8 | material.rawValue << 16 | UInt32(clamp(last, 0, 1) * 255) << 24
     }
@@ -278,6 +281,9 @@ struct Mesh {
         material = .leaf
         for (k, (ball, ramp)) in parts.enumerated() {
             if clumps {
+                // A smooth shape that the wind bends looks like jelly. Neighbors follow one another, since gusts travel.
+                let place = pose(ball.at), turns = (place.x * 0.03 + place.z * 0.016) / (2 * .pi)
+                piece = (UInt32(clamp((ball.at.y - calm) * wind, 0, 1) * 255), 1 + UInt32((turns - turns.rounded(.down)) * 254))
                 let last = ramp[ramp.count - 1]
                 var others: [Ball] = []
                 for (i, o) in parts.enumerated() where i != k { others.append(o.0) }
@@ -319,6 +325,7 @@ struct Mesh {
             }
         }
         material = was
+        piece = nil
     }
 
     /// An outline in x and y, drawn out along z: gables and roofs. The outline runs counterclockwise and bulges outward.

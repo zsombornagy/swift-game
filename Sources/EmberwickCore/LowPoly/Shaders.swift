@@ -47,6 +47,9 @@ public enum Shaders {
         } else if (sway > 0.0) {
             // Gusts travel over the land.
             float gust = sin(time * 0.035 - p.x * 0.03 - p.z * 0.016) + 0.35 * sin(time * 0.083 + p.x * 0.11 + p.y * 0.1);
+            // A clump of leaves moves in one piece, and less than loose ones. All its corners know where in the gust it is.
+            float turn = (floor(extra.y * 255.0 + 0.5) - 1.0) / 254.0 * 2.0 * PI;
+            if (material == 5.0 && turn >= 0.0) gust = 0.55 * sin(time * 0.035 - turn) + 0.12 * sin(time * 0.061 - turn * 3.0);
             p.x += gust * sway * 2.4;
             p.z += gust * sway * 0.9;
             if (material == 1.0) {
@@ -215,7 +218,9 @@ public enum Shaders {
             return;
         }
         vec3 toEye = normalize(u[\(Uniforms.eye)].xyz + u[\(Uniforms.origin)].xyz - at);
-        bool figure = material == 4.0, leaf = material == 5.0, ground = material <= 1.0 && kind.w < 0.5;
+        bool figure = material == 4.0, leaf = material == 5.0;
+        if (leaf) glow = 0.0;
+        bool ground = material <= 1.0 && kind.w < 0.5;
         vec3 n = normalize(face), albedo = paint.rgb;
         float alpha = paint.a * (1.0 - glass * 0.70), shine = 0.0, foam = 0.0;
         vec2 slope = u[\(Uniforms.sun)].xy;

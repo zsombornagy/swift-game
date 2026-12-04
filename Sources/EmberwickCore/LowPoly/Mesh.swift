@@ -103,8 +103,10 @@ struct Mesh {
     var tint: (paint: Paint, amount: Float)?
     /// Whether it turns to glass where it hides the player. The ground does not.
     var glassy = false
-    /// How thick the line around it is, 0 to 1. Only for people and monsters, and never together with `glassy`.
+    /// How thick the line around it is, 0 to 1. Never together with `glassy`.
     var outline: Float = 0
+    /// The same for what is `glassy`. Thin things would be nothing but line.
+    var line: Float = 1
     /// Stones have edges. Everything else that comes as a `blob` is round.
     var faceted = false
     /// Faces differ a little from one another, or large ones look like plastic.
@@ -135,7 +137,7 @@ struct Mesh {
             let k = vertices.count / 3
             tone = 1 + (Self.noise.cell(k, Int(a.x * 3)) - 0.5) * 2 * grain
         }
-        let color = packed(paint * tone), last: Float = glassy ? 1 : outline
+        let color = packed(paint * tone), last: Float = glassy ? 0.51 + 0.49 * line : outline
         vertices.append(Vertex(x: p.x, y: p.y, z: p.z, nx: n.x, ny: n.y, nz: n.z, color: color, extra: extra(a.y, last)))
         vertices.append(Vertex(x: q.x, y: q.y, z: q.z, nx: n.x, ny: n.y, nz: n.z, color: color, extra: extra(b.y, last)))
         vertices.append(Vertex(x: r.x, y: r.y, z: r.z, nx: n.x, ny: n.y, nz: n.z, color: color, extra: extra(c.y, last)))
@@ -253,7 +255,7 @@ struct Mesh {
             }
             for j in [a, b, d] {
                 let v = placed[j], m = normals[j]
-                vertices.append(Vertex(x: v.x, y: v.y, z: v.z, nx: m.x, ny: m.y, nz: m.z, color: packed(tones[j]), extra: extra(places[j].y, glassy ? 1 : outline)))
+                vertices.append(Vertex(x: v.x, y: v.y, z: v.z, nx: m.x, ny: m.y, nz: m.z, color: packed(tones[j]), extra: extra(places[j].y, glassy ? 0.51 + 0.49 * line : outline)))
             }
         }
     }
@@ -279,6 +281,9 @@ struct Mesh {
         let middle = (low + high) * 0.5, half = (high - low) * 0.5
         let was = material
         material = .leaf
+        let drawn = line
+        // Loose leaves would be a scribble.
+        if !clumps { line *= 0.35 }
         for (k, (ball, ramp)) in parts.enumerated() {
             if clumps {
                 // A smooth shape that the wind bends looks like jelly. Neighbors follow one another, since gusts travel.
@@ -320,12 +325,13 @@ struct Mesh {
                 let foot = p - along * (long * 0.4), tip = p + along * (long * 0.6), l = p - across * wide, m = p + across * wide
                 for v in [foot, l, tip, foot, tip, m] {
                     let w = pose(v)
-                    vertices.append(Vertex(x: w.x, y: w.y, z: w.z, nx: normal.x, ny: normal.y, nz: normal.z, color: tone, extra: extra(v.y, glassy ? 1 : outline)))
+                    vertices.append(Vertex(x: w.x, y: w.y, z: w.z, nx: normal.x, ny: normal.y, nz: normal.z, color: tone, extra: extra(v.y, glassy ? 0.51 + 0.49 * line : outline)))
                 }
             }
         }
         material = was
         piece = nil
+        line = drawn
     }
 
     /// An outline in x and y, drawn out along z: gables and roofs. The outline runs counterclockwise and bulges outward.

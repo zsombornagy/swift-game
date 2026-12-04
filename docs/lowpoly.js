@@ -4,7 +4,7 @@
 
 // The others are in LowPolyRenderer.Pass.
 const SHADOW = 0, OUTLINE = 2, CUT = 3, VEIL = 4, GLASS = 5, SIGN = 7;
-const OUTLINE_COPIES = 8;
+const OUTLINE_COPIES = 6;
 const STRIDE = 32;
 
 /**
@@ -120,7 +120,7 @@ export function openScene(game) {
             gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
           }
           pass = draws[i];
-          const scene = pass >= CUT && pass <= GLASS ? glassy : solid;
+          const scene = pass >= OUTLINE && pass <= GLASS ? glassy : solid;
           gl.useProgram(scene.program);
           gl.uniform1f(scene.pass, pass);
           gl.depthMask(pass <= VEIL);

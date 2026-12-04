@@ -146,16 +146,20 @@ public enum Shaders {
         if (pass == 2.0) {
             vec3 back = normalize(u[\(Uniforms.eye)].xyz), up = vec3(0.0, back.z, -back.y);
             float turn = float(gl_InstanceID) * 2.0 * PI / \(Float(LowPolyRenderer.outlineCopies));
-            p += (vec3(cos(turn), 0.0, 0.0) + up * sin(turn)) * extra.w * 0.30;
+            float material = floor(extra.z * 255.0 + 0.5), wide = 0.90 * (material == 4.0 || extra.w < 0.5 ? extra.w : (extra.w - 0.51) / 0.49);
+            p += (vec3(cos(turn), 0.0, 0.0) + up * sin(turn)) * wide;
+            // The steeper a face is, the further back its line has to be, or it would cover the face itself. Round things and figures do not need it.
+            float facing = max(abs(dot(normal, back)), 0.10);
+            float far = material == 4.0 || material == 5.0 ? 2.5 : 1.6 + wide * sqrt(1.0 - min(facing * facing, 1.0)) / facing;
             gl_Position = view * vec4(p, 1.0);
             // Only its depth moves away. Moving all of it would also pull it toward the middle of the view.
-            vec4 behind = view * vec4(p - back * 2.5, 1.0);
+            vec4 behind = view * vec4(p - back * far, 1.0);
             gl_Position.z = behind.z / behind.w * gl_Position.w;
         }
         mist = vec4(0.0);
         air = vec4(0.0, 0.0, 0.0, 1.0);
-        // No triangle is so large that it reaches into the view from out there.
-        if (max(abs(gl_Position.x), abs(gl_Position.y)) < gl_Position.w * 1.7) breathe();
+        // No triangle is so large that it reaches into the view from out there. Lines are black in any air, and there are many of them.
+        if (pass != 2.0 && max(abs(gl_Position.x), abs(gl_Position.y)) < gl_Position.w * 1.7) breathe();
     }
     """
 
@@ -207,14 +211,13 @@ public enum Shaders {
         float glass = 0.0;
     #ifdef GLASS
         glass = clear(at, kind);
-        if (pass == 3.0 ? glass > 0.0 : glass <= 0.0) discard;
+        if (pass <= 3.0 ? glass > 0.0 : glass <= 0.0) discard;
         if (pass == 4.0) { result = vec4(0.0); return; }
     #endif
 
         vec3 shade = u[\(Uniforms.shade)].rgb, light = u[\(Uniforms.light)].rgb;
         if (pass == 2.0) {
-            // A dark shade of their own color, not ink.
-            result = vec4(mix(mix(shade * 0.35, paint.rgb * 0.30, 0.5), mist.rgb, mist.a * 0.75) * filterColor, 1.0);
+            result = vec4(vec3(0.02, 0.02, 0.03) * filterColor, 1.0);
             return;
         }
         vec3 toEye = normalize(u[\(Uniforms.eye)].xyz + u[\(Uniforms.origin)].xyz - at);

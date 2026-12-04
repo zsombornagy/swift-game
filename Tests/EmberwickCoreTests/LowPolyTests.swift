@@ -167,20 +167,23 @@ final class LowPolyTests: XCTestCase {
         XCTAssertEqual(i.tap(10, 10), [], "nobody buys by accident")
     }
 
-    /// Only people and monsters have a line around them, drawn after they are and before anything that is see-through.
-    func testFiguresHaveAnOutline() {
+    /// Everything but the ground, grass and water has a line around it, drawn before anything that is see-through.
+    func testThingsHaveAnOutline() {
         let g = Game(seed: 3, size: smallIsland), r = LowPolyRenderer(g)
         g.begin()
         g.update(Input())
         r.step()
         r.frame(blend: 1, width: 1152, height: 648, zoom: 3, dim: 1)
         let moving = r.takeUploads().first { $0.slot == 0 }!.vertices, lines = r.draws.filter { $0.pass == .outline }
-        XCTAssertEqual(lines.count, 1)
-        XCTAssertEqual(lines[0].slot, 0)
+        // What moves comes last, and what stands around before it.
+        XCTAssertGreaterThan(lines.count, 1)
+        XCTAssertEqual(lines.filter { $0.slot == 0 }.count, 1)
+        let last = lines.last!
+        XCTAssertEqual(last.slot, 0)
         // Less for strips that are seen from their edge.
-        let outlined = moving[lines[0].first..<(lines[0].first + lines[0].count)]
+        let outlined = moving[last.first..<(last.first + last.count)]
         XCTAssertGreaterThan(outlined.filter { $0.extra >> 24 == 255 }.count * 2, outlined.count)
-        XCTAssertTrue(moving[(lines[0].first + lines[0].count)...].allSatisfy { $0.extra >> 24 == 0 })
+        XCTAssertTrue(moving[(last.first + last.count)...].allSatisfy { $0.extra >> 24 == 0 })
         XCTAssertEqual(r.draws.map(\.pass.rawValue), r.draws.map(\.pass.rawValue).sorted(), "passes come in order")
     }
 

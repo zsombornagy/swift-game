@@ -12,7 +12,7 @@ public final class LowPolyRenderer: GameReader {
         /// Into the shadow map, seen from the sun.
         case shadow = 0
         case solid = 1
-        /// A dark line around people and monsters. Drawn `outlineCopies` times, each moved a little in another direction and
+        /// A black line around everything but the ground, grass and water. Drawn `outlineCopies` times, each moved a little in another direction and
         /// away from the viewer, so that only a rim of it shows.
         case outline = 2
         /// As `solid`, without what has turned to glass.
@@ -27,14 +27,14 @@ public final class LowPolyRenderer: GameReader {
         case sign = 7
 
         /// Drawn with `Shaders.glassFragment`.
-        public var mayBeGlass: Bool { self == .cut || self == .veil || self == .glass }
+        public var mayBeGlass: Bool { self == .outline || self == .cut || self == .veil || self == .glass }
     }
     public struct Draw { public let pass: Pass, slot: Int, first: Int, count: Int }
 
     public let game: Game
     /// The same as those of the interface, for the sign with a key on it.
     var keys = KeyNames()
-    public static let shadowSize = 2048, outlineCopies = 8
+    public static let shadowSize = 2048, outlineCopies = 6
 
     public private(set) var uniforms = [Float](repeating: 0, count: Uniforms.count * 4)
     public private(set) var draws: [Draw] = []
@@ -148,6 +148,7 @@ public final class LowPolyRenderer: GameReader {
         lamps.removeAll(keepingCapacity: true)
         ring.width = 0
         for m in [0, 1, 2, 3, 4] { clear(m) }
+        things.outline = 1
 
         let aspect = Float(width) / Float(max(1, height)), tall = Float(height) / Float(max(1, zoom)) * 0.94
         let distance = tall / 2 / Self.lens
@@ -259,7 +260,6 @@ public final class LowPolyRenderer: GameReader {
     /// Everything that moves goes into one heap, which is sent anew for every frame.
     private func finish() {
         var all = figures.vertices
-        let a = all.count
         all.reserveCapacity(all.count + things.vertices.count + sparks.vertices.count + glows.vertices.count + signs.vertices.count)
         all += things.vertices
         let b = all.count
@@ -278,7 +278,8 @@ public final class LowPolyRenderer: GameReader {
         for s in solids where !s.glassy { draws.append(Draw(pass: .solid, slot: s.slot, first: 0, count: s.count)) }
         draw(.solid, 0, c)
         for s in grasses { draws.append(Draw(pass: .solid, slot: s.slot, first: 0, count: s.count)) }
-        draw(.outline, 0, a)
+        for s in solids where s.lined > 0 { draws.append(Draw(pass: .outline, slot: s.slot, first: 0, count: s.lined)) }
+        draw(.outline, 0, b)
         for s in solids where s.glassy { draws.append(Draw(pass: .cut, slot: s.slot, first: 0, count: s.count)) }
         for s in waters { draws.append(Draw(pass: .clear, slot: s.slot, first: 0, count: s.count)) }
         for pass in [Pass.veil, .glass] { for s in solids where s.glassy { draws.append(Draw(pass: pass, slot: s.slot, first: 0, count: s.count)) } }
@@ -379,11 +380,14 @@ public final class LowPolyRenderer: GameReader {
         var ground = (slot: 0, count: 0), grass = (slot: 0, count: 0), water = (slot: 0, count: 0)
         /// Props that can be cut, that move by themselves, and that give light.
         var cuttable: [Int] = [], lively: [Int] = [], standing = 0, used = 0
+        /// How many corners of `ground` belong to props. They come first.
+        var standingCorners = 0
     }
     private var chunks: [Tile: Chunk] = [:]
     /// Shrines and then bridges, made when first seen.
     private var buildings: [Int: (slot: Int, count: Int)] = [:]
-    private var solids: [(slot: Int, count: Int, glassy: Bool)] = [], grasses: [(slot: Int, count: Int)] = [], waters: [(slot: Int, count: Int)] = []
+    /// The first `lined` corners have a line around them.
+    private var solids: [(slot: Int, count: Int, lined: Int, glassy: Bool)] = [], grasses: [(slot: Int, count: Int)] = [], waters: [(slot: Int, count: Int)] = []
     private var nextSlot = 1, freeSlots: [Int] = [], frames = 0
     private static let kept = 72, chunkPixels = Float(GroundBuilder.chunk * tileSize)
 
@@ -433,7 +437,7 @@ public final class LowPolyRenderer: GameReader {
                 m.shrine(sh)
                 buildings[k] = keep(m)
             }
-            solids.append((buildings[k]!.slot, buildings[k]!.count, windowed(c.x - r, c.y - r, r * 2, r * 2)))
+            solids.append((buildings[k]!.slot, buildings[k]!.count, buildings[k]!.count, windowed(c.x - r, c.y - r, r * 2, r * 2)))
             addShrine(k)
         }
         for (k, b) in world.bridges.enumerated() {
@@ -444,10 +448,11 @@ public final class LowPolyRenderer: GameReader {
                 var m = Mesh()
                 // Along x, or turned so that it runs south.
                 m.pose = b.eastWest ? m.pose.moved(x, 0, z) : m.pose.moved(x + w, 0, z).turned(-.pi / 2)
+                m.outline = 1
                 m.bridge(b)
                 buildings[id] = keep(m)
             }
-            solids.append((buildings[id]!.slot, buildings[id]!.count, false))
+            solids.append((buildings[id]!.slot, buildings[id]!.count, buildings[id]!.count, false))
         }
         for (k, site) in world.charms.enumerated() {
             let c = site.tile.center
@@ -460,7 +465,7 @@ public final class LowPolyRenderer: GameReader {
                     m.ruinFloor(p)
                     buildings[id] = keep(m)
                 }
-                solids.append((buildings[id]!.slot, buildings[id]!.count, false))
+                solids.append((buildings[id]!.slot, buildings[id]!.count, 0, false))
             }
             addCharmSite(site)
         }
@@ -480,7 +485,7 @@ public final class LowPolyRenderer: GameReader {
         chunks[at] = c
         if c.ground.count > 0 {
             let s = Self.chunkPixels
-            solids.append((c.ground.slot, c.ground.count, windowed(Float(at.x) * s, Float(at.y) * s, s, s)))
+            solids.append((c.ground.slot, c.ground.count, c.standingCorners, windowed(Float(at.x) * s, Float(at.y) * s, s, s)))
         }
         if c.grass.count > 0 { grasses.append(c.grass) }
         if c.water.count > 0 { waters.append(c.water) }
@@ -514,6 +519,7 @@ public final class LowPolyRenderer: GameReader {
             }
         }
         ground.glassy = false
+        c.standingCorners = ground.vertices.count
         builder.build(at.x, at.y, ground: &ground, water: &water)
         for id in c.cuttable where world.props[id].active { c.standing += 1 }
         c.ground = keep(ground)

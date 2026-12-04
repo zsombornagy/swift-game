@@ -149,6 +149,7 @@ extension Mesh {
         trunk(3.8, 28, Paint("d").mixed(Paint("n"), 0.3))
         crown([((V3(0, 36, 0), V3(16, 9, 16)), ramp), ((V3(2, 42, 0), V3(9, 6, 9)), Array(ramp.dropFirst()))], seed: seed)
         // Curtains of leaves hang almost to the ground.
+        line = 0.25
         let n = 26
         for k in 0..<n {
             let a = Float(k) / Float(n) * 2 * .pi, b = a + 0.25, r: Float = 14.5, h = Float((k * 7 + seed) % 5)
@@ -162,6 +163,7 @@ extension Mesh {
             triangle(p, end, q, ramp[k % 3])
             (wind, calm) = was
         }
+        line = 1
     }
 
     private mutating func pine(_ seed: Int, snow: Bool, _ k: Float) {
@@ -328,6 +330,7 @@ extension Mesh {
             }
         default:
             let leaf = Paint(["w", "e", "q", "x"][p.biome.rawValue])
+            line = 0.3
             for k in 0..<6 {
                 let a = Float(k) * 1.05, c = sin(a), s = cos(a)
                 let mid = V3(c * 4, 3.2, s * 4), side = V3(s * 1.4, 0, -c * 1.4)
@@ -335,17 +338,20 @@ extension Mesh {
                 triangle(mid - side, mid + side, V3(c * 7.5, 0.7, s * 7.5), leaf * 0.88)
             }
         }
+        line = 1
         pose = was
     }
 
     mutating func reeds(_ p: Prop) {
         wind = 1 / 40
+        line = 0.2
         for k in 0..<8 {
             let h = Mesh.scatter(p.look, k), x = Float(h % 15) - 7, z = Float(h >> 8 & 15) - 7, up: Float = 15 + Float(h >> 12 & 7)
             let foot = V3(x, -14, z), tip = V3(x + Float(h >> 16 & 3) - 1.5, up, z)
             beam(foot, tip, 0.55, 0.35, sides: 3, Paint(k % 2 == 0 ? "h" : "q"))
             if k % 3 != 1 { post(tip.x, tip.z, from: up - 4, to: up + 0.6, 1.1, 1, sides: 8, Paint("b")) }
         }
+        line = 1
         wind = 0
     }
 

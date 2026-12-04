@@ -66,8 +66,16 @@ to get wrong and what no test or compiler would tell you.
 
 - After any change to the game, run `scripts/build-web.sh`, or the browser version in `docs/` goes stale. Then run
   `node --test Tests/studio.test.mjs`.
-- The version is in `Version.swift` and in `iOS/Info.plist`. It goes up when the user wants a new release, and the commit gets a tag with
-  a "v" before it. Ask before you tag.
 - If the look changed, re-record the images in `docs/` and check that the README still describes the game.
 - Commit after every finished step, without waiting to be asked, with the rebuilt browser version and images in the same
   commit. One step is one change that makes sense by itself. Say what changed and why. Do not push unless asked.
+
+## Releasing
+
+Only when the user asks for it.
+
+- Pushing `main` is a release by itself: GitHub Pages serves `docs/` from it, and people play there, with saves from older versions.
+- The version is in `Version.swift` and in `iOS/Info.plist`. Raise both, commit, and tag that commit on `main` with a "v" before the number.
+- Build `Emberwick.exe` with `scripts/build-windows.sh` from exactly that commit, and attach it to a GitHub release of the tag.
+- The notes are for players: what is new since the last tag, how to get past the warning of Windows, and what nobody has tried yet.
+- Afterwards, compare `emberwick.wasm` on the live page with the one in `docs/`, and play it for a moment.

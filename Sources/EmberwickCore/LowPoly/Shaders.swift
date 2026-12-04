@@ -127,7 +127,7 @@ public enum Shaders {
         float column = exp(-max(at.y + 4.0, -6.0) / 15.0) / max(toEye.y, 0.3);
         float fog = 1.0 - exp(-column * (0.15 + 1.35 * smoothstep(0.22, 0.80, bank)) * u[\(Uniforms.sun)].w * (0.25 + 0.75 * parted));
         float depth = smoothstep(1.02, 1.55, distance(eye, at - u[\(Uniforms.origin)].xyz) / length(eye));
-        float beam = strength > 0.01 && pass != 2.0 ? shafts(toEye) : 0.0;
+        float beam = strength > 0.01 ? shafts(toEye) : 0.0;
         mist = vec4(mix(shade * 1.55 + 0.03, light * 0.94, beam * min(1.0, strength * 2.2)), max(fog * 0.85, max(depth * 0.50, beam * beam * strength * 0.30)));
         air.rgb = litAir(toEye) * u[\(Uniforms.light)].w;
         float clouds = u[\(Uniforms.sun)].z;
@@ -143,23 +143,21 @@ public enum Shaders {
         vec3 p = at - u[\(Uniforms.origin)].xyz;
         mat4 view = mat4(u[0], u[1], u[2], u[3]);
         gl_Position = view * vec4(p, 1.0);
-        if (pass == 2.0) {
-            vec3 back = normalize(u[\(Uniforms.eye)].xyz), up = vec3(0.0, back.z, -back.y);
-            float turn = float(gl_InstanceID) * 2.0 * PI / \(Float(LowPolyRenderer.outlineCopies));
-            float material = floor(extra.z * 255.0 + 0.5), wide = 0.90 * (material == 4.0 || extra.w < 0.5 ? extra.w : (extra.w - 0.51) / 0.49);
-            p += (vec3(cos(turn), 0.0, 0.0) + up * sin(turn)) * wide;
-            // The steeper a face is, the further back its line has to be, or it would cover the face itself. Round things and figures do not need it.
-            float facing = max(abs(dot(normal, back)), 0.10);
-            float far = material == 4.0 || material == 5.0 ? 2.5 : 1.6 + wide * sqrt(1.0 - min(facing * facing, 1.0)) / facing;
-            gl_Position = view * vec4(p, 1.0);
-            // Only its depth moves away. Moving all of it would also pull it toward the middle of the view.
-            vec4 behind = view * vec4(p - back * far, 1.0);
-            gl_Position.z = behind.z / behind.w * gl_Position.w;
-        }
         mist = vec4(0.0);
         air = vec4(0.0, 0.0, 0.0, 1.0);
-        // No triangle is so large that it reaches into the view from out there. Lines are black in any air, and there are many of them.
-        if (pass != 2.0 && max(abs(gl_Position.x), abs(gl_Position.y)) < gl_Position.w * 1.7) breathe();
+        if (pass == 1.0) {
+            float material = floor(extra.z * 255.0 + 0.5), wide = material == 4.0 || extra.w < 0.5 ? extra.w : (extra.w - 0.51) / 0.49;
+            // The steeper a face is, the further back its line has to be, or it would cover the face itself. Round things and figures do not need it.
+            vec3 back = normalize(u[\(Uniforms.eye)].xyz);
+            float facing = max(abs(dot(normal, back)), 0.10);
+            float far = material == 4.0 || material == 5.0 ? 2.5 : 1.6 + (wide * \(lineWidth) + 0.5) * sqrt(1.0 - min(facing * facing, 1.0)) / facing;
+            vec4 behind = view * vec4(p - back * far, 1.0);
+            gl_Position.z = behind.z / behind.w * gl_Position.w;
+            mist = vec4(wide, far / \(deepest), 0.0, 1.0);
+            return;
+        }
+        // No triangle is so large that it reaches into the view from out there.
+        if (max(abs(gl_Position.x), abs(gl_Position.y)) < gl_Position.w * 1.7) breathe();
     }
     """
 
@@ -212,14 +210,16 @@ public enum Shaders {
     #ifdef GLASS
         glass = clear(at, kind);
         if (pass <= 3.0 ? glass > 0.0 : glass <= 0.0) discard;
-        if (pass == 4.0) { result = vec4(0.0); return; }
+        if (pass == 5.0) { result = vec4(0.0); return; }
+        // Water is drawn before the lines, and would not hide those below it.
+        if (pass == 1.0) {
+            if (at.y < \(GroundBuilder.waterLevel)) discard;
+            result = vec4(mist.xy, 0.0, 1.0);
+            return;
+        }
     #endif
 
         vec3 shade = u[\(Uniforms.shade)].rgb, light = u[\(Uniforms.light)].rgb;
-        if (pass == 2.0) {
-            result = vec4(vec3(0.02, 0.02, 0.03) * filterColor, 1.0);
-            return;
-        }
         vec3 toEye = normalize(u[\(Uniforms.eye)].xyz + u[\(Uniforms.origin)].xyz - at);
         bool figure = material == 4.0, leaf = material == 5.0;
         if (leaf) glow = 0.0;
@@ -288,6 +288,67 @@ public enum Shaders {
         col = mix(col, mist.rgb, mist.a * (1.0 - glow * 0.7) * (figure ? 0.75 : 1.0));
         col += air.rgb * (figure ? 0.30 : 1.0);
         result = vec4(col * filterColor * alpha, alpha);
+    }
+    """
+
+    /// How wide lines are, in game pixels, and how far back they can be.
+    private static let lineWidth: Float = 0.9, deepest: Float = 17
+    /// Covers the view with one triangle.
+    public static let linesVertex = """
+    void main() { gl_Position = vec4(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0, 0.0, 1.0); }
+    """
+    /// Looks around every pixel for the nearest thing that has a line as wide as that. The depth of the line is tested against what
+    /// has been drawn, and there every pixel has several depths, so the inner edge of a line is smooth. The outer one fades.
+    public static let linesFragment = """
+    uniform vec4 u[\(Uniforms.count)];
+    const float PI = 3.14159265;
+    uniform highp sampler2D edgeDepth;
+    uniform sampler2D edgeKind;
+    out vec4 result;
+    // How far from the viewer.
+    float away(float z) { return -0.5333333 * length(u[\(Uniforms.eye)].xyz) / (z * 2.0 - 1.0 - 1.1333333); }
+    // All in pixels of the picture of edges, which may have several for each one on the screen: `fine` in a row.
+    float fine, radius, own, front, most, depth, nearest;
+    vec2 middle;
+    bool rim;
+    void look(vec2 off, bool close) {
+        ivec2 there = ivec2(clamp(middle + off, vec2(0.0), vec2(textureSize(edgeDepth, 0) - 1)));
+        float z = texelFetch(edgeDepth, there, 0).r;
+        if (z >= 1.0) { rim = rim || close; return; }
+        vec2 other = texelFetch(edgeKind, there, 0).rg;
+        float far = away(z), gap = length(vec2(there) + 0.5 - middle);
+        if (close && far - other.g * \(deepest) > front + 0.8) rim = true;
+        float cover = clamp((other.r * radius - gap + 0.5) / fine + 0.5, 0.0, 1.0);
+        if (cover >= 0.5) nearest = min(nearest, z);
+        if (far < front && cover > most) { most = cover; depth = z; }
+    }
+    void main() {
+        fine = u[\(Uniforms.eye)].w;
+        middle = gl_FragCoord.xy * fine;
+        radius = \(lineWidth) * float(textureSize(edgeDepth, 0).y) / (2.0 * \(LowPolyRenderer.lens) * length(u[\(Uniforms.eye)].xyz));
+        own = texelFetch(edgeDepth, ivec2(middle), 0).r;
+        vec2 kind = texelFetch(edgeKind, ivec2(middle), 0).rg;
+        front = own < 1.0 ? away(own) - kind.g * \(deepest) : 1e9;
+        most = 0.0;
+        depth = 1.0;
+        nearest = own;
+        rim = false;
+        // Every pixel around, or for wide lines every second or third, so that they do not take longer.
+        float apart = max(1.0, floor(radius / 4.0)), end = radius + fine * 0.5;
+        int reach = min(int(ceil(end / apart)), 7);
+        for (int y = -reach; y <= reach; y++) {
+            for (int x = -reach; x <= reach; x++) {
+                vec2 off = (vec2(float(x), float(y)) + (fine > 1.0 ? 0.5 : 0.0)) * apart;
+                float gap = length(off);
+                if (gap <= end + 0.5) look(off, gap < fine * 1.25);
+            }
+        }
+        if (most >= 0.5) depth = nearest;
+        // Where a thing covers only part of this pixel, its own line fills the rest.
+        else if (own < 1.0 && rim) { most = clamp(kind.r * radius / fine + 0.5, 0.0, 1.0); depth = nearest; }
+        if (most <= 0.0) discard;
+        gl_FragDepth = depth;
+        result = vec4(vec3(0.02, 0.02, 0.03) * u[\(Uniforms.filter)].rgb, 1.0) * most;
     }
     """
 

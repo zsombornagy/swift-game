@@ -63,7 +63,6 @@ struct OpenGL {
     let enableAttribute: @convention(c) (UInt32) -> Void
     let attribute: @convention(c) (UInt32, Int32, UInt32, UInt8, Int32, UnsafeRawPointer?) -> Void
     let drawArrays: @convention(c) (UInt32, Int32, Int32) -> Void
-    let drawCopies: @convention(c) (UInt32, Int32, Int32, Int32) -> Void
 
     let genTextures: @convention(c) (Int32, UnsafeMutablePointer<UInt32>?) -> Void
     let deleteTextures: @convention(c) (Int32, UnsafePointer<UInt32>?) -> Void
@@ -102,7 +101,6 @@ struct OpenGL {
         genBuffers = try find("GenBuffers"); deleteBuffers = try find("DeleteBuffers"); bindBuffer = try find("BindBuffer"); bufferData = try find("BufferData")
         genVertexArrays = try find("GenVertexArrays"); deleteVertexArrays = try find("DeleteVertexArrays"); bindVertexArray = try find("BindVertexArray")
         enableAttribute = try find("EnableVertexAttribArray"); attribute = try find("VertexAttribPointer"); drawArrays = try find("DrawArrays")
-        drawCopies = try find("DrawArraysInstanced")
         genTextures = try find("GenTextures"); deleteTextures = try find("DeleteTextures"); activeTexture = try find("ActiveTexture")
         bindTexture = try find("BindTexture"); texParameter = try find("TexParameteri"); texImage = try find("TexImage2D"); texSubImage = try find("TexSubImage2D")
         genFramebuffers = try find("GenFramebuffers"); bindFramebuffer = try find("BindFramebuffer"); framebufferTexture = try find("FramebufferTexture2D")

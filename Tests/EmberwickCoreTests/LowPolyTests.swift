@@ -167,14 +167,14 @@ final class LowPolyTests: XCTestCase {
         XCTAssertEqual(i.tap(10, 10), [], "nobody buys by accident")
     }
 
-    /// Everything but the ground, grass and water has a line around it, drawn before anything that is see-through.
+    /// Everything but the ground, grass and water has a line around it. The lines themselves are one triangle, after the water and before glass.
     func testThingsHaveAnOutline() {
         let g = Game(seed: 3, size: smallIsland), r = LowPolyRenderer(g)
         g.begin()
         g.update(Input())
         r.step()
         r.frame(blend: 1, width: 1152, height: 648, zoom: 3, dim: 1)
-        let moving = r.takeUploads().first { $0.slot == 0 }!.vertices, lines = r.draws.filter { $0.pass == .outline }
+        let moving = r.takeUploads().first { $0.slot == 0 }!.vertices, lines = r.draws.filter { $0.pass == .edges }
         // What moves comes last, and what stands around before it.
         XCTAssertGreaterThan(lines.count, 1)
         XCTAssertEqual(lines.filter { $0.slot == 0 }.count, 1)
@@ -184,7 +184,13 @@ final class LowPolyTests: XCTestCase {
         let outlined = moving[last.first..<(last.first + last.count)]
         XCTAssertGreaterThan(outlined.filter { $0.extra >> 24 == 255 }.count * 2, outlined.count)
         XCTAssertTrue(moving[(last.first + last.count)...].allSatisfy { $0.extra >> 24 == 0 })
-        XCTAssertEqual(r.draws.map(\.pass.rawValue), r.draws.map(\.pass.rawValue).sorted(), "passes come in order")
+        // Water is the one thing out of order: it has to be there before the lines.
+        let passes = r.draws.map(\.pass), cut = passes.firstIndex(of: .lines)!
+        let before = passes[..<cut], water = before.reversed().prefix { $0 == .clear }.count
+        for part in [before.dropLast(water), passes[cut...]] {
+            XCTAssertEqual(part.map(\.rawValue), part.map(\.rawValue).sorted(), "passes come in order")
+        }
+        XCTAssertEqual(r.draws.filter { $0.pass == .lines }.map(\.count), [3])
     }
 
     /// Browsers on Windows translate shaders to Direct3D, where this does not compile. Nothing else here would notice.

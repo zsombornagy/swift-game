@@ -11,33 +11,41 @@ public final class LowPolyRenderer: GameReader {
     public enum Pass: Int32 {
         /// Into the shadow map, seen from the sun.
         case shadow = 0
-        case solid = 1
-        /// A black line around everything but the ground, grass and water. Drawn `outlineCopies` times, each moved a little in another direction and
-        /// away from the viewer, so that only a rim of it shows.
-        case outline = 2
+        /// What has a line around it, all but the ground, grass and water. It goes into a picture of its own, `edgeScale` times as large as the view, that holds
+        /// how deep the line is (a little behind the thing itself) and how wide.
+        case edges = 1
+        case solid = 2
         /// As `solid`, without what has turned to glass.
         case cut = 3
-        /// How near the glass is, and nothing to see yet. From here on, everything is blended with what is there.
-        case veil = 4
+        /// The lines, in one go over the whole view: black wherever something in the picture of `edges` is near enough.
+        /// Comes after the water, which is blended but leaves no depth. From here on, everything is blended with what is there.
+        case lines = 4
+        /// How near the glass is, and nothing to see yet.
+        case veil = 5
         /// The glass itself. From here on, nothing hides what comes later.
-        case glass = 5
+        case glass = 6
         /// Adds to what is there, or covers it thinly.
-        case clear = 6
+        case clear = 7
         /// The same, but in front of everything.
-        case sign = 7
+        case sign = 8
 
         /// Drawn with `Shaders.glassFragment`.
-        public var mayBeGlass: Bool { self == .outline || self == .cut || self == .veil || self == .glass }
+        public var mayBeGlass: Bool { self == .edges || self == .cut || self == .veil || self == .glass }
+        public var leavesDepth: Bool { rawValue <= Pass.cut.rawValue || self == .veil }
+        public var blends: Bool { rawValue >= Pass.lines.rawValue }
     }
     public struct Draw { public let pass: Pass, slot: Int, first: Int, count: Int }
 
     public let game: Game
     /// The same as those of the interface, for the sign with a key on it.
     var keys = KeyNames()
-    public static let shadowSize = 2048, outlineCopies = 6
+    public static let shadowSize = 2048
 
     public private(set) var uniforms = [Float](repeating: 0, count: Uniforms.count * 4)
     public private(set) var draws: [Draw] = []
+    /// How many times as wide and high as the view the picture of `edges` is. With one depth for each pixel, lines would have steps
+    /// that crawl along them while the camera moves.
+    public private(set) var edgeScale = 1
     private var uploads: [(slot: Int, vertices: [Vertex])] = []
 
     let relief: Relief
@@ -144,6 +152,8 @@ public final class LowPolyRenderer: GameReader {
         let at = previousCamera + (camera - previousCamera) * blend
         focus = V3(at.x, relief.height(at) * 0.8, at.y)
         sky = Sky(clock: clock, ambient: ambient, gloom: gloom)
+        // Pixels of a large view are so small that nobody sees their steps, and twice as many would take too much memory.
+        edgeScale = width * height <= 2_400_000 ? 2 : 1
         draws.removeAll(keepingCapacity: true)
         lamps.removeAll(keepingCapacity: true)
         ring.width = 0
@@ -213,7 +223,7 @@ public final class LowPolyRenderer: GameReader {
         set(2, r.z * fx, u.z * fy, b.z * p, -b.z)
         set(3, 0, 0, -distance * p + q, distance)
         set(Uniforms.origin, focus.x, focus.y, focus.z, now)
-        set(Uniforms.eye, b.x * distance, b.y * distance, b.z * distance)
+        set(Uniforms.eye, b.x * distance, b.y * distance, b.z * distance, Float(edgeScale))
         set(Uniforms.ambient, ambient.r, ambient.g, ambient.b, sky.shadowStrength)
         set(Uniforms.sun, sky.shadow.x, sky.shadow.y, sky.clouds, sky.mist * mist)
 
@@ -275,13 +285,15 @@ public final class LowPolyRenderer: GameReader {
             for s in solids { draws.append(Draw(pass: .shadow, slot: s.slot, first: 0, count: s.count)) }
             draw(.shadow, 0, b)
         }
+        for s in solids where s.lined > 0 { draws.append(Draw(pass: .edges, slot: s.slot, first: 0, count: s.lined)) }
+        draw(.edges, 0, b)
         for s in solids where !s.glassy { draws.append(Draw(pass: .solid, slot: s.slot, first: 0, count: s.count)) }
         draw(.solid, 0, c)
         for s in grasses { draws.append(Draw(pass: .solid, slot: s.slot, first: 0, count: s.count)) }
-        for s in solids where s.lined > 0 { draws.append(Draw(pass: .outline, slot: s.slot, first: 0, count: s.lined)) }
-        draw(.outline, 0, b)
         for s in solids where s.glassy { draws.append(Draw(pass: .cut, slot: s.slot, first: 0, count: s.count)) }
         for s in waters { draws.append(Draw(pass: .clear, slot: s.slot, first: 0, count: s.count)) }
+        // One triangle that covers everything. It needs no corners of its own.
+        draws.append(Draw(pass: .lines, slot: 0, first: 0, count: 3))
         for pass in [Pass.veil, .glass] { for s in solids where s.glassy { draws.append(Draw(pass: pass, slot: s.slot, first: 0, count: s.count)) } }
         draw(.clear, c, d)
         draw(.sign, d, all.count)

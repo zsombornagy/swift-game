@@ -3,8 +3,7 @@
 // The game says what to draw, in LowPolyRenderer.swift, and brings its own shaders. This only passes it on.
 
 // The others are in LowPolyRenderer.Pass.
-const SHADOW = 0, OUTLINE = 2, CUT = 3, VEIL = 4, GLASS = 5, SIGN = 7;
-const OUTLINE_COPIES = 6;
+const SHADOW = 0, EDGES = 1, CUT = 3, LINES = 4, VEIL = 5, GLASS = 6, SIGN = 8;
 const STRIDE = 32;
 
 /**
@@ -35,7 +34,7 @@ export function openScene(game) {
     if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(`The shaders do not fit together: ${gl.getProgramInfoLog(p)}`);
     return { program: p, uniforms: gl.getUniformLocation(p, "u"), pass: gl.getUniformLocation(p, "pass") };
   };
-  const shadows = program(0, 1), solid = program(2, 3), glassy = program(2, 4);
+  const shadows = program(0, 1), solid = program(2, 3), glassy = program(2, 4), lines = program(5, 6);
 
   const size = game.shadowSize(), shadowMap = gl.createTexture(), shadowBuffer = gl.createFramebuffer();
   gl.bindTexture(gl.TEXTURE_2D, shadowMap);
@@ -47,6 +46,29 @@ export function openScene(game) {
   gl.bindFramebuffer(gl.FRAMEBUFFER, shadowBuffer);
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, shadowMap, 0);
   gl.drawBuffers([gl.NONE]);
+
+  // What has a line around it: how deep, and how wide. As large as the view, or twice that.
+  const edgeBuffer = gl.createFramebuffer(), edges = { depth: null, kind: null, width: 0, height: 0 };
+  gl.useProgram(lines.program);
+  gl.uniform1i(gl.getUniformLocation(lines.program, "edgeDepth"), 1);
+  gl.uniform1i(gl.getUniformLocation(lines.program, "edgeKind"), 2);
+  const nothing = gl.createVertexArray();
+  function fitEdges(width, height) {
+    if (edges.width === width && edges.height === height) return;
+    Object.assign(edges, { width, height });
+    gl.bindFramebuffer(gl.FRAMEBUFFER, edgeBuffer);
+    for (const [k, [name, format, place]] of [["depth", gl.DEPTH_COMPONENT24, gl.DEPTH_ATTACHMENT], ["kind", gl.RGBA8, gl.COLOR_ATTACHMENT0]].entries()) {
+      gl.deleteTexture(edges[name]);
+      edges[name] = gl.createTexture();
+      gl.activeTexture(gl.TEXTURE1 + k);
+      gl.bindTexture(gl.TEXTURE_2D, edges[name]);
+      gl.texStorage2D(gl.TEXTURE_2D, 1, format, width, height);
+      for (const [what, value] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE],
+        [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, what, value);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, place, gl.TEXTURE_2D, edges[name], 0);
+    }
+    gl.activeTexture(gl.TEXTURE0);
+  }
 
   /** Vertex arrays and their buffers, by the number the game gave them. */
   const slots = new Map();
@@ -91,6 +113,8 @@ export function openScene(game) {
       }
       game.sceneFrame(blend, width, height, zoom);
       take();
+      const fine = game.edgeScale();
+      fitEdges(width * fine, height * fine);
       const uniforms = new Float32Array(game.memory.buffer, game.uniformData(), game.uniformCount());
       const draws = new Int32Array(game.memory.buffer, game.drawData(), game.drawCount() * 4);
 
@@ -107,31 +131,41 @@ export function openScene(game) {
       let pass = SHADOW;
       for (let i = 0; i < draws.length; i += 4) {
         if (draws[i] !== pass) {
+          const next = draws[i];
           if (pass === SHADOW) {
-            gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-            gl.viewport(0, 0, width, height);
-            gl.clearColor(0.1, 0.12, 0.2, 1);
-            gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-            for (const scene of [solid, glassy]) {
+            for (const scene of [solid, glassy, lines]) {
               gl.useProgram(scene.program);
               gl.uniform4fv(scene.uniforms, uniforms);
             }
             gl.bindTexture(gl.TEXTURE_2D, shadowMap);
             gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
           }
-          pass = draws[i];
-          const scene = pass >= OUTLINE && pass <= GLASS ? glassy : solid;
+          // First the edges, and then everything that is seen.
+          if (pass === SHADOW || pass === EDGES) {
+            gl.bindFramebuffer(gl.FRAMEBUFFER, next === EDGES ? edgeBuffer : null);
+            const scale = next === EDGES ? fine : 1;
+            gl.viewport(0, 0, width * scale, height * scale);
+            if (next === EDGES) gl.clearColor(0, 0, 0, 0); else gl.clearColor(0.1, 0.12, 0.2, 1);
+            gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+          }
+          pass = next;
+          gl.depthMask(pass <= CUT || pass === VEIL);
+          if (pass >= LINES) gl.enable(gl.BLEND); else gl.disable(gl.BLEND);
+          if (pass === SIGN) gl.disable(gl.DEPTH_TEST);
+          if (pass === LINES) {
+            gl.useProgram(lines.program);
+            gl.bindVertexArray(nothing);
+            gl.drawArrays(gl.TRIANGLES, draws[i + 2], draws[i + 3]);
+            continue;
+          }
+          const scene = pass === EDGES || pass === CUT || pass === VEIL || pass === GLASS ? glassy : solid;
           gl.useProgram(scene.program);
           gl.uniform1f(scene.pass, pass);
-          gl.depthMask(pass <= VEIL);
-          if (pass >= VEIL) gl.enable(gl.BLEND); else gl.disable(gl.BLEND);
-          if (pass === SIGN) gl.disable(gl.DEPTH_TEST);
         }
         const slot = slots.get(draws[i + 1]);
         if (!slot) continue;
         gl.bindVertexArray(slot.array);
-        if (pass === OUTLINE) gl.drawArraysInstanced(gl.TRIANGLES, draws[i + 2], draws[i + 3], OUTLINE_COPIES);
-        else gl.drawArrays(gl.TRIANGLES, draws[i + 2], draws[i + 3]);
+        gl.drawArrays(gl.TRIANGLES, draws[i + 2], draws[i + 3]);
       }
       return canvas;
     },

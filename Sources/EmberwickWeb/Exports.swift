@@ -165,15 +165,16 @@ func uploadData(_ i: Int32) -> UnsafeRawPointer? { Page.uploads[Int(i)].vertices
 @_expose(wasm, "drawCount") @_cdecl("drawCount") func drawCount() -> Int32 { Int32(Page.draws.count / 4) }
 @_expose(wasm, "drawData") @_cdecl("drawData")
 func drawData() -> UnsafeRawPointer? { Page.draws.withUnsafeBytes { $0.baseAddress } }
+@_expose(wasm, "edgeScale") @_cdecl("edgeScale") func edgeScale() -> Int32 { Int32(Page.session.world?.edgeScale ?? 1) }
 @_expose(wasm, "uniformCount") @_cdecl("uniformCount") func uniformCount() -> Int32 { Int32(Shaders.uniformCount * 4) }
 @_expose(wasm, "uniformData") @_cdecl("uniformData")
 func uniformData() -> UnsafeRawPointer? { Page.session.world?.uniforms.withUnsafeBytes { $0.baseAddress } }
 @_expose(wasm, "shadowSize") @_cdecl("shadowSize") func shadowSize() -> Int32 { Int32(LowPolyRenderer.shadowSize) }
 
-/// 0 and 1 are the two shaders for shadows, 2 and 3 those for everything else, and 4 takes the place of 3 for what may turn to glass.
+/// 0 and 1 are the two shaders for shadows, 2 and 3 those for everything else, 4 takes the place of 3 for what may turn to glass, and 5 and 6 draw lines.
 @_expose(wasm, "shaderText") @_cdecl("shaderText")
 func shaderText(_ i: Int32) -> UnsafeMutablePointer<UInt8> {
-    Exchange.write(Array([Shaders.shadowVertex, Shaders.shadowFragment, Shaders.vertex, Shaders.fragment, Shaders.glassFragment][Int(i)].utf8))
+    Exchange.write(Array([Shaders.shadowVertex, Shaders.shadowFragment, Shaders.vertex, Shaders.fragment, Shaders.glassFragment, Shaders.linesVertex, Shaders.linesFragment][Int(i)].utf8))
 }
 
 // MARK: - Cheats and measuring

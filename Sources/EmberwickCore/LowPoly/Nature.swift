@@ -14,8 +14,8 @@ extension Mesh {
         switch p.biome {
         case .meadow:
             switch v {
-            case 0...3: broadleaf(Paint.ramp(["GhwH", "Ghwl", "Gh2H", "hwHl"][v]), seed)
-            case 4, 5: broadleaf(Paint.ramp("Ghwl"), seed, fruit: Paint(v == 4 ? "R" : "W"))
+            case 0...3: broadleaf(Paint.ramp(["GhwH", "Ghwl", "Gh2H", "hwHl"][v]), seed, clumps: true)
+            case 4, 5: broadleaf(Paint.ramp("Ghwl"), seed, fruit: Paint(v == 4 ? "R" : "W"), clumps: true)
             case 6, 7: oak(Paint.ramp(v == 6 ? "GhwH" : "Gh2H"), seed)
             case 8, 9: birch(Paint.ramp("hwHl"), seed)
             case 10: poplar(Paint.ramp("GhwH"), seed)
@@ -54,11 +54,25 @@ extension Mesh {
         post(0, 0, from: 4, to: high, r, r * 0.7, sides: 9, paint)
     }
 
-    private mutating func broadleaf(_ ramp: [Paint], _ seed: Int, fruit: Paint? = nil) {
+    private mutating func broadleaf(_ ramp: [Paint], _ seed: Int, fruit: Paint? = nil, clumps: Bool = false) {
         trunk(3, 22)
-        let light = Array(ramp.dropFirst())
-        crown([((V3(0, 29, 0), V3(14, 11.5, 14)), ramp), ((V3(-3, 38, 2), V3(10.5, 9, 10.5)), light), ((V3(8, 27, 6), V3(8, 7, 8)), ramp),
-                 ((V3(-9, 28, 6), V3(6.5, 6, 6.5)), ramp)], seed: seed)
+        if clumps {
+            // Five around, three above them, and one on top.
+            var parts: [(Ball, [Paint])] = [((V3(0, 41, 0), V3(7.8, 6.6, 7.8)), ramp)]
+            for k in 0..<3 {
+                let a = (Float(k) + 0.25) * 2 * .pi / 3
+                parts.append(((V3(sin(a) * 6.2, 34.5 + Float((seed >> k) & 1), cos(a) * 6.2), V3(7.8, 6.6, 7.8)), ramp))
+            }
+            for k in 0..<5 {
+                let a = Float(k) * 2 * .pi / 5, big = 1 + Float((seed >> k) & 3) * 0.05
+                parts.append(((V3(sin(a) * 8.5, 26.5 + Float(k % 2) * 2, cos(a) * 8.5), V3(7.6, 6.8, 7.6) * big), ramp))
+            }
+            crown(parts, seed: seed, size: 4.2, clumps: true)
+        } else {
+            let light = Array(ramp.dropFirst())
+            crown([((V3(0, 29, 0), V3(14, 11.5, 14)), ramp), ((V3(-3, 38, 2), V3(10.5, 9, 10.5)), light), ((V3(8, 27, 6), V3(8, 7, 8)), ramp),
+                     ((V3(-9, 28, 6), V3(6.5, 6, 6.5)), ramp)], seed: seed)
+        }
         guard let fruit else { return }
         for k in 0..<9 {
             let a = Float(k) * 2.4, h = Float((k * 5) % 9)

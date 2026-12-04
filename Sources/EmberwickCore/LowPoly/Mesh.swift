@@ -269,20 +269,29 @@ struct Mesh {
     }
 
     /// A crown of leaves: a dark inside, and many small leaves on it that stick out at the rim. `size` is how long one is.
-    mutating func crown(_ parts: [(Ball, [Paint])], seed: Int, size: Float = 4.6) {
+    /// In `clumps`, every ball is smooth and light on top, and leaves only hang from its lower edge, so that each shows as one shape.
+    mutating func crown(_ parts: [(Ball, [Paint])], seed: Int, size: Float = 4.6, clumps: Bool = false) {
         var low = parts[0].0.at - parts[0].0.reach, high = parts[0].0.at + parts[0].0.reach
         for p in parts { low = pointwiseMin(low, p.0.at - p.0.reach); high = pointwiseMax(high, p.0.at + p.0.reach) }
         let middle = (low + high) * 0.5, half = (high - low) * 0.5
         let was = material
         material = .leaf
         for (k, (ball, ramp)) in parts.enumerated() {
-            blob(ball.at, ball.reach * 0.88, [ramp[0] * 0.62, ramp[0] * 0.80, ramp[min(1, ramp.count - 1)] * 0.85], seed: seed + k, lumps: 0.12, detail: 2)
+            if clumps {
+                let last = ramp[ramp.count - 1]
+                var others: [Ball] = []
+                for (i, o) in parts.enumerated() where i != k { others.append(o.0) }
+                blob(ball.at, ball.reach * 0.97, [ramp[0] * 0.75, ramp[0], ramp[1], ramp[2], last, last], seed: seed + k, lumps: 0.20, detail: 3,
+                     others: others)
+            } else {
+                blob(ball.at, ball.reach * 0.88, [ramp[0] * 0.62, ramp[0] * 0.80, ramp[min(1, ramp.count - 1)] * 0.85], seed: seed + k, lumps: 0.12, detail: 2)
+            }
             let r = ball.reach, n = max(16, Int((r.x * r.y + r.y * r.z + r.z * r.x) * 4.19 / (size * size * 0.50)))
             for j in 0..<n {
                 // Evenly around a ball, and then a little off.
                 let h = Mesh.scatter(seed * 31 + k * 7 + 5, j), h1 = Float(h & 255) / 255, h2 = Float(h >> 8 & 255) / 255, h3 = Float(h >> 16 & 255) / 255
                 let y = 1 - 2 * (Float(j) + 0.5) / Float(n)
-                guard y > -0.75 else { continue }
+                guard y > -0.75, !clumps || y < 0.30 else { continue }
                 let a = Float(j) * 2.399963 + h1 * 0.5, flat = (1 - y * y).squareRoot(), dir = V3(sin(a) * flat, y, cos(a) * flat)
                 let p: V3 = ball.at + dir * r * (0.90 + h2 * 0.16)
                 var buried = false
@@ -295,12 +304,13 @@ struct Mesh {
                 if placedOut.dot(LowPolyRenderer.back) < -0.45 { continue }
                 // It hangs: outward, down, and a little to one side.
                 let side = out.cross(abs(out.y) > 0.95 ? V3(1, 0, 0) : V3(0, 1, 0)).unit, down = side.cross(out)
-                let turn = (h3 - 0.5) * 3.4, flow: V3 = down * -cos(turn) + side * sin(turn)
-                let along: V3 = (flow + out * (0.15 + 0.55 * h1)).unit, across = along.cross(out).unit
-                let long = size * (0.75 + 0.5 * h2), wide = long * 0.36
-                let round = ((p - middle) / half + out * 0.7).unit, normal = (pose(round) - pose.o).unit
-                let t = clamp(((p.y - low.y) / (high.y - low.y)) * 0.80 + h3 * 0.32 - 0.06, 0, 0.999)
-                let tone = packed(ramp[Int(t * Float(ramp.count))] * (0.90 + 0.18 * h1))
+                let turn = (h3 - 0.5) * (clumps ? 0.9 : 3.4), flow: V3 = down * -cos(turn) + side * sin(turn)
+                let along: V3 = (flow + out * (clumps ? 0.35 + 0.35 * h1 : 0.15 + 0.55 * h1)).unit, across = along.cross(out).unit
+                let long = size * (0.75 + 0.5 * h2), wide = long * (clumps ? 0.42 : 0.36)
+                let round = ((p - middle) / half * (clumps ? 0.45 : 1) + out * (clumps ? 1 : 0.7)).unit, normal = (pose(round) - pose.o).unit
+                let up = (p.y - low.y) / (high.y - low.y)
+                let t = clamp(clumps ? (y + 0.50) * 0.50 + h3 * 0.10 : up * 0.80 + h3 * 0.32 - 0.06, 0, 0.999)
+                let tone = packed(ramp[Int(t * Float(ramp.count))] * (clumps ? 0.97 + 0.05 * h1 : 0.90 + 0.18 * h1))
                 let foot = p - along * (long * 0.4), tip = p + along * (long * 0.6), l = p - across * wide, m = p + across * wide
                 for v in [foot, l, tip, foot, tip, m] {
                     let w = pose(v)

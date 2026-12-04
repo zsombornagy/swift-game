@@ -271,6 +271,8 @@ public enum Shaders {
             float rim = pow(1.0 - clamp(dot(n, toEye), 0.0, 1.0), 2.5);
             if (!ground) col += light * rim * (figure ? 0.22 + 0.34 * lit : 0.08 + 0.26 * lit);
         }
+        // The side of a crown away from the sun is darker than other things in the shade, or it looks flat.
+        if (leaf) col *= mix(1.0, 0.70 + 0.30 * smoothstep(0.05, 0.60, direct), min(strength * 2.0, 1.0));
         // Stronger colors, but not in the light of lamps and in the mist.
         col = max(mix(vec3(lum(col)), col, 1.25), 0.0);
         col += albedo * lamps * u[\(Uniforms.shade)].w * (figure ? 0.62 : 1.0);

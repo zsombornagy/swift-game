@@ -281,7 +281,7 @@ struct Mesh {
                 let last = ramp[ramp.count - 1]
                 var others: [Ball] = []
                 for (i, o) in parts.enumerated() where i != k { others.append(o.0) }
-                blob(ball.at, ball.reach * 0.97, [ramp[0] * 0.75, ramp[0], ramp[1], ramp[2], last, last], seed: seed + k, lumps: 0.20, detail: 3,
+                blob(ball.at, ball.reach * 0.97, [ramp[0] * 0.45, ramp[0] * 0.65, ramp[0], ramp[1], ramp[2], last], seed: seed + k, lumps: 0.20, detail: 3,
                      others: others)
             } else {
                 blob(ball.at, ball.reach * 0.88, [ramp[0] * 0.62, ramp[0] * 0.80, ramp[min(1, ramp.count - 1)] * 0.85], seed: seed + k, lumps: 0.12, detail: 2)
@@ -309,8 +309,8 @@ struct Mesh {
                 let long = size * (0.75 + 0.5 * h2), wide = long * (clumps ? 0.42 : 0.36)
                 let round = ((p - middle) / half * (clumps ? 0.45 : 1) + out * (clumps ? 1 : 0.7)).unit, normal = (pose(round) - pose.o).unit
                 let up = (p.y - low.y) / (high.y - low.y)
-                let t = clamp(clumps ? (y + 0.50) * 0.50 + h3 * 0.10 : up * 0.80 + h3 * 0.32 - 0.06, 0, 0.999)
-                let tone = packed(ramp[Int(t * Float(ramp.count))] * (clumps ? 0.97 + 0.05 * h1 : 0.90 + 0.18 * h1))
+                let t = clamp(clumps ? (y + 0.30) * 0.45 + h3 * 0.10 : up * 0.80 + h3 * 0.32 - 0.06, 0, 0.999)
+                let tone = packed(ramp[Int(t * Float(ramp.count))] * (clumps ? 0.72 + 0.06 * h1 : 0.90 + 0.18 * h1))
                 let foot = p - along * (long * 0.4), tip = p + along * (long * 0.6), l = p - across * wide, m = p + across * wide
                 for v in [foot, l, tip, foot, tip, m] {
                     let w = pose(v)

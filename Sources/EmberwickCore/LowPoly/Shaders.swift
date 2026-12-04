@@ -6,6 +6,12 @@ public enum Shaders {
     /// How many groups of four numbers `u` holds.
     public static let uniformCount = Uniforms.count
 
+    /// Out of the palette, so that a theme changes it.
+    private static func color(_ key: Character) -> String {
+        let p = Paint(key)
+        return "(vec3(\(Int(p.r)), \(Int(p.g)), \(Int(p.b))) / 255.0)"
+    }
+
     private static let shared = """
     uniform vec4 u[\(Uniforms.count)];
     uniform float pass;
@@ -44,7 +50,7 @@ public enum Shaders {
         if (material == 2.0) {
             p.y += sin(p.x * 0.11 + time * 0.021) * 0.7 + sin(p.z * 0.16 - time * 0.027 + p.x * 0.05) * 0.6;
             p.y += (noise(p.xz * 0.12 + time * 0.006) - 0.5) * 1.6;
-        } else if (sway > 0.0) {
+        } else if (sway > 0.0 && material < 5.5) {
             // Gusts travel over the land.
             float gust = sin(time * 0.035 - p.x * 0.03 - p.z * 0.016) + 0.35 * sin(time * 0.083 + p.x * 0.11 + p.y * 0.1);
             // A clump of leaves moves in one piece, and less than loose ones. All its corners know where in the gust it is.
@@ -106,7 +112,7 @@ public enum Shaders {
     // How much of the way to the viewer lies in the sun: shafts between the trees.
     float shafts(vec3 toEye) {
         // Leaves are small and many. Half of it is enough for them.
-        int steps = extra.z > 0.018 ? 5 : 10;
+        int steps = extra.z > 0.018 && extra.z < 0.022 ? 5 : 10;
         float sum = 0.0, way = max(0.0, 70.0 - at.y) / max(toEye.y, 0.3);
         for (int i = 0; i < steps; i++) {
             vec3 s = shadowPlace(at + toEye * way * (float(i) + 0.5) / float(steps)) * 0.5 + 0.5;
@@ -200,6 +206,100 @@ public enum Shaders {
 
     float lum(vec3 c) { return dot(c, vec3(0.30, 0.55, 0.15)); }
 
+    // What is drawn on the ground, as in the pixel art: patches of three tones, tufts in drifts, stones on the paths and a lip of turf beside
+    // them. All of it lies still in the world and has edges as soft as one pixel is wide, so it does not shimmer.
+    float inside(float d, float soft) { return clamp(0.5 - d / soft, 0.0, 1.0); }
+    // How far a place is from a blade of grass that narrows from its foot to its tip, less than nothing within it.
+    float blade(vec2 p, vec2 foot, vec2 tip, float wide) {
+        vec2 a = p - foot, b = tip - foot;
+        float t = clamp(dot(a, b) / dot(b, b), 0.0, 1.0);
+        return length(a - b * t) - wide * (1.0 - t * 0.85);
+    }
+    vec3 drawing(vec3 c, int land, vec2 p, float edge) {
+        vec2 soft2 = fwidth(p);
+        float soft = max(max(soft2.x, soft2.y), 0.05);
+        bool grass = land >= \(Ground.meadow.rawValue) && land <= \(Ground.fen.rawValue), path = land == \(Ground.path.rawValue), snow = land == \(Ground.snow.rawValue);
+        bool fen = land == \(Ground.fen.rawValue), sand = land == \(Ground.sand.rawValue);
+        if (land > \(Ground.path.rawValue)) return c;
+        vec3 dark = c * vec3(0.62, 0.68, 0.80), shade = c * vec3(0.80, 0.85, 0.92), light = c * vec3(1.20, 1.15, 1.02);
+        if (path) { shade = c * vec3(0.89, 0.89, 0.92); light = c * vec3(1.15, 1.12, 1.04); }
+        if (sand) { shade = c * vec3(0.91, 0.92, 0.95); light = c * vec3(1.10, 1.09, 1.04); }
+        // It is dark there, and less would not be seen.
+        if (fen) { dark = c * vec3(0.48, 0.55, 0.66); shade = c * vec3(0.70, 0.78, 0.86); light = c * vec3(1.42, 1.34, 1.06); }
+        if (snow) { dark = c * vec3(0.74, 0.82, 0.94); shade = c * vec3(0.84, 0.90, 0.99); light = c * 1.08; }
+        vec2 q = p;
+        // One tone of grass meets the next in a fringe of blades.
+        if (grass) {
+            float column = p.x / 2.4, side = abs(fract(column) - 0.5) * 2.0;
+            q.y += (1.0 - side) * (2.0 + 5.0 * cell(ivec2(int(floor(column)), 500)));
+        }
+        float size = path ? 0.062 : snow || sand ? 0.030 : 0.042;
+        float v = noise(q * vec2(size, size * 1.25)) * 0.66 + noise(vec2(q.x * 0.8 + q.y * 0.75, q.y * 1.0 - q.x * 0.6) * size * 2.1 + 31.0) * 0.34, dv = max(fwidth(v), 0.002);
+        vec3 col = mix(c, light, clamp((v - 0.60) / dv + 0.5, 0.0, 1.0));
+        col = mix(col, shade, clamp(((path ? 0.37 : 0.40) - v) / dv + 0.5, 0.0, 1.0));
+        if (grass) {
+            // Tufts, in drifts.
+            vec2 box = vec2(12.0, 11.0), at0 = floor(p / box);
+            ivec2 i = ivec2(at0);
+            uint h = hash(i + ivec2(7000, 0));
+            if (float(h & 255u) / 255.0 < noise(at0 * 0.21 + 33.0) * 1.1 - 0.22) {
+                vec2 l = p - (at0 + 0.5) * box - vec2(float(h >> 8 & 15u) / 15.0 - 0.5, float(h >> 12 & 15u) / 15.0 - 0.5) * vec2(4.0, 3.0) - vec2(0.0, 2.4);
+                l.x *= (h & 0x10000u) == 0u ? 1.0 : -1.0;
+                float a = min(blade(l, vec2(-0.5, 0.0), vec2(-3.0, -3.0), 0.75), min(blade(l, vec2(0.0, 0.0), vec2(0.4, -5.0), 0.80), blade(l, vec2(0.6, 0.0), vec2(2.9, -3.8), 0.75)));
+                col = mix(col, mix(dark, light, smoothstep(-1.2, -4.2, l.y)), inside(a, soft));
+            }
+        } else if (path) {
+            vec2 box = vec2(13.0, 11.0), at0 = floor(p / box);
+            uint h = hash(ivec2(at0) + ivec2(3000, 0));
+            if (h % 5u == 0u && edge > 2.5) {
+                vec2 l = p - (at0 + 0.5) * box - vec2(float(h >> 8 & 15u) / 15.0 - 0.5, float(h >> 12 & 15u) / 15.0 - 0.5) * vec2(7.0, 5.0);
+                float r = 1.2 + float(h >> 16 & 7u) * 0.12;
+                col = mix(col, dark, inside(length((l - vec2(0.2, 0.6)) * vec2(0.8, 1.0)) - r, soft));
+                col = mix(col, mix(vec3(lum(light)), light, 0.35) * 1.08, inside(length(l * vec2(0.8, 1.0)) - r, soft));
+            }
+        }
+        if (grass) {
+            // Three small things in a group: daisies, fallen leaves or moss.
+            vec2 box = vec2(23.0, 19.0), at0 = floor(p / box + 0.37);
+            uint h = hash(ivec2(at0) + ivec2(9000, 0));
+            if (h % 3u != 0u && noise(at0 * 0.35 + 60.0) > (land == \(Ground.meadow.rawValue) ? 0.60 : 0.50)) {
+                vec2 l = p - (at0 + 0.13) * box - vec2(float(h >> 4 & 7u), float(h >> 7 & 7u)) * 0.6 + 2.0;
+                for (int k = 0; k < 3; k++) {
+                    uint r = h >> (10 + k * 6);
+                    vec2 o = l - vec2(float(k) * 3.4 - 3.4, float(r & 7u) * 0.7 - 2.4);
+                    float turn = float(r >> 3 & 7u) * 0.8;
+                    o = vec2(o.x * cos(turn) + o.y * sin(turn), o.y * cos(turn) - o.x * sin(turn));
+                    if (land == \(Ground.meadow.rawValue)) {
+                        float far = length(o), petals = 1.15 + 0.45 * cos(atan(o.y, o.x + 0.0001) * 5.0);
+                        col = mix(col, \(color("W")), inside(far - petals, soft));
+                        col = mix(col, \(color("y")), inside(far - 0.5, soft));
+                    } else if (fen) {
+                        col = mix(col, mix(light, shade, 0.2), inside(length(o * vec2(0.6, 1.0)) - 1.5, soft));
+                    } else {
+                        vec3 leaf = (r & 1u) == 0u ? \(color("R")) : \(color("o"));
+                        col = mix(col, leaf, inside(length(vec2(o.x * 0.55, abs(o.y) + 0.35)) - 1.05, soft));
+                    }
+                }
+            }
+        } else if (snow || sand) {
+            // What the wind leaves behind: short, bent ridges, lit on one side.
+            vec2 box = vec2(31.0, 13.0), at0 = floor(p / box);
+            uint h = hash(ivec2(at0) + ivec2(5000, 0));
+            if (noise(at0 * 0.4 + 12.0) > 0.46 && h % 4u != 0u) {
+                vec2 l = p - (at0 + 0.5) * box - vec2(float(h >> 8 & 7u) - 3.5, float(h >> 11 & 7u) * 0.6 - 2.1);
+                float half_ = 6.0 + float(h >> 14 & 7u) * 0.7, t = clamp(l.x / half_, -1.0, 1.0);
+                l.y += (1.0 - t * t) * 2.2 - 1.1;
+                float wide = 0.75 * (1.0 - t * t);
+                col = mix(col, dark, inside(abs(l.y) - wide, soft) * step(abs(l.x), half_) * 0.75);
+                col = mix(col, light, inside(abs(l.y - 1.2) - wide * 0.7, soft) * step(abs(l.x), half_));
+            }
+        }
+        // The lip.
+        float ragged = 0.9 + 1.3 * noise(p * 0.45);
+        if (path) col = mix(col, dark, inside(edge - ragged, soft));
+        return col;
+    }
+
     void main() {
         vec3 filterColor = u[\(Uniforms.filter)].rgb;
         float time = u[\(Uniforms.origin)].w, glow = kind.y, material = floor(kind.z * 255.0 + 0.5);
@@ -222,9 +322,10 @@ public enum Shaders {
         vec3 shade = u[\(Uniforms.shade)].rgb, light = u[\(Uniforms.light)].rgb;
         vec3 toEye = normalize(u[\(Uniforms.eye)].xyz + u[\(Uniforms.origin)].xyz - at);
         bool figure = material == 4.0, leaf = material == 5.0;
-        if (leaf) glow = 0.0;
-        bool ground = material <= 1.0 && kind.w < 0.5;
+        bool drawn = material == 6.0, ground = drawn || (material <= 1.0 && kind.w < 0.5);
+        if (leaf || drawn) glow = 0.0;
         vec3 n = normalize(face), albedo = paint.rgb;
+        if (drawn) albedo = drawing(albedo, int(kind.y * 255.0 + 0.5), at.xz, kind.x * \(GroundBuilder.reach));
         float alpha = paint.a * (1.0 - glass * 0.70), shine = 0.0, foam = 0.0;
         vec2 slope = u[\(Uniforms.sun)].xy;
         vec3 sun = normalize(vec3(-slope.x, 1.0, -slope.y));

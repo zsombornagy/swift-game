@@ -29,6 +29,8 @@ enum Material: UInt32 {
     case figure = 4
     /// Lit by the side of the crown it grows on, not by the way it happens to point.
     case leaf = 5
+    /// Does not sway. Carries how far the next kind of ground is and its own kind instead, for the shader to draw on it.
+    case ground = 6
 }
 
 /// A red, green and blue byte each, red in the lowest. Colors come from the palette, so a theme changes them here too.
@@ -155,6 +157,14 @@ struct Mesh {
     mutating func soft(_ a: Soft, _ b: Soft, _ c: Soft) {
         for v in [a, b, c] {
             vertices.append(Vertex(x: v.at.x, y: v.at.y, z: v.at.z, nx: v.normal.x, ny: v.normal.y, nz: v.normal.z, color: packed(v.paint), extra: extra(v.at.y, glassy ? 0.51 + 0.49 * line : outline)))
+        }
+    }
+
+    /// The same for the ground. `edge` is how far the next kind of it is, from 0 to 1.
+    mutating func land(_ corners: [(soft: Soft, edge: Float)], _ kind: Ground) {
+        for (v, edge) in corners {
+            vertices.append(Vertex(x: v.at.x, y: v.at.y, z: v.at.z, nx: v.normal.x, ny: v.normal.y, nz: v.normal.z, color: packed(v.paint),
+                                   extra: UInt32(clamp(edge, 0, 1) * 255) | UInt32(kind.rawValue) << 8 | Material.ground.rawValue << 16))
         }
     }
 

@@ -166,6 +166,29 @@ final class LowPolyTests: XCTestCase {
         XCTAssertTrue(m.slow)
     }
 
+    /// What is drawn on the ground goes on from one square to the next, and there is a lip where a path begins.
+    func testTheGroundIsDrawnWithoutSeams() {
+        let g = Game(seed: 3, size: smallIsland)
+        let builder = GroundBuilder(world: g.world, relief: Relief(g.world), painter: GroundPainter(seed: g.seed))
+        let cx = g.world.village.x / GroundBuilder.chunk, cy = g.world.village.y / GroundBuilder.chunk
+        func corners(_ x: Int, _ y: Int) -> [Vertex] {
+            var ground = Mesh(), water = Mesh()
+            builder.build(x, y, ground: &ground, water: &water)
+            return ground.vertices.filter { $0.extra >> 16 & 255 == Material.ground.rawValue }
+        }
+        struct Place: Hashable { var x: Float, y: Float, z: Float, kind: UInt32 }
+        func edges(_ all: [Vertex]) -> [Place: UInt32] {
+            Dictionary(all.map { (Place(x: $0.x, y: $0.y, z: $0.z, kind: $0.extra >> 8 & 255), $0.extra & 255) }, uniquingKeysWith: { a, _ in a })
+        }
+        let here = corners(cx, cy), left = edges(here), right = edges(corners(cx + 1, cy))
+        let common = left.keys.filter { right[$0] != nil }
+        XCTAssertGreaterThan(common.count, 20)
+        for c in common { XCTAssertEqual(left[c], right[c]) }
+        XCTAssertTrue(here.contains { $0.extra >> 8 & 255 == UInt32(Ground.path.rawValue) && $0.extra & 255 == 0 })
+        XCTAssertTrue(here.contains { $0.extra >> 8 & 255 == UInt32(Ground.path.rawValue) && $0.extra & 255 == 255 })
+        for v in here { XCTAssertEqual(v.extra >> 24, 0, "no line around the ground") }
+    }
+
     /// Both looks name the buttons of a gamepad once it is used, and what people say stays as long as the game thinks.
     func testTextsNameWhatThePlayerUses() {
         let g = Game(seed: 3, size: smallIsland), view = PixelRenderer(g)

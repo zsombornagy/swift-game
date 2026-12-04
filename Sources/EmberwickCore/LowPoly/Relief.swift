@@ -94,7 +94,9 @@ struct GroundBuilder {
         func paint(_ key: Character) -> Paint { k == Int(Ground.autumn.rawValue) ? Paint(key).mixed(Paint("Q"), 0.55) : Paint(key) }
         return (paint(t.0), paint(t.1), paint(t.2))
     }
-    private struct Corner { var at: V3, normal: V3, kind: Ground, wet: Bool }
+    private struct Corner { var at: V3, normal: V3, kind: Ground, wet: Bool, edge: Float = 1 }
+    /// How far from the next kind of ground a corner can tell, in game pixels.
+    static let reach: Float = 6
     private static let beds = ["jtn", "jtn", "QMm", "Xxu"].map { Paint.ramp($0) }
 
     private func wet(_ t: Tile) -> Bool {
@@ -125,13 +127,15 @@ struct GroundBuilder {
     func build(_ cx: Int, _ cy: Int, ground: inout Mesh, water: inout Mesh) {
         let n = Self.chunk * Self.parts, i0 = cx * n, j0 = cy * n
         var corners: [Corner] = []
-        corners.reserveCapacity((n + 1) * (n + 1))
-        for j in 0...n { for i in 0...n { corners.append(corner(i0 + i, j0 + j)) } }
+        // One more on every side, so that both squares agree on their common corners.
+        let m = n + 3
+        corners.reserveCapacity(m * m)
+        for j in -1...n + 1 { for i in -1...n + 1 { corners.append(corner(i0 + i, j0 + j)) } }
+        for j in 1...n + 1 { for i in 1...n + 1 { corners[j * m + i].edge = edge(corners, j * m + i, m) } }
         ground.grain = 0
         for j in 0..<n {
             for i in 0..<n {
-                let a = corners[j * (n + 1) + i], b = corners[j * (n + 1) + i + 1]
-                let d = corners[(j + 1) * (n + 1) + i], c = corners[(j + 1) * (n + 1) + i + 1]
+                let k = (j + 1) * m + i + 1, a = corners[k], b = corners[k + 1], d = corners[k + m], c = corners[k + m + 1]
                 if noise.hash(i0 + i, j0 + j) & 1 == 0 {
                     face(a, d, c, &ground)
                     face(a, c, b, &ground)
@@ -144,6 +148,18 @@ struct GroundBuilder {
                 }
             }
         }
+    }
+
+    /// How far it is from a corner to the next kind of ground, as a part of `reach`.
+    private func edge(_ all: [Corner], _ k: Int, _ m: Int) -> Float {
+        let c = all[k]
+        guard !c.wet else { return 1 }
+        var near = Self.reach
+        for o in [-m - 1, -m, -m + 1, -1, 1, m - 1, m, m + 1] where !all[k + o].wet && all[k + o].kind != c.kind {
+            let p = border(c, all[k + o]).at - c.at
+            near = min(near, (p.x * p.x + p.z * p.z).squareRoot())
+        }
+        return near / Self.reach
     }
 
     /// Short grass, in the color of the ground it grows out of. It stands in loose patches and closely along the paths, whose edges
@@ -182,14 +198,14 @@ struct GroundBuilder {
         }
         // Not right at a corner, or slivers would be left.
         let t = clamp((low + high) / 2, 0.08, 0.92)
-        return Corner(at: from.at + (to.at - from.at) * t, normal: from.normal + (to.normal - from.normal) * t, kind: from.kind, wet: false)
+        return Corner(at: from.at + (to.at - from.at) * t, normal: from.normal + (to.normal - from.normal) * t, kind: from.kind, wet: false, edge: 0)
     }
 
     /// Cut along the borders between kinds of ground, so that the edge of a path is a line and not a row of triangles.
     private func face(_ a: Corner, _ b: Corner, _ c: Corner, _ ground: inout Mesh) {
         if a.wet || b.wet || c.wet { return bank(a, b, c, &ground) }
         func put(_ p: Corner, _ q: Corner, _ r: Corner, _ k: Ground) {
-            ground.soft((p.at, p.normal, tone(k, p.at)), (q.at, q.normal, tone(k, q.at)), (r.at, r.normal, tone(k, r.at)))
+            ground.land([p, q, r].map { (($0.at, $0.normal, tone(k, $0.at)), $0.edge) }, k)
         }
         /// `p` is of another kind than both others.
         func cut(_ p: Corner, _ q: Corner, _ r: Corner) {
@@ -203,7 +219,7 @@ struct GroundBuilder {
         if a.kind == c.kind { return cut(b, c, a) }
         if a.kind == b.kind { return cut(c, a, b) }
         let ab = border(a, b), bc = border(b, c), ca = border(c, a)
-        let m = Corner(at: (ab.at + bc.at + ca.at) * (1 / 3), normal: ab.normal + bc.normal + ca.normal, kind: a.kind, wet: false)
+        let m = Corner(at: (ab.at + bc.at + ca.at) * (1 / 3), normal: ab.normal + bc.normal + ca.normal, kind: a.kind, wet: false, edge: 0)
         for (p, next, last) in [(a, ab, ca), (b, bc, ab), (c, ca, bc)] {
             put(p, next, m, p.kind)
             put(p, m, last, p.kind)

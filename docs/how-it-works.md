@@ -8,7 +8,7 @@ or go [back to the README](../README.md).
 3. [Input](#input)
 4. [How it feels](#how-it-feels)
 5. [Fights](#fights)
-6. [The island](#the-island)
+6. [World generation](#world-generation)
 7. [Saves](#saves)
 8. [Pixel art, lit on the CPU](#pixel-art-lit-on-the-cpu)
 9. [The same game in low-poly 3D](#the-same-game-in-low-poly-3d)
@@ -114,25 +114,55 @@ Three charms trade one strength for another, and only one can be worn at a time.
 In the code: [`Enemies.swift`](../Sources/EmberwickCore/Game/Enemies.swift), [`Hazards.swift`](../Sources/EmberwickCore/Game/Hazards.swift),
 [`Encounters.swift`](../Sources/EmberwickCore/Game/Encounters.swift), [`Charms.swift`](../Sources/EmberwickCore/Game/Charms.swift)
 
-## The island
+## World generation
 
-Every island grows from one number, the seed. These are the steps, on the smallest size:
+Every island grows from one number, the seed. The same seed always gives the same island, so a save only needs the number and not the map.
+Here is an island of the usual size, 512 tiles wide, beside eight of the smallest, to the same scale:
+
+![A large island with four lands, three shrines and winding paths, and eight small ones that all look different](pictures/sizes.png)
+
+**First comes a plan.** Before a single tile is laid, the village gets the middle, and the three shrines go around it, about a third of a turn apart. How
+many chests and monsters there are, and what the village charges, also depends on the size of the island.
+
+### 1. The shape of the land
+
+![A round island with straight borders, then with a bent coast, with bent borders, and with ponds](pictures/land.png)
+
+It starts as a circle with a meadow in the middle, and everything around it belongs to the land of the nearest shrine. Then smooth random noise bends the coast,
+bends the borders between the lands, and cuts out ponds. The fen gets the most water.
+
+### 2. Everything on it
 
 ![Five steps: land and clearings, paths, shrines and village, trees, and at last chests, monsters and secrets](pictures/island.png)
 
-1. **Land.** Noise bends the coast and the borders. Three shrines lie about a third of a turn apart.
-2. **Paths** wind from the village to every shrine, with bridges where they meet water.
-3. **Shrines, the village and hidden huts.** Every villager gets a house that suits them.
-4. **Trees, bushes and rocks**, in woods and clearings.
-5. **Chests, monsters, lamps and secrets**, placed so that they never cut a route.
+1. **Clearings** for the village and the shrines.
+2. **Paths** wind from the village to every shrine. Where one meets water, it gets a straight bridge. Puddles that it only brushes are filled in.
+3. **Shrines, the village and hidden huts.** Every gate faces the village. Villagers swap houses until each lives close to where they stand. Every land hides a
+   trader far from the paths, and one way there is kept free.
+4. **Trees, bushes and rocks.** More noise decides where the woods are dense and where they open up.
+5. **Chests, monsters, lamps and secrets.** Chests keep their distance from each other. Most monsters stay away from the paths, so a path is the safer
+   way, though not a safe one. The charms come last, in a ruin and in two circles of standing stones.
 
-The paths come before anything that could block them, so **every island can be finished by construction**. Each step has random numbers of its own:
-changing how trees grow does not move the village.
+### 3. From tiles to a landscape
 
-The usual island is 512 tiles wide, with about 73,000 things on it and 3,200 places for monsters. It takes about a tenth of a second to build.
-It draws as fast as the smallest, because nothing that runs every frame goes over the whole map.
+The map is made of squares, but you never see them:
 
-In the code: [`WorldGenerator.swift`](../Sources/EmberwickCore/World/Generator/WorldGenerator.swift), [`Plan.swift`](../Sources/EmberwickCore/World/Generator/Plan.swift)
+![The same place as plain tiles, with bent edges, with painted ground, and in the finished game](pictures/ground.png)
+
+Noise bends the edges between the tiles, pixel by pixel. Then the ground is painted, with patches of grass, pebbles and blades that hang over the path. This happens
+piece by piece, shortly before you get there.
+
+### What makes it work
+
+- **Every island can be finished.** The paths come before anything that could block them. Later things only stand where there is a way around them,
+  or where something already stood.
+- **Steps do not disturb each other.** Each has random numbers of its own, so changing how trees grow does not move the village.
+- **A larger island is not a magnified one.** It has more ponds, more bends and more to find, but a shrine or a house stays the same size.
+- **It is quick.** The usual island has about 73,000 things on it and 3,200 places for monsters, and takes about a tenth of a second to build. It draws as
+  fast as the smallest, because nothing that runs every frame goes over the whole map.
+
+In the code: [`WorldGenerator.swift`](../Sources/EmberwickCore/World/Generator/WorldGenerator.swift) and the steps beside it,
+[`Plan.swift`](../Sources/EmberwickCore/World/Generator/Plan.swift), [`GroundPainter.swift`](../Sources/EmberwickCore/World/GroundPainter.swift)
 
 ## Saves
 
@@ -252,8 +282,11 @@ In the code: [`Synth.swift`](../Sources/EmberwickCore/Audio/Synth.swift), [`Soun
 
 ## Tests, and a bot that finishes the game
 
-The autopilot plays through the same four bytes as a person. It explores, shops, dodges, clears the shrines and beats the king. Like a person, it
-needs a moment to notice a monster. This is how it finds its way: the number of steps to a shrine, from everywhere.
+A bot can play the whole game by itself. It explores, shops, dodges, clears the shrines and beats the king. It has no shortcuts: all it can do is press the
+buttons that a player has, and it needs a moment to notice a monster, as a person does.
+
+To find its way, it counts how many steps every tile is away from where it wants to go. Then it keeps walking to a neighboring tile with a smaller
+number. In this picture it wants to go to a shrine. Yellow tiles are close to it, blue ones are far away, and each stripe is five steps wide:
 
 ![A small island, yellow near one shrine and blue far from it, in bands of five steps](pictures/bot.png)
 

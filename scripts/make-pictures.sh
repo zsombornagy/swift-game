@@ -1,5 +1,5 @@
 #!/bin/sh
-# Takes the pictures of docs/how-it-works.md anew, out of the game itself.
+# Takes the pictures of docs/how-it-works.md and the recording at the top of the README anew, out of the game itself.
 #
 # Run it after the look of the game changed, and look at what comes out. Needs SDL2 as the game does, Python 3 and a display with
 # OpenGL. On Linux without one, it uses xvfb-run.
@@ -18,3 +18,4 @@ screen=
 if [ "$(uname)" = Linux ] && [ -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then screen="xvfb-run -a"; fi
 $screen "$SCRATCH/release/Pictures" "$SCRATCH/shots"
 python3 scripts/pictures/png.py "$SCRATCH/shots" docs/pictures
+cp "$SCRATCH/shots/gameplay.gif" docs/gameplay.gif

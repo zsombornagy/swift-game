@@ -17,7 +17,7 @@ The code, the art and the music were written by [Claude Code](https://claude.com
 There is **no game engine and there are no asset files**: no PNGs, no WAVs, no fonts, apart from the icon that an iPhone app must have. Every picture
 in the game is text or code, and every sound is computed. The images in `docs/` are screenshots. It runs on a Mac, as a single file on Windows, on an iPhone and in the browser.
 
-![Gameplay: autumn woods, a shrine in the snow, woods at night and the boss fight](docs/gameplay.gif)
+![Gameplay: a fight in the Cinderwood that changes from pixel art to 3D, slimes in Mirefen in 3D, golems in Rimefell and the boss fight](docs/gameplay.gif)
 
 The Great Lantern has gone cold and the nights are getting longer. Cross a procedurally generated island, win back
 three embers from three shrines, and relight it before the Hollow King stops you.
@@ -82,10 +82,15 @@ few seconds, as a few lines of text, and checks every value when it reads them.
 
 ### An island from a number
 
-Land, paths, shrines and village, woods, and then everything that hides in them. The paths come first, so every island can be finished.
-[More about the island](docs/how-it-works.md#the-island)
+Noise bends a circle into a coast with four lands. Then come paths and bridges, shrines and the village, woods, and everything that hides in them.
+The paths are laid before anything that could block them, so every island can be finished.
+[More about world generation](docs/how-it-works.md#world-generation)
 
 ![Five steps: land and clearings, paths, shrines and village, trees, and at last chests, monsters and secrets](docs/pictures/island.png)
+
+The map is made of squares, but you never see them. This is one place as tiles, with bent edges, painted, and in the game:
+
+![The same place as plain tiles, with bent edges, with painted ground, and in the finished game](docs/pictures/ground.png)
 
 The map shows only what you have seen, and next to it how the journey has gone so far:
 
@@ -93,7 +98,7 @@ The map shows only what you have seen, and next to it how the journey has gone s
 
 ### A bot that finishes the game
 
-The whole game runs without a window, so it can be tested without one. A bot plays it through the same input as a person, from the title to the ending.
+The whole game runs without a window, so it can be tested without one. A bot plays it from the title to the ending, with nothing but the buttons that a player has.
 Other tests generate hundreds of islands, solve every puzzle, damage saves, and make sure that nothing flickers, blinks or lurches.
 [More about the tests](docs/how-it-works.md#tests-and-a-bot-that-finishes-the-game)
 

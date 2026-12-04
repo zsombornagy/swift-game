@@ -1,7 +1,7 @@
 import CSDL2
 @testable import EmberwickCore
 
-// Takes the pictures of docs/how-it-works.md out of the game itself. The same version always gives the same ones, apart from what
+// Takes the pictures of docs/how-it-works.md and the recording in the README out of the game itself. The same version always gives the same ones, apart from what
 // graphics cards do differently in 3D. The only argument is the folder to put them in.
 
 guard let folder = arguments().first else { failToStart("Where should the pictures go?") }
@@ -99,44 +99,69 @@ func takeLight() {
 
 // MARK: - Fights, by the autopilot
 
-/// Lets it play until `moment` has come for the `n`th time, with a little more health than it would have.
-func fight(_ what: String, _ g: Game, hour: Float?, _ n: Int = 1, _ moment: (Game) -> Bool) -> Picture {
-    var bot = Autopilot(), seen = 0, last = 0
-    while g.tick < 60 * 60 * 5 {
+/// A fight that always goes the same way, and a moment in it that is worth a picture.
+struct Fight {
+    let what: String
+    /// The hour stays the same if there is one.
+    let hour: Float?
+    /// Which of the moments that fit.
+    var number = 1
+    let start: () -> Game
+    let moment: (Game) -> Bool
+
+    /// With a little more health than it would have.
+    func step(_ g: Game, _ bot: inout Autopilot) {
         g.player.hp = max(g.player.hp, 7)
         if let hour { g.timeOfDay = hour }
         g.update(bot.input(for: g))
         _ = g.drainSounds()
-        guard g.phase == .playing, g.banner.age > 160, g.player.hurtFlash == 0, g.tick - last > 25, moment(g) else { continue }
-        last = g.tick
-        seen += 1
-        if seen == n { return picture(g).enlarged(2) }
     }
-    failToStart("The fight for the picture of \(what) never came to that. Try another seed")
+
+    /// Lets the bot play until then. Also says how many steps that took.
+    func play() -> (game: Game, steps: Int) {
+        let g = start()
+        var bot = Autopilot(), seen = 0, last = 0, steps = 0
+        while g.tick < 60 * 60 * 5 {
+            step(g, &bot)
+            steps += 1
+            guard g.phase == .playing, g.banner.age > 160, g.player.hurtFlash == 0, g.tick - last > 25, moment(g) else { continue }
+            last = g.tick
+            seen += 1
+            if seen == number { return (g, steps) }
+        }
+        failToStart("The fight for the picture of \(what) never came to that. Try another seed")
+    }
 }
 
-func takeFights() {
-    func shrine(_ seed: UInt64, _ way: Cheat, sharp: Bool = true) -> Game {
-        let g = Game(seed: seed, size: 112)
-        g.enter(.playing)
-        g.cheat(way)
-        g.player.vessel = 12
-        if sharp { g.player.damage = 2 }
-        return g
-    }
-    let king = Game(seed: 7)
-    king.enter(.playing)
-    king.cheat(.boss)
-    keep(.sheet([
-        fight("embers", shrine(3, .cinderwood, sharp: false), hour: dusk, 6) { g in g.hazards.count { $0.kind == .embers && $0.hurts } >= 3 },
-        fight("slimes", shrine(5, .mirefen), hour: dusk, 2) { g in
-            g.enemies.contains { $0.big } && g.enemies.contains { $0.kind == .slime && !$0.big && $0.state == .acting && (31..<48).contains($0.age) }
-        },
-        fight("the ring of ice", shrine(4, .rimefell), hour: 0.85) { g in g.hazards.contains { $0.kind == .frost && (34..<70).contains($0.radius) } },
-        fight("the king", king, hour: nil) { g in
-            g.banner.age > 260 && g.enemies.contains { $0.kind == .king && $0.power == .snow } && g.hazards.contains { $0.kind == .frost && (55..<90).contains($0.radius) }
-        },
-    ], columns: 2), "fights")
+func shrine(_ seed: UInt64, _ way: Cheat, sharp: Bool = true) -> Game {
+    let g = Game(seed: seed, size: 112)
+    g.enter(.playing)
+    g.cheat(way)
+    g.player.vessel = 12
+    if sharp { g.player.damage = 2 }
+    return g
+}
+
+let embers = Fight(what: "embers", hour: dusk, number: 6, start: { shrine(3, .cinderwood, sharp: false) }) { g in
+    g.hazards.count { $0.kind == .embers && $0.hurts } >= 3
+}
+let slimes = Fight(what: "slimes", hour: dusk, number: 2, start: { shrine(5, .mirefen) }) { g in
+    g.enemies.contains { $0.big } && g.enemies.contains { $0.kind == .slime && !$0.big && $0.state == .acting && (31..<48).contains($0.age) }
+}
+let ice = Fight(what: "the ring of ice", hour: 0.85, start: { shrine(4, .rimefell) }) { g in
+    g.hazards.contains { $0.kind == .frost && (34..<70).contains($0.radius) }
+}
+let king = Fight(what: "the king", hour: nil, start: {
+    let g = Game(seed: 7)
+    g.enter(.playing)
+    g.cheat(.boss)
+    return g
+}) { g in
+    g.banner.age > 260 && g.enemies.contains { $0.kind == .king && $0.power == .snow } && g.hazards.contains { $0.kind == .frost && (55..<90).contains($0.radius) }
+}
+
+@MainActor func takeFights() {
+    keep(.sheet([embers, slimes, ice, king].map { picture($0.play().game).enlarged(2) }, columns: 2), "fights")
 }
 
 // MARK: - The island, step by step
@@ -209,6 +234,97 @@ func takeIsland() {
     keep(Picture(colors, width: far.size, height: far.size).enlarged(4), "bot")
 }
 
+/// How the land gets its shape. The last one has to be what the game makes of it.
+func takeLand() {
+    let seed: UInt64 = 9, size = 112
+    var empty = World(seed: seed, size: size)
+    (empty.ground, empty.biome) = (Grid(size: size, repeating: .water), Grid(size: size, repeating: .meadow))
+    (empty.sea, empty.propAt, empty.spawns) = (Grid(size: size, repeating: false), Grid(size: size, repeating: -1), [])
+    let plan = empty.plan, noise = Noise(seed: seed), c = plan.center
+    /// `shapeLand` on the smallest island, with only part of its noise.
+    func shape(coast: Bool, borders: Bool, ponds: Bool) -> World {
+        var w = empty
+        for y in 0..<size {
+            for x in 0..<size {
+                let t = Tile(x, y), fx = Float(x), fy = Float(y), dx = fx - Float(c.x), dy = fy - Float(c.y), r = (dx * dx + dy * dy).squareRoot()
+                let d = coast ? max(r + (noise.fbm(fx * 0.06, fy * 0.06) - 0.5) * 22 + 4, r - 2) : r + 4
+                let a = atan2(dy, dx) + (borders ? (noise.fbm(fx * 0.08 + 50, fy * 0.08) - 0.5) * 1.1 : 0)
+                var land = Biome.meadow
+                // The meadow ends where the coast would, only further in.
+                if (borders ? d - 4 : r) >= plan.meadow {
+                    land = plan.shrines.min { abs(angleDelta(a, ($0.center.center - c.center).angle)) < abs(angleDelta(a, ($1.center.center - c.center).angle)) }!.biome
+                }
+                w.biome[t] = land
+                if d > plan.shore {
+                    w.ground[t] = d > plan.shore + 3 ? .water : land == .snow ? .snow : .sand
+                } else {
+                    w.ground[t] = ponds && noise.fbm(fx * 0.11 + 200, fy * 0.11 + 90) > (land == .fen ? 0.60 : 0.71) ? .water : land.ground
+                }
+            }
+        }
+        return w
+    }
+    let steps = [shape(coast: false, borders: false, ponds: false), shape(coast: true, borders: false, ponds: false),
+                 shape(coast: true, borders: true, ponds: false), shape(coast: true, borders: true, ponds: true)]
+    var g = WorldGenerator(world: empty, plan: plan, noise: noise, reserved: Grid(size: size, repeating: false))
+    g.shapeLand()
+    guard g.world.ground == steps[3].ground, g.world.biome == steps[3].biome else { failToStart("The land is not shaped as in the game any more") }
+    keep(.sheet(steps.map { draw($0).enlarged(3) }, columns: 4), "land")
+}
+
+/// One island of the usual size beside some of the smallest, all to the same scale.
+func takeSizes() {
+    let large = draw(World(seed: 9)).enlarged(2), gap = 42
+    let small = (1...8).map { draw(World(seed: UInt64($0), size: 112)).enlarged(2) }
+    let beside = Picture.sheet(small, columns: 2, gap: gap), width = large.width + gap + beside.width
+    var out = Picture([UInt32](repeating: 0xFF1A_1423, count: width * large.height), width: width, height: large.height)
+    for (p, left) in [(large, 0), (beside, large.width + gap)] {
+        for y in 0..<min(p.height, out.height) { for x in 0..<p.width { out.pixels[y * width + left + x] = p.pixels[y * p.width + x] } }
+    }
+    keep(out, "sizes")
+}
+
+/// The same place as tiles, with bent borders, painted, and as it is in the game.
+func takeGround() {
+    let g = Game(seed: 9), w = g.world
+    /// The bridge with the most different ground around it.
+    func variety(_ t: Tile) -> Int {
+        var counts = [Int](repeating: 0, count: Ground.allCases.count)
+        for dy in -6...6 { for dx in -11...11 { counts[Int(w.ground(Tile(t.x + dx, t.y + dy)).rawValue)] += 1 } }
+        return counts.reduce(0) { $0 + min($1, 40) }
+    }
+    guard let bridge = w.bridges.map({ $0.at($0.length / 2, 1) }).max(by: { variety($0) < variety($1) }) else { failToStart("There is no bridge on this island") }
+    visit(g, bridge.center, at: 0.5)
+    let view = PixelRenderer(g)
+    view.render()
+    let width = view.layers.width, height = view.layers.height, left = view.layerOrigin.x + PixelRenderer.margin, top = view.layerOrigin.y + PixelRenderer.margin
+    func flat(_ kind: Ground, _ t: Tile) -> UInt32 {
+        switch kind {
+        case .water: 0xFF3A_6EA5
+        case .sand: 0xFFE8_D090
+        case .meadow: 0xFF84_B24E
+        case .autumn: 0xFFD8_843A
+        case .fen: 0xFF4E_7A58
+        case .snow: 0xFFE4_EEF6
+        case .path: 0xFFC8_9860
+        case .stone: 0xFF9A_93A8
+        case .plank: 0xFF7A_4A28
+        }
+    }
+    func panel(_ color: (Int, Int) -> UInt32) -> Picture {
+        Picture((0..<height).flatMap { y in (0..<width).map { x in color(left + x, top + y) } }, width: width, height: height).enlarged(2)
+    }
+    var ground = Canvas(width: width, height: height)
+    view.painter.draw(w, into: &ground, camX: left, camY: top)
+    let tiles = panel { x, y in flat(w.ground(Tile(x >> 4, y >> 4)), Tile(x >> 4, y >> 4)) }
+    let bent = panel { x, y in flat(view.painter.kind(w, x, y), Tile(x >> 4, y >> 4)) }
+    let painted = panel { x, y in
+        let c = ground.pixels[(y - top) * width + x - left]
+        return c == Pal.water ? 0xFF3A_6EA5 : 0xFF00_0000 | Pal.baseRGB[Int(c & Pal.colorMask)]
+    }
+    keep(.sheet([tiles, bent, painted, picture(view, interface: false).enlarged(2)], columns: 2), "ground")
+}
+
 // MARK: - The menu
 
 func takeMenu() {
@@ -257,8 +373,8 @@ func takeMenu() {
 
 // MARK: - The four lands in 3D
 
-@MainActor func takeLands() throws {
-    let platform = try Platform(title: "Emberwick", hidden: true), g = Game(seed: 7), zoom = 2, w = Game.width * zoom, h = Game.height * zoom
+@MainActor func takeLands(_ platform: Platform) throws {
+    let g = Game(seed: 7), zoom = 2, w = Game.width * zoom, h = Game.height * zoom
     var out: [Picture] = []
     /// `steps` is how far to go on the way to a shrine, from the village or from where its land begins.
     for (toward, land, steps, hour) in [(Biome.snow, Biome.meadow, 22, Float(0.32)), (.autumn, .autumn, 24, 0.70), (.fen, .fen, 38, 0.93), (.snow, .snow, 20, 0.45)] {
@@ -279,11 +395,51 @@ func takeMenu() {
         out.append(Picture(platform.graphics.capture(view, world, scale: zoom, width: Int32(w), height: Int32(h)), width: w, height: h))
     }
     keep(.sheet(out, columns: 2), "lands")
-    platform.shutdown()
+}
+
+// MARK: - The recording at the top of the README
+
+@MainActor func record(_ platform: Platform) throws {
+    let zoom = 2, w = Game.width * zoom, h = Game.height * zoom, every = 4
+    var film = Gif(width: w, height: h)
+    /// From so many steps before the moment to so many after it. The look changes at a step counted from the moment, if at all.
+    func scene(_ f: Fight, lowPoly: Bool, _ steps: ClosedRange<Int>, change: Int? = nil) throws {
+        let moment = f.play().steps, g = f.start()
+        let view = PixelRenderer(g), world = LowPolyRenderer(g)
+        var bot = Autopilot(), shots: [Picture] = []
+        view.interface.looks.offer(lowPoly: lowPoly, .playing)
+        platform.graphics.forgetScene()
+        for k in (1 - moment)...steps.upperBound {
+            f.step(g, &bot)
+            world.step()
+            if k == change { view.interface.looks.change() }
+            view.interface.looks.step(g.phase)
+            guard k >= steps.lowerBound, (k - steps.lowerBound) % every == 0 else { continue }
+            platform.graphics.refresh(view)
+            world.frame(blend: 1, width: w, height: h, zoom: zoom, dim: 0)
+            shots.append(Picture(platform.graphics.capture(view, world, scale: zoom, width: Int32(w), height: Int32(h)), width: w, height: h))
+        }
+        // Four steps are 6.7 hundredths of a second.
+        film.add(shots, delay: 7)
+        print("\(f.what): \(shots.count) pictures, \(film.finished.count / 1024) KB so far")
+    }
+    try scene(embers, lowPoly: false, -60...76, change: -8)
+    try scene(slimes, lowPoly: true, -48...44)
+    try scene(ice, lowPoly: false, -44...52)
+    try scene(king, lowPoly: false, -60...60)
+    guard write(film.finished, to: folder + "/gameplay.gif") else { failToStart("Cannot write the recording") }
 }
 
 takeLight()
 takeFights()
 takeIsland()
+takeLand()
+takeSizes()
+takeGround()
 takeMenu()
-do { try takeLands() } catch { failToStart("There is no 3D here. \(error)") }
+do {
+    let platform = try Platform(title: "Emberwick", hidden: true)
+    try takeLands(platform)
+    try record(platform)
+    platform.shutdown()
+} catch { failToStart("There is no 3D here. \(error)") }

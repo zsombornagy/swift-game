@@ -275,7 +275,7 @@ extension LowPolyRenderer {
     private func addPlayer() {
         let p = player, pos = previousPlayerPos + (p.pos - previousPlayerPos) * blend
         let foot = spot(pos), yaw = playerYaw.from + angleDelta(playerYaw.to, playerYaw.from) * blend
-        let outfit = Mesh.Outfit(robe: (Paint("c"), Paint("U")), scarf: Paint("O"), hair: Paint("c"), hood: Paint("c"))
+        let outfit = Mesh.Outfit(robe: (Paint("c"), Paint("U")), scarf: Paint("O"), hair: Paint("c"), hood: Paint("c"), pack: Paint("B"))
         if p.hurtFlash > 0 { figures.tint = (Paint("W"), Float(p.hurtFlash) / 8 * 0.8) }
         defer { figures.tint = nil }
         shine(foot + V3(0, 15, 5), p.lightRadius * 1.3 + sin(now * 0.03) * 1.5 + sin(now * 0.23) * 0.5, Light.lantern, 1.6)
@@ -288,7 +288,7 @@ extension LowPolyRenderer {
             body = at(foot)
             s.arms = (2.9, 2.9)
             s.nod = -0.2
-            let e = foot + V3(0, 27 + sin(now * 0.07) * 1.5, 1)
+            let e = foot + V3(0, 29 + sin(now * 0.07) * 1.5, 1)
             ember(e, b, 1)
             shine(e + V3(0, 0, 8), 105, Self.emberLight(b), 1.6)
         } else if p.drinking > 0 {
@@ -324,7 +324,7 @@ extension LowPolyRenderer {
         figures.piece(V3(-0.8, 11.8, -2.8), V3(wave, -5.4 + blow, -3.4 - blow * 1.3), V3(1.2, 0, 0), V3(0, 0.6, -0.8).unit, Paint("o"), Paint("O"))
         figures.piece(V3(1.3, 11.6, -2.8), V3(0.6 - wave, -4 + blow * 0.8, -2.8 - blow), V3(1, 0, 0), V3(0, 0.6, -0.8).unit, Paint("O"), Paint("y").mixed(Paint("O"), 0.5))
         // The lantern swings from the belt.
-        let hung = body.moved(-4.4, 6, 1.4).pitched(sin(s.step) * 0.35)
+        let hung = body.moved(-4.9, 6, 1.4).pitched(sin(s.step) * 0.35)
         figures.pose = hung
         figures.box(V3(-1.3, -4, -1.3), V3(1.3, -3.4, 1.3), Paint("N"))
         figures.box(V3(-1.3, -0.8, -1.3), V3(1.3, 0, 1.3), Paint("N"))
@@ -333,7 +333,7 @@ extension LowPolyRenderer {
         figures.glow = 0
         halo(hung(V3(0, -2, 0)), 11, Light.lantern, 0.22 * (1.15 - min(1, ambient.g) * 0.75))
         if swinging { swing(foot, p.swingAngle(at: swingTime)) } else if gathering { swing(foot, .pi / 2 - yaw + p.swingSide * 1.25) } else {
-            figures.pose = body.moved(0.5, 8.2, -3.9).rolled(0.65)
+            figures.pose = body.moved(0.5, 8.6, -6.9).rolled(0.65)
             blade(from: -7, to: 8)
         }
     }

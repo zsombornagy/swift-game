@@ -17,7 +17,7 @@ or go [back to the README](../README.md).
 
 ## One game, many platforms
 
-There is no engine underneath. `EmberwickCore` is about 16,000 lines of Swift that need nothing but a few C math functions, not even Foundation. It decides what happens,
+There is no engine underneath. `EmberwickCore` is about 17,000 lines of Swift that need nothing but a few C math functions, not even Foundation. It decides what happens,
 draws every picture and makes every sound. Around it is a thin shell for each platform.
 
 ```mermaid

@@ -34,7 +34,7 @@ three embers from three shrines, and relight it before the Hollow King stops you
 | **Saves** | Three journeys that save themselves, survive new versions, and never wake you up in the middle of a fight. |
 | **Sound** | A synthesizer with 46 effects, and eleven songs that follow the land, the hour and the fight. |
 | **Tools** | A sprite editor and a music tracker in the browser, and themes that change the look and the songs. |
-| **Tests** | 135 of them, with a bot that plays whole games from the title to the ending. |
+| **Tests** | 139 of them, with a bot that plays whole games from the title to the ending. |
 
 **[How it works](docs/how-it-works.md)** goes through all of this with pictures. Here is the short version.
 
@@ -59,7 +59,7 @@ Nothing flickers while the camera moves, because all of it is computed at fixed 
 
 ### Four lands, in color
 
-In 3D, everything has a thick black line around it, as in a comic. Every land has one color for light and one for shade, for day and for night. Mist parts
+In 3D, everything that stands has a thick black line around it, as in a comic, and grass, pebbles and snow are drawn on the ground. Every land has one color for light and one for shade, for day and for night. Mist parts
 around you, and whatever hides you turns to glass. [More about the 3D](docs/how-it-works.md#the-same-game-in-low-poly-3d)
 
 ![The meadow in the morning, the Cinderwood in the evening, Mirefen at night and Rimefell at noon](docs/pictures/lands.png)

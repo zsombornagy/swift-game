@@ -64,22 +64,22 @@ extension Mesh {
     }
 
     /// A crown of them, from the top down.
-    private mutating func heap(_ rings: [Ring], _ ramp: [Paint], _ seed: Int, size: Float, at: V3 = V3(0, 0, 0)) {
-        var parts: [(Ball, [Paint])] = []
+    private mutating func heap(_ rings: [Ring], _ ramp: [Paint], _ seed: Int, at: V3 = V3(0, 0, 0)) {
+        var balls: [Ball] = []
         for (j, r) in rings.enumerated() {
             for k in 0..<r.n {
                 let a = (Float(k) + Float(j) * 0.25) * 2 * .pi / Float(r.n), big = 0.96 + Float((seed >> (j + k)) & 3) * 0.05
                 let place = V3(sin(a) * r.out, r.y + Float(k % 2) * r.lift, cos(a) * r.out * r.flat)
-                parts.append(((at + place, V3(r.wide, r.high, r.wide) * big), ramp))
+                balls.append((at + place, V3(r.wide, r.high, r.wide) * big))
             }
         }
-        crown(parts, seed: seed, size: size, clumps: true)
+        clumps(balls, ramp, seed: seed)
     }
 
     private mutating func broadleaf(_ ramp: [Paint], _ seed: Int, fruit: Paint? = nil, clumps: Bool = false) {
         trunk(3, 22)
         if clumps {
-            heap([Ring(1, 41, 0, 7.8, 6.6), Ring(3, 34.5, 6.2, 7.8, 6.6), Ring(5, 26.5, 8.5, 7.6, 6.8, lift: 2)], ramp, seed, size: 4.2)
+            heap([Ring(1, 41, 0, 7.8, 6.6), Ring(3, 34.5, 6.2, 7.8, 6.6), Ring(5, 26.5, 8.5, 7.6, 6.8, lift: 2)], ramp, seed)
         } else {
             let light = Array(ramp.dropFirst())
             crown([((V3(0, 29, 0), V3(14, 11.5, 14)), ramp), ((V3(-3, 38, 2), V3(10.5, 9, 10.5)), light), ((V3(8, 27, 6), V3(8, 7, 8)), ramp),
@@ -97,7 +97,7 @@ extension Mesh {
         beam(V3(0, 18, 0), V3(-12, 30, 2), 2, 1.2, Paint("b"))
         beam(V3(0, 18, 0), V3(12, 31, -2), 2, 1.2, Paint("b"))
         if clumps {
-            return heap([Ring(1, 46, 0, 9, 7), Ring(4, 39.5, 9.5, 8.8, 7.4, flat: 0.8), Ring(6, 31, 15, 8.8, 7.6, lift: 2, flat: 0.7)], ramp, seed, size: 4.4)
+            return heap([Ring(1, 46, 0, 9, 7), Ring(4, 39.5, 9.5, 8.8, 7.4, flat: 0.8), Ring(6, 31, 15, 8.8, 7.6, lift: 2, flat: 0.7)], ramp, seed)
         }
         crown([((V3(0, 34, 0), V3(17, 12, 16)), ramp), ((V3(-13, 31, 3), V3(10, 8.5, 10)), ramp), ((V3(13, 33, -2), V3(11, 9, 10)), ramp),
                  ((V3(1, 45, 0), V3(11, 8, 11)), Array(ramp.dropFirst()))], seed: seed)
@@ -112,7 +112,7 @@ extension Mesh {
             }
         }
         if clumps {
-            return heap([Ring(1, 42, -0.5, 5.6, 5.6), Ring(2, 35.5, 3.6, 6.2, 5.8), Ring(3, 28, 5, 6, 5.6, lift: 2)], ramp, seed, size: 3.8)
+            return heap([Ring(1, 42, -0.5, 5.6, 5.6), Ring(2, 35.5, 3.6, 6.2, 5.8), Ring(3, 28, 5, 6, 5.6, lift: 2)], ramp, seed)
         }
         crown([((V3(-3, 33, 0), V3(8, 10, 8)), ramp), ((V3(5, 28, 2), V3(7, 8, 7)), ramp), ((V3(0, 41, -1), V3(6, 7, 6)), Array(ramp.dropFirst()))],
               seed: seed)
@@ -121,12 +121,12 @@ extension Mesh {
     private mutating func poplar(_ ramp: [Paint], _ seed: Int) {
         trunk(2.4, 14)
         heap([Ring(1, 49, 0, 4.4, 5.6), Ring(2, 41.5, 2.2, 5.2, 5.4), Ring(3, 33.5, 3.4, 5.6, 5.4), Ring(3, 25, 4, 6, 5.6), Ring(3, 17, 3.8, 5.8, 5.4)],
-             ramp, seed, size: 3.8)
+             ramp, seed)
     }
 
     private mutating func sapling(_ ramp: [Paint], _ seed: Int, clumps: Bool = false) {
         trunk(1.6, 14)
-        if clumps { return heap([Ring(1, 23.5, 0, 4.8, 4.4), Ring(3, 16.5, 3.6, 4.8, 4.6, lift: 1)], ramp, seed, size: 3.2) }
+        if clumps { return heap([Ring(1, 23.5, 0, 4.8, 4.4), Ring(3, 16.5, 3.6, 4.8, 4.6, lift: 1)], ramp, seed) }
         crown([((V3(0, 17, 0), V3(7.5, 7, 7.5)), ramp), ((V3(1, 23, 0), V3(5, 5, 5)), Array(ramp.dropFirst()))], seed: seed, size: 3.8)
     }
 
@@ -205,7 +205,7 @@ extension Mesh {
         if v % 3 != 1 { parts.append(((V3(5, 3.6, 1), V3(4.8, 4.4, 4.6)), ramp)) }
         if p.biome == .meadow {
             let more = v % 3 != 1
-            heap([Ring(1, 7.6, 0, 4.8, 4.2), Ring(more ? 5 : 4, 4, more ? 4.4 : 3.4, 4.2, 3.8, flat: 0.85)], ramp, seed, size: 3, at: V3(more ? 0.5 : -1, 0, 0))
+            heap([Ring(1, 7.6, 0, 4.8, 4.2), Ring(more ? 5 : 4, 4, more ? 4.4 : 3.4, 4.2, 3.8, flat: 0.85)], ramp, seed, at: V3(more ? 0.5 : -1, 0, 0))
         } else {
             crown(parts, seed: seed, size: 3.4)
         }

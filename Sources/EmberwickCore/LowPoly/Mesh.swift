@@ -154,7 +154,7 @@ struct Mesh {
 
     mutating func soft(_ a: Soft, _ b: Soft, _ c: Soft) {
         for v in [a, b, c] {
-            vertices.append(Vertex(x: v.at.x, y: v.at.y, z: v.at.z, nx: v.normal.x, ny: v.normal.y, nz: v.normal.z, color: packed(v.paint), extra: extra(v.at.y, outline)))
+            vertices.append(Vertex(x: v.at.x, y: v.at.y, z: v.at.z, nx: v.normal.x, ny: v.normal.y, nz: v.normal.z, color: packed(v.paint), extra: extra(v.at.y, glassy ? 0.51 + 0.49 * line : outline)))
         }
     }
 
@@ -274,54 +274,41 @@ struct Mesh {
     }
 
     /// A crown of leaves: a dark inside, and many small leaves on it that stick out at the rim. `size` is how long one is.
-    /// In `clumps`, every ball is smooth and light on top, and leaves only hang from its lower edge, so that each shows as one shape.
-    mutating func crown(_ parts: [(Ball, [Paint])], seed: Int, size: Float = 4.6, clumps: Bool = false) {
+    mutating func crown(_ parts: [(Ball, [Paint])], seed: Int, size: Float = 4.6) {
         var low = parts[0].0.at - parts[0].0.reach, high = parts[0].0.at + parts[0].0.reach
         for p in parts { low = pointwiseMin(low, p.0.at - p.0.reach); high = pointwiseMax(high, p.0.at + p.0.reach) }
         let middle = (low + high) * 0.5, half = (high - low) * 0.5
         let was = material
-        material = .leaf
         let drawn = line
+        material = .leaf
         // Loose leaves would be a scribble.
-        if !clumps { line *= 0.35 }
+        line *= 0.35
         for (k, (ball, ramp)) in parts.enumerated() {
-            if clumps {
-                // A smooth shape that the wind bends looks like jelly. Neighbors follow one another, since gusts travel.
-                let place = pose(ball.at), turns = (place.x * 0.03 + place.z * 0.016) / (2 * .pi)
-                piece = (UInt32(clamp((ball.at.y - calm) * wind, 0, 1) * 255), 1 + UInt32((turns - turns.rounded(.down)) * 254))
-                let last = ramp[ramp.count - 1]
-                var others: [Ball] = []
-                for (i, o) in parts.enumerated() where i != k { others.append(o.0) }
-                blob(ball.at, ball.reach * 0.97, [ramp[0] * 0.45, ramp[0] * 0.65, ramp[0], ramp[1], ramp[2], last], seed: seed + k, lumps: 0.20, detail: 2,
-                     others: others)
-            } else {
-                blob(ball.at, ball.reach * 0.88, [ramp[0] * 0.62, ramp[0] * 0.80, ramp[min(1, ramp.count - 1)] * 0.85], seed: seed + k, lumps: 0.12, detail: 2)
-            }
+            blob(ball.at, ball.reach * 0.88, [ramp[0] * 0.62, ramp[0] * 0.80, ramp[min(1, ramp.count - 1)] * 0.85], seed: seed + k, lumps: 0.12, detail: 2)
             let r = ball.reach, n = max(16, Int((r.x * r.y + r.y * r.z + r.z * r.x) * 4.19 / (size * size * 0.50)))
             for j in 0..<n {
                 // Evenly around a ball, and then a little off.
                 let h = Mesh.scatter(seed * 31 + k * 7 + 5, j), h1 = Float(h & 255) / 255, h2 = Float(h >> 8 & 255) / 255, h3 = Float(h >> 16 & 255) / 255
                 let y = 1 - 2 * (Float(j) + 0.5) / Float(n)
-                guard y > -0.75, !clumps || y < 0.30 else { continue }
+                guard y > -0.75 else { continue }
                 let a = Float(j) * 2.399963 + h1 * 0.5, flat = (1 - y * y).squareRoot(), dir = V3(sin(a) * flat, y, cos(a) * flat)
                 let p: V3 = ball.at + dir * r * (0.90 + h2 * 0.16)
                 var buried = false
                 for (i, o) in parts.enumerated() where i != k {
                     let q: V3 = (p - o.0.at) / o.0.reach
-                    if q.dot(q) < (clumps ? 1.08 : 0.72) { buried = true }
+                    if q.dot(q) < 0.72 { buried = true }
                 }
                 if buried { continue }
                 let out = (dir / r).unit, placedOut = (pose(out) - pose.o).unit
-                if placedOut.dot(LowPolyRenderer.back) < (clumps ? -0.15 : -0.45) { continue }
+                if placedOut.dot(LowPolyRenderer.back) < -0.45 { continue }
                 // It hangs: outward, down, and a little to one side.
                 let side = out.cross(abs(out.y) > 0.95 ? V3(1, 0, 0) : V3(0, 1, 0)).unit, down = side.cross(out)
-                let turn = (h3 - 0.5) * (clumps ? 0.9 : 3.4), flow: V3 = down * -cos(turn) + side * sin(turn)
-                let along: V3 = (flow + out * (clumps ? 0.35 + 0.35 * h1 : 0.15 + 0.55 * h1)).unit, across = along.cross(out).unit
-                let long = size * (0.75 + 0.5 * h2), wide = long * (clumps ? 0.42 : 0.36)
-                let round = ((p - middle) / half * (clumps ? 0.45 : 1) + out * (clumps ? 1 : 0.7)).unit, normal = (pose(round) - pose.o).unit
-                let up = (p.y - low.y) / (high.y - low.y)
-                let t = clamp(clumps ? (y + 0.30) * 0.45 + h3 * 0.10 : up * 0.80 + h3 * 0.32 - 0.06, 0, 0.999)
-                let tone = packed(ramp[Int(t * Float(ramp.count))] * (clumps ? 0.72 + 0.06 * h1 : 0.90 + 0.18 * h1))
+                let turn = (h3 - 0.5) * 3.4, flow: V3 = down * -cos(turn) + side * sin(turn)
+                let along: V3 = (flow + out * (0.15 + 0.55 * h1)).unit, across = along.cross(out).unit
+                let long = size * (0.75 + 0.5 * h2), wide = long * 0.36
+                let round = ((p - middle) / half + out * 0.7).unit, normal = (pose(round) - pose.o).unit
+                let t = clamp(((p.y - low.y) / (high.y - low.y)) * 0.80 + h3 * 0.32 - 0.06, 0, 0.999)
+                let tone = packed(ramp[Int(t * Float(ramp.count))] * (0.90 + 0.18 * h1))
                 let foot = p - along * (long * 0.4), tip = p + along * (long * 0.6), l = p - across * wide, m = p + across * wide
                 for v in [foot, l, tip, foot, tip, m] {
                     let w = pose(v)
@@ -330,8 +317,66 @@ struct Mesh {
             }
         }
         material = was
-        piece = nil
         line = drawn
+    }
+
+    /// A crown of smooth clumps, each with a scalloped edge below. They have to be as deep as they are wide.
+    ///
+    /// The viewer never turns, so every clump is a dome that faces them, with most corners where its edge is seen.
+    mutating func clumps(_ balls: [Ball], _ ramp: [Paint], seed: Int) {
+        let was = material, right = LowPolyRenderer.right, up = LowPolyRenderer.up, back = LowPolyRenderer.back
+        let scale = (pose(V3(1, 0, 0)) - pose.o).length, last = ramp[ramp.count - 1]
+        let shades = [ramp[0] * 0.34, ramp[0] * 0.46, ramp[0] * 0.75, ramp[1] * 0.92, ramp[2], last, last]
+        var placed: [Ball] = []
+        for b in balls { placed.append((pose(b.at), b.reach * scale)) }
+        material = .leaf
+        for (k, ball) in placed.enumerated() {
+            // A smooth shape that the wind bends looks like jelly. Neighbors follow one another, since gusts travel.
+            let turns = (ball.at.x * 0.03 + ball.at.z * 0.016) / (2 * .pi)
+            piece = (UInt32(clamp((balls[k].at.y - calm) * wind, 0, 1) * 255), 1 + UInt32((turns - turns.rounded(.down)) * 254))
+            let h = Mesh.scatter(seed, k), lobes = 5 + (h & 1), n = lobes * 4, spin = Float(h >> 4 & 63) / 10
+            var corners: [(soft: Soft, buried: Bool)] = []
+            func add(_ away: Float, _ turn: Float, _ scallop: Float) {
+                let a = turn * 2 * .pi, high = sin(a), flat: V3 = right * cos(a) + up * high
+                let dir: V3 = back * cos(away) + flat * sin(away)
+                // Bumps that meet in a crease. There are none on top.
+                let bump = abs(sin(turn * Float(lobes) * .pi)), low = smoothstep(0.55, -0.15, high)
+                let far = 0.97 + scallop * (low * (bump * 0.26 - 0.10) + 0.05 * sin(a * 2 + spin))
+                let at: V3 = ball.at + dir * ball.reach * far
+                let t = clamp((dir.y + 1) / 2 - scallop * low * 0.34, 0, 0.999) * Float(shades.count - 1), j = Int(t)
+                let buried = placed.enumerated().contains { i, o in
+                    let q: V3 = (at - o.at) / o.reach
+                    return i != k && q.dot(q) < 0.82
+                }
+                corners.append(((at, (dir / ball.reach).unit, shades[j].mixed(shades[j + 1], t - Float(j))), buried))
+            }
+            func face(_ a: Int, _ b: Int, _ c: Int) {
+                if corners[a].buried && corners[b].buried && corners[c].buried { return }
+                soft(corners[a].soft, corners[b].soft, corners[c].soft)
+            }
+            // The middle, a ring of half as many corners, one nearly at the edge, the edge, and a point behind it all for the shadow.
+            let half = n / 2, inner = 1, outer = 1 + half, edge = outer + n, behind = edge + n
+            add(0, 0, 0)
+            for j in 0..<half { add(0.62, Float(j) / Float(half), 0) }
+            for j in 0..<n { add(1.12, Float(j) / Float(n), 0.45) }
+            for j in 0..<n { add(1.57, Float(j) / Float(n), 1) }
+            add(.pi, 0, 0)
+            for j in 0..<half {
+                let next = (j + 1) % half, o = j * 2
+                face(0, inner + j, inner + next)
+                face(inner + j, outer + o, outer + o + 1)
+                face(inner + j, outer + o + 1, inner + next)
+                face(inner + next, outer + o + 1, outer + (o + 2) % n)
+            }
+            for j in 0..<n {
+                let next = (j + 1) % n
+                face(outer + j, edge + j, edge + next)
+                face(outer + j, edge + next, outer + next)
+            }
+            for j in 0..<half { face(edge + j * 2, behind, edge + (j * 2 + 2) % n) }
+        }
+        material = was
+        piece = nil
     }
 
     /// An outline in x and y, drawn out along z: gables and roofs. The outline runs counterclockwise and bulges outward.

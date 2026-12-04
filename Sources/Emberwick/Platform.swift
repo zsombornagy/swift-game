@@ -170,7 +170,7 @@ final class Platform {
 
     func present(_ session: Session, blend: Float) {
         let (w, h) = size, view = session.view, world = session.world, scale = session.scale
-        if view.interface.looks.shows.triangles { world?.frame(blend: blend, width: Int(w), height: Int(h), zoom: scale, dim: view.interface.worldDim) }
+        if view.interface.looks.shows.triangles { world?.frame(blend: blend, width: Int(w), height: Int(h), zoom: scale, dim: view.interface.worldDim, slow: view.interface.meter.slow) }
         graphics.draw(view, world, blend: blend, scale: scale, width: w, height: h)
         SDL_GL_SwapWindow(window)
     }

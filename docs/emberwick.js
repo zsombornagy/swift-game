@@ -205,7 +205,13 @@ function uploadInterface(game, layers) {
 function present(game, scene, layers, scale, blend) {
   fitCanvas(layers, scale);
   const looks = game.looks(), view = layers[3], height = view.height * scale;
-  if (looks & TRIANGLES) screen.drawImage(scene.draw(blend, canvas.width, canvas.height, scale), 0, 0);
+  if (looks & TRIANGLES) {
+    const picture = scene.draw(blend, canvas.width, canvas.height, scale);
+    // Game pixels stay sharp, but this would get steps.
+    screen.imageSmoothingEnabled = true;
+    screen.drawImage(picture, 0, 0, canvas.width, canvas.height);
+    screen.imageSmoothingEnabled = false;
+  }
   if (looks & PIXELS) {
     const [worldX, worldY, playerX, playerY] = new Float32Array(game.memory.buffer, game.offsets(blend, scale), 4);
     const places = [[worldX, worldY], [playerX, playerY], [worldX, worldY]];

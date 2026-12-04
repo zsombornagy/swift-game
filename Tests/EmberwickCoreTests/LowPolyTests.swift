@@ -129,6 +129,43 @@ final class LowPolyTests: XCTestCase {
         XCTAssertEqual(window(at: Vec2(Float(house.tile.x * 16 + 32), Float(house.tile.y * 16 + 44))), 0, "in front of it")
     }
 
+    /// Only what is around the player has to be drawn as glass, and everything is still drawn once.
+    func testOnlyAFewThingsTurnToGlass() {
+        let g = Game(seed: 3, size: smallIsland), r = LowPolyRenderer(g)
+        g.begin()
+        func corners(_ passes: [LowPolyRenderer.Pass]) -> Int { r.draws.filter { passes.contains($0.pass) && $0.slot != 0 }.reduce(0) { $0 + $1.count } }
+        let house = g.world.props.first { $0.kind == .house }!
+        g.player.pos = Vec2(Float(house.tile.x * 16 + 32), Float(house.tile.y * 16 - 8))
+        r.frame(blend: 1, width: 1152, height: 648, zoom: 3, dim: 0)
+        let whole = corners([.solid])
+        for _ in 0..<60 { r.step() }
+        r.frame(blend: 1, width: 1152, height: 648, zoom: 3, dim: 0)
+        XCTAssertEqual(corners([.solid, .cut]), whole)
+        XCTAssertGreaterThan(corners([.glass]), 0)
+        XCTAssertLessThan(corners([.glass]) * 3, whole)
+    }
+
+    /// Large screens get a smaller picture of the same shape, and slow ones a smaller one still.
+    func testLargeScreensGetASmallerPicture() {
+        let g = Game(seed: 3, size: smallIsland), r = LowPolyRenderer(g)
+        g.begin()
+        func size(_ w: Int, _ h: Int, slow: Bool) -> [Int] {
+            r.frame(blend: 1, width: w, height: h, zoom: h / 216, dim: 0, slow: slow)
+            return [r.picture.width, r.picture.height]
+        }
+        XCTAssertEqual(size(1920, 1080, slow: false), [1920, 1080])
+        XCTAssertEqual(size(1920, 1080, slow: true), [1920, 1080])
+        XCTAssertEqual(size(3840, 2160, slow: false), [2560, 1440])
+        XCTAssertEqual(size(3840, 2160, slow: true), [1920, 1080])
+        var m = FrameMeter()
+        for _ in 0..<600 { m.add(milliseconds: 16.7) }
+        for _ in 0..<40 { m.add(milliseconds: 50) }
+        for _ in 0..<600 { m.add(milliseconds: 16.7) }
+        XCTAssertFalse(m.slow, "only for two seconds")
+        for _ in 0..<80 { m.add(milliseconds: 50) }
+        XCTAssertTrue(m.slow)
+    }
+
     /// Both looks name the buttons of a gamepad once it is used, and what people say stays as long as the game thinks.
     func testTextsNameWhatThePlayerUses() {
         let g = Game(seed: 3, size: smallIsland), view = PixelRenderer(g)

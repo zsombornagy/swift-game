@@ -5,6 +5,9 @@ public struct FrameMeter: Sendable {
     static let window: Float = 500, memory: Float = 3000
 
     public private(set) var current = 0, low = 0
+    /// There were fewer than 50 frames a second for a while. It stays like that, since whatever follows from it would otherwise go back and forth.
+    public private(set) var slow = false
+    private var slowWindows = 0
     private var shown = 0, elapsed: Float = 0
     /// The slowest frame of each past window, newest last.
     private var slowest: [Float] = []
@@ -21,6 +24,8 @@ public struct FrameMeter: Sendable {
         slowestNow = max(slowestNow, ms)
         if elapsed >= Self.window {
             current = Int((Float(shown) * 1000 / elapsed).rounded())
+            slowWindows = current < 50 ? slowWindows + 1 : 0
+            if slowWindows * Int(Self.window) >= Int(Self.memory) { slow = true }
             slowest.append(slowestNow)
             if slowest.count > Int(Self.memory / Self.window) { slowest.removeFirst() }
             (shown, elapsed, slowestNow) = (0, 0, 0)

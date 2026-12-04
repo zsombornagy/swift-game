@@ -111,14 +111,16 @@ export function openScene(game) {
 
   return {
     works: () => !lost,
-    draw(blend, width, height, zoom) {
+    /** The picture may be smaller than the view. */
+    draw(blend, viewWidth, viewHeight, zoom) {
       // A new game starts with an empty world.
       if (game.openScene()) for (const slot of [...slots.keys()]) forget(slot);
+      game.sceneFrame(blend, viewWidth, viewHeight, zoom);
+      const width = game.sceneWidth(), height = game.sceneHeight();
       if (canvas.width !== width || canvas.height !== height) {
         canvas.width = width;
         canvas.height = height;
       }
-      game.sceneFrame(blend, width, height, zoom);
       take();
       const fine = game.edgeScale();
       fitEdges(width, width * fine, height * fine);

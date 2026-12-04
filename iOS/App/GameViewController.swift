@@ -206,7 +206,7 @@ final class GameViewController: UIViewController, GLKViewDelegate {
         var target: GLint = 0
         glGetIntegerv(GLenum(GL_FRAMEBUFFER_BINDING), &target)
         let blend = Float(accumulator / step)
-        if shown.triangles { session.world?.frame(blend: blend, width: fitted.width, height: fitted.height, zoom: session.scale, dim: session.view.interface.worldDim) }
+        if shown.triangles { session.world?.frame(blend: blend, width: fitted.width, height: fitted.height, zoom: session.scale, dim: session.view.interface.worldDim, slow: session.view.interface.meter.slow) }
         graphics.draw(session.view, session.world, blend: blend, scale: session.scale, width: Int32(fitted.width), height: Int32(fitted.height), target: UInt32(target))
     }
 }

@@ -148,7 +148,7 @@ func renderInterface() -> UnsafeMutablePointer<UInt32> {
 func sceneFrame(blend: Float, width: Int32, height: Int32, zoom: Int32) {
     let s = Page.session
     guard let world = s.world else { return }
-    world.frame(blend: blend, width: Int(width), height: Int(height), zoom: Int(zoom), dim: s.view.interface.worldDim)
+    world.frame(blend: blend, width: Int(width), height: Int(height), zoom: Int(zoom), dim: s.view.interface.worldDim, slow: s.view.interface.meter.slow)
     Page.uploads = world.takeUploads()
     Page.draws.removeAll(keepingCapacity: true)
     for d in world.draws { Page.draws += [d.pass.rawValue, Int32(d.slot), Int32(d.first), Int32(d.count)] }
@@ -165,6 +165,9 @@ func uploadData(_ i: Int32) -> UnsafeRawPointer? { Page.uploads[Int(i)].vertices
 @_expose(wasm, "drawCount") @_cdecl("drawCount") func drawCount() -> Int32 { Int32(Page.draws.count / 4) }
 @_expose(wasm, "drawData") @_cdecl("drawData")
 func drawData() -> UnsafeRawPointer? { Page.draws.withUnsafeBytes { $0.baseAddress } }
+/// How large to draw it. It is stretched over the view.
+@_expose(wasm, "sceneWidth") @_cdecl("sceneWidth") func sceneWidth() -> Int32 { Int32(Page.session.world?.picture.width ?? 1) }
+@_expose(wasm, "sceneHeight") @_cdecl("sceneHeight") func sceneHeight() -> Int32 { Int32(Page.session.world?.picture.height ?? 1) }
 @_expose(wasm, "edgeScale") @_cdecl("edgeScale") func edgeScale() -> Int32 { Int32(Page.session.world?.edgeScale ?? 1) }
 @_expose(wasm, "uniformCount") @_cdecl("uniformCount") func uniformCount() -> Int32 { Int32(Shaders.uniformCount * 4) }
 @_expose(wasm, "uniformData") @_cdecl("uniformData")

@@ -46,6 +46,10 @@ public final class LowPolyRenderer: GameReader {
     /// How many times as wide and high as the view the picture of `edges` is. With one depth for each pixel, lines would have steps
     /// that crawl along them while the camera moves.
     public private(set) var edgeScale = 1
+    /// How large to draw the scene, which is then stretched over the view. A 4K screen has four times the pixels of a usual one, and all
+    /// of them have to be lit and smoothed. At that size, few people see the difference.
+    public private(set) var picture = (width: 0, height: 0)
+    static let mostPixels = 2560 * 1440, fewerPixels = 1920 * 1080
     private var uploads: [(slot: Int, vertices: [Vertex])] = []
 
     let relief: Relief
@@ -146,14 +150,17 @@ public final class LowPolyRenderer: GameReader {
 
     /// Puts together what to show. `blend` runs from the last step but one (0) to the last (1). `zoom` is how many screen pixels
     /// a game pixel covers in the pixel art, so that both show about as much. `dim` darkens the world behind menus.
-    public func frame(blend: Float, width: Int, height: Int, zoom: Int, dim: Float) {
+    /// `slow` is whether the last ones took too long.
+    public func frame(blend: Float, width: Int, height: Int, zoom: Int, dim: Float, slow: Bool = false) {
         self.blend = blend
         now = Float(tick) - 1 + blend
         let at = previousCamera + (camera - previousCamera) * blend
         focus = V3(at.x, relief.height(at) * 0.8, at.y)
         sky = Sky(clock: clock, ambient: ambient, gloom: gloom)
         // Pixels of a large view are so small that nobody sees their steps, and four times as many would take too long.
-        edgeScale = width * height <= 1_000_000 ? 2 : 1
+        let full = Float(width) * Float(height), shrink = min(1, (Float(slow ? Self.fewerPixels : Self.mostPixels) / max(1, full)).squareRoot())
+        picture = shrink < 1 ? (Int((Float(width) * shrink).rounded()), Int((Float(height) * shrink).rounded())) : (width, height)
+        edgeScale = picture.width * picture.height <= 1_000_000 ? 2 : 1
         draws.removeAll(keepingCapacity: true)
         lamps.removeAll(keepingCapacity: true)
         ring.width = 0
@@ -164,6 +171,7 @@ public final class LowPolyRenderer: GameReader {
         let distance = tall / 2 / Self.lens
         let area = footprint(distance: distance, aspect: aspect)
         placeWindows()
+        eyePlace = focus + Self.back * distance
         showLand(area)
         addFigures()
         addPickups()
@@ -282,19 +290,19 @@ public final class LowPolyRenderer: GameReader {
         func draw(_ pass: Pass, _ from: Int, _ to: Int) { if to > from { draws.append(Draw(pass: pass, slot: 0, first: from, count: to - from)) } }
         let shady = sky.shadowStrength > 0.01
         if shady {
-            for s in solids { draws.append(Draw(pass: .shadow, slot: s.slot, first: 0, count: s.count)) }
+            for s in solids { draws.append(Draw(pass: .shadow, slot: s.slot, first: s.first, count: s.count)) }
             draw(.shadow, 0, b)
         }
-        for s in solids where s.lined > 0 { draws.append(Draw(pass: .edges, slot: s.slot, first: 0, count: s.lined)) }
+        for s in solids where s.lined > 0 { draws.append(Draw(pass: .edges, slot: s.slot, first: s.first, count: s.lined)) }
         draw(.edges, 0, b)
-        for s in solids where !s.glassy { draws.append(Draw(pass: .solid, slot: s.slot, first: 0, count: s.count)) }
+        for s in solids where !s.glassy { draws.append(Draw(pass: .solid, slot: s.slot, first: s.first, count: s.count)) }
         draw(.solid, 0, c)
         for s in grasses { draws.append(Draw(pass: .solid, slot: s.slot, first: 0, count: s.count)) }
-        for s in solids where s.glassy { draws.append(Draw(pass: .cut, slot: s.slot, first: 0, count: s.count)) }
+        for s in solids where s.glassy { draws.append(Draw(pass: .cut, slot: s.slot, first: s.first, count: s.count)) }
         for s in waters { draws.append(Draw(pass: .clear, slot: s.slot, first: 0, count: s.count)) }
         // One triangle that covers everything. It needs no corners of its own.
         draws.append(Draw(pass: .lines, slot: 0, first: 0, count: 3))
-        for pass in [Pass.veil, .glass] { for s in solids where s.glassy { draws.append(Draw(pass: pass, slot: s.slot, first: 0, count: s.count)) } }
+        for pass in [Pass.veil, .glass] { for s in solids where s.glassy { draws.append(Draw(pass: pass, slot: s.slot, first: s.first, count: s.count)) } }
         draw(.clear, c, d)
         draw(.sign, d, all.count)
     }
@@ -341,6 +349,17 @@ public final class LowPolyRenderer: GameReader {
     private func windowed(_ x: Float, _ z: Float, _ w: Float, _ h: Float) -> Bool {
         windows.contains { $0.radius > 0 && $0.at.x + $0.radius + 40 > x && $0.at.x - $0.radius - 40 < x + w && $0.at.z + $0.radius + 90 > z && $0.at.z - $0.radius - 40 < z + h }
     }
+
+    /// The same for a box, as `clear` in the shader has it, and a little more, since the wind moves things.
+    private func windowed(_ low: V3, _ high: V3) -> Bool {
+        let middle = (low + high) * 0.5, r = (high - low).length / 2 + 4
+        return windows.contains { w in
+            guard w.radius > 0 else { return false }
+            let way = (eyePlace - w.at).unit, off = middle - w.at, nearer = off.dot(way)
+            return nearer > -r && (off - way * nearer).length < w.radius + r
+        }
+    }
+    private var eyePlace = V3(0, 0, 0)
 
     /// Whether something tall is between a place and the viewer.
     private func covered(_ p: V3) -> Bool {
@@ -394,12 +413,14 @@ public final class LowPolyRenderer: GameReader {
         var cuttable: [Int] = [], lively: [Int] = [], standing = 0, used = 0
         /// How many corners of `ground` belong to props. They come first.
         var standingCorners = 0
+        /// Which of them belong to each, and the box it is in.
+        var parts: [(first: Int, count: Int, low: V3, high: V3)] = []
     }
     private var chunks: [Tile: Chunk] = [:]
     /// Shrines and then bridges, made when first seen.
     private var buildings: [Int: (slot: Int, count: Int)] = [:]
-    /// The first `lined` corners have a line around them.
-    private var solids: [(slot: Int, count: Int, lined: Int, glassy: Bool)] = [], grasses: [(slot: Int, count: Int)] = [], waters: [(slot: Int, count: Int)] = []
+    /// The first `lined` corners have a line around them. Only what is `glassy` may turn to glass now, which takes three times as long.
+    private var solids: [(slot: Int, first: Int, count: Int, lined: Int, glassy: Bool)] = [], grasses: [(slot: Int, count: Int)] = [], waters: [(slot: Int, count: Int)] = []
     private var nextSlot = 1, freeSlots: [Int] = [], frames = 0
     private static let kept = 72, chunkPixels = Float(GroundBuilder.chunk * tileSize)
 
@@ -449,7 +470,7 @@ public final class LowPolyRenderer: GameReader {
                 m.shrine(sh)
                 buildings[k] = keep(m)
             }
-            solids.append((buildings[k]!.slot, buildings[k]!.count, buildings[k]!.count, windowed(c.x - r, c.y - r, r * 2, r * 2)))
+            solids.append((buildings[k]!.slot, 0, buildings[k]!.count, buildings[k]!.count, windowed(c.x - r, c.y - r, r * 2, r * 2)))
             addShrine(k)
         }
         for (k, b) in world.bridges.enumerated() {
@@ -464,7 +485,7 @@ public final class LowPolyRenderer: GameReader {
                 m.bridge(b)
                 buildings[id] = keep(m)
             }
-            solids.append((buildings[id]!.slot, buildings[id]!.count, buildings[id]!.count, false))
+            solids.append((buildings[id]!.slot, 0, buildings[id]!.count, buildings[id]!.count, false))
         }
         for (k, site) in world.charms.enumerated() {
             let c = site.tile.center
@@ -477,7 +498,7 @@ public final class LowPolyRenderer: GameReader {
                     m.ruinFloor(p)
                     buildings[id] = keep(m)
                 }
-                solids.append((buildings[id]!.slot, buildings[id]!.count, 0, false))
+                solids.append((buildings[id]!.slot, 0, buildings[id]!.count, 0, false))
             }
             addCharmSite(site)
         }
@@ -497,7 +518,21 @@ public final class LowPolyRenderer: GameReader {
         chunks[at] = c
         if c.ground.count > 0 {
             let s = Self.chunkPixels
-            solids.append((c.ground.slot, c.ground.count, c.standingCorners, windowed(Float(at.x) * s, Float(at.y) * s, s, s)))
+            if windowed(Float(at.x) * s, Float(at.y) * s, s, s) {
+                // Neighbors that are drawn the same way go together.
+                var run = (first: 0, count: 0, glassy: false)
+                func end() { if run.count > 0 { solids.append((c.ground.slot, run.first, run.count, run.count, run.glassy)) } }
+                for p in c.parts {
+                    let glassy = windowed(p.low, p.high)
+                    if glassy != run.glassy {
+                        end()
+                        run = (p.first, 0, glassy)
+                    }
+                    run.count += p.count
+                }
+                end()
+                solids.append((c.ground.slot, c.standingCorners, c.ground.count - c.standingCorners, 0, false))
+            } else { solids.append((c.ground.slot, 0, c.ground.count, c.standingCorners, false)) }
         }
         if c.grass.count > 0 { grasses.append(c.grass) }
         if c.water.count > 0 { waters.append(c.water) }
@@ -527,7 +562,15 @@ public final class LowPolyRenderer: GameReader {
             for x in (at.x * n)..<((at.x + 1) * n) {
                 guard let id = world.prop(Tile(x, y)), world.props[id].tile == Tile(x, y) else { continue }
                 let p = world.props[id]
+                let first = ground.vertices.count
                 stand(p, id, &ground, &c)
+                guard ground.vertices.count > first else { continue }
+                var low = V3(.infinity, .infinity, .infinity), high = V3(-.infinity, -.infinity, -.infinity)
+                for v in ground.vertices[first...] {
+                    low = pointwiseMin(low, V3(v.x, v.y, v.z))
+                    high = pointwiseMax(high, V3(v.x, v.y, v.z))
+                }
+                c.parts.append((first, ground.vertices.count - first, low, high))
             }
         }
         ground.glassy = false

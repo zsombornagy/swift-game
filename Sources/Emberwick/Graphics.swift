@@ -171,7 +171,26 @@ final class Graphics {
     /// the low-poly renderer comes first. Draws into whatever `target` is, 0 being the window.
     func draw(_ view: PixelRenderer, _ world: LowPolyRenderer?, blend: Float, scale: Int, width: Int32, height: Int32, target: UInt32 = 0) {
         let shows = view.interface.looks.shows
-        if shows.triangles, let world { drawScene(world, width: width, height: height, target: target) }
+        if shows.triangles, let world {
+            let w = Int32(world.picture.width), h = Int32(world.picture.height)
+            if w == width && h == height { drawScene(world, width: w, height: h, target: target) } else {
+                fitSmall(w, h)
+                drawScene(world, width: w, height: h, target: small!.smooth)
+                gl.bindFramebuffer(GL.readFramebuffer, small!.smooth)
+                gl.bindFramebuffer(GL.drawFramebuffer, small!.plain)
+                gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, GL.colorBit, UInt32(GL.nearest))
+                gl.bindFramebuffer(GL.framebuffer, target)
+                gl.viewport(0, 0, width, height)
+                gl.disable(GL.depthTest)
+                gl.disable(GL.blend)
+                gl.useProgram(pictures)
+                gl.bindVertexArray(nothing)
+                gl.bindTexture(GL.texture2D, small!.texture)
+                gl.uniform2f(seam, 1e9, 0)
+                gl.uniform4f(place, -1, -1, 1, 1)
+                gl.drawArrays(GL.triangleStrip, 0, 4)
+            }
+        }
         gl.bindFramebuffer(GL.framebuffer, target)
         if !shows.triangles { clear(0, 0, width, height) }
         if shows.pixels {
@@ -191,6 +210,29 @@ final class Graphics {
     }
 
     // MARK: - Triangles
+
+    /// Where the scene is drawn if it is smaller than the view: with several samples a pixel, and then with one.
+    private var small: (smooth: UInt32, plain: UInt32, texture: UInt32, color: UInt32, depth: UInt32, width: Int32, height: Int32)?
+
+    private func fitSmall(_ width: Int32, _ height: Int32) {
+        if let s = small, s.width == width, s.height == height { return }
+        var s = small ?? (gl.make(gl.genFramebuffers), gl.make(gl.genFramebuffers), gl.make(gl.genTextures), gl.make(gl.genRenderbuffers), gl.make(gl.genRenderbuffers), 0, 0)
+        (s.width, s.height) = (width, height)
+        gl.bindFramebuffer(GL.framebuffer, s.smooth)
+        for (buffer, format, place) in [(s.color, GL.rgba8, GL.colorAttachment), (s.depth, GL.depthComponent24, GL.depthAttachment)] {
+            gl.bindRenderbuffer(GL.renderbuffer, buffer)
+            gl.renderbufferStorage(GL.renderbuffer, 4, format, width, height)
+            gl.framebufferRenderbuffer(GL.framebuffer, place, GL.renderbuffer, buffer)
+        }
+        gl.bindFramebuffer(GL.framebuffer, s.plain)
+        gl.bindTexture(GL.texture2D, s.texture)
+        gl.texImage(GL.texture2D, 0, Int32(GL.rgba8), width, height, 0, GL.rgba, GL.unsignedByte, nil)
+        for (what, value) in [(GL.minFilter, GL.linear), (GL.magFilter, GL.linear), (GL.wrapS, GL.clampToEdge), (GL.wrapT, GL.clampToEdge)] {
+            gl.texParameter(GL.texture2D, what, value)
+        }
+        gl.framebufferTexture(GL.framebuffer, GL.colorAttachment, GL.texture2D, s.texture, 0)
+        small = s
+    }
 
     private func take(_ scene: LowPolyRenderer) {
         for (slot, vertices) in scene.takeUploads() {

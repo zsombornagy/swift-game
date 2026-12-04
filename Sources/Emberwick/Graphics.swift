@@ -15,6 +15,8 @@ final class Graphics {
     /// What has a line around it: how deep, and how wide. As large as the view, or twice that.
     private let lines: UInt32, linesUniforms: Int32
     private let edgeDepth: UInt32, edgeKind: UInt32, edgeBuffer: UInt32
+    /// What `Shaders.spreadFragment` found in that. Only as wide as the view.
+    private let spread: UInt32, spreadUniforms: Int32, edgeSpread: UInt32, spreadBuffer: UInt32
     private var edgeSize: (width: Int32, height: Int32) = (0, 0)
     /// Pictures need no vertices, but OpenGL insists on having somewhere to keep them.
     private let nothing: UInt32
@@ -36,9 +38,17 @@ final class Graphics {
         shadows = try gl.program(Shaders.shadowVertex, Shaders.shadowFragment)
         lines = try gl.program(Shaders.linesVertex, Shaders.linesFragment)
         linesUniforms = gl.uniformLocation(lines, "u")
+        spread = try gl.program(Shaders.linesVertex, Shaders.spreadFragment)
+        spreadUniforms = gl.uniformLocation(spread, "u")
+        for p in [lines, spread] {
+            gl.useProgram(p)
+            gl.uniform1i(gl.uniformLocation(p, "edgeDepth"), 1)
+            gl.uniform1i(gl.uniformLocation(p, "edgeKind"), 2)
+        }
         gl.useProgram(lines)
-        gl.uniform1i(gl.uniformLocation(lines, "edgeDepth"), 1)
-        gl.uniform1i(gl.uniformLocation(lines, "edgeKind"), 2)
+        gl.uniform1i(gl.uniformLocation(lines, "edgeSpread"), 3)
+        edgeSpread = gl.make(gl.genTextures)
+        spreadBuffer = gl.make(gl.genFramebuffers)
         edgeDepth = gl.make(gl.genTextures)
         edgeKind = gl.make(gl.genTextures)
         edgeBuffer = gl.make(gl.genFramebuffers)
@@ -217,17 +227,17 @@ final class Graphics {
     }
 
     /// Makes room for the edges in a view of this size.
-    private func fitEdges(_ width: Int32, _ height: Int32) {
+    private func fitEdges(_ view: Int32, _ width: Int32, _ height: Int32) {
         guard edgeSize != (width, height) else { return }
         edgeSize = (width, height)
-        gl.bindFramebuffer(GL.framebuffer, edgeBuffer)
-        for (k, texture) in [edgeDepth, edgeKind].enumerated() {
+        for (k, texture) in [edgeDepth, edgeKind, edgeSpread].enumerated() {
+            gl.bindFramebuffer(GL.framebuffer, k == 2 ? spreadBuffer : edgeBuffer)
             gl.activeTexture(GL.texture0 + 1 + UInt32(k))
             gl.bindTexture(GL.texture2D, texture)
             if k == 0 {
                 gl.texImage(GL.texture2D, 0, Int32(GL.depthComponent24), width, height, 0, GL.depthComponent, GL.unsignedInt, nil)
             } else {
-                gl.texImage(GL.texture2D, 0, Int32(GL.rgba8), width, height, 0, GL.rgba, GL.unsignedByte, nil)
+                gl.texImage(GL.texture2D, 0, Int32(GL.rgba8), k == 2 ? view : width, height, 0, GL.rgba, GL.unsignedByte, nil)
             }
             for (what, value) in [(GL.minFilter, GL.nearest), (GL.magFilter, GL.nearest), (GL.wrapS, GL.clampToEdge), (GL.wrapT, GL.clampToEdge)] {
                 gl.texParameter(GL.texture2D, what, value)
@@ -240,7 +250,7 @@ final class Graphics {
     private func drawScene(_ world: LowPolyRenderer, width: Int32, height: Int32, target: UInt32) {
         take(world)
         let fine = Int32(world.edgeScale)
-        fitEdges(width * fine, height * fine)
+        fitEdges(width, width * fine, height * fine)
         gl.enable(GL.depthTest)
         gl.disable(GL.blend)
         gl.depthMask(1)
@@ -254,6 +264,8 @@ final class Graphics {
         func begin() {
             gl.useProgram(lines)
             gl.uniform4fv(linesUniforms, Int32(Shaders.uniformCount), world.uniforms)
+            gl.useProgram(spread)
+            gl.uniform4fv(spreadUniforms, Int32(Shaders.uniformCount), world.uniforms)
             for s in scenes {
                 gl.useProgram(s.program)
                 gl.uniform4fv(s.uniforms, Int32(Shaders.uniformCount), world.uniforms)
@@ -264,6 +276,15 @@ final class Graphics {
         for d in world.draws {
             if d.pass != pass {
                 if pass == .shadow { begin() }
+                if pass == .edges {
+                    gl.bindFramebuffer(GL.framebuffer, spreadBuffer)
+                    gl.viewport(0, 0, width, height * fine)
+                    gl.disable(GL.depthTest)
+                    gl.useProgram(spread)
+                    gl.bindVertexArray(nothing)
+                    gl.drawArrays(GL.triangles, 0, 3)
+                    gl.enable(GL.depthTest)
+                }
                 // First the edges, and then everything that is seen.
                 if pass == .shadow || pass == .edges {
                     let edges = d.pass == .edges

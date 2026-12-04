@@ -297,55 +297,82 @@ public enum Shaders {
     public static let linesVertex = """
     void main() { gl_Position = vec4(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0, 0.0, 1.0); }
     """
-    /// Looks around every pixel for the nearest thing that has a line as wide as that. The depth of the line is tested against what
-    /// has been drawn, and there every pixel has several depths, so the inner edge of a line is smooth. The outer one fades.
-    public static let linesFragment = """
+    /// What the next two share. Everything is in pixels of the picture of edges, which may have several for each one on the screen:
+    /// `fine` in a row.
+    private static let around = """
     uniform vec4 u[\(Uniforms.count)];
-    const float PI = 3.14159265;
     uniform highp sampler2D edgeDepth;
     uniform sampler2D edgeKind;
     out vec4 result;
     // How far from the viewer.
     float away(float z) { return -0.5333333 * length(u[\(Uniforms.eye)].xyz) / (z * 2.0 - 1.0 - 1.1333333); }
-    // All in pixels of the picture of edges, which may have several for each one on the screen: `fine` in a row.
-    float fine, radius, own, front, most, depth, nearest;
-    vec2 middle;
-    bool rim;
-    void look(vec2 off, bool close) {
-        ivec2 there = ivec2(clamp(middle + off, vec2(0.0), vec2(textureSize(edgeDepth, 0) - 1)));
-        float z = texelFetch(edgeDepth, there, 0).r;
-        if (z >= 1.0) { rim = rim || close; return; }
-        vec2 other = texelFetch(edgeKind, there, 0).rg;
-        float far = away(z), gap = length(vec2(there) + 0.5 - middle);
-        if (close && far - other.g * \(deepest) > front + 0.8) rim = true;
-        float cover = clamp((other.r * radius - gap + 0.5) / fine + 0.5, 0.0, 1.0);
-        if (cover >= 0.5) nearest = min(nearest, z);
-        if (far < front && cover > most) { most = cover; depth = z; }
+    float wide() { return \(lineWidth) * float(textureSize(edgeDepth, 0).y) / (2.0 * \(LowPolyRenderer.lens) * length(u[\(Uniforms.eye)].xyz)); }
+    // Every pixel, or for wide lines every second or third, so that they do not take longer. The closest come first.
+    float apart(float radius) { return max(1.0, floor(radius / 4.0)); }
+    float place(int i, float fine) {
+        float side = (i & 1) == 0 ? 1.0 : -1.0;
+        return fine > 1.0 ? side * (float(i / 2) + 0.5) : side * float((i + 1) / 2);
     }
+    int places(float radius, float fine) { return min(2 * int(ceil((radius + fine * 0.5) / apart(radius))) + 1, 17); }
+
+    """
+    /// To look at everything around a pixel takes far too long in a large window. This looks only to the left and right, and keeps
+    /// what is nearest to the viewer and has a line that reaches here: how wide that is, how far back, and where.
+    public static let spreadFragment = around + """
     void main() {
-        fine = u[\(Uniforms.eye)].w;
-        middle = gl_FragCoord.xy * fine;
-        radius = \(lineWidth) * float(textureSize(edgeDepth, 0).y) / (2.0 * \(LowPolyRenderer.lens) * length(u[\(Uniforms.eye)].xyz));
-        own = texelFetch(edgeDepth, ivec2(middle), 0).r;
-        vec2 kind = texelFetch(edgeKind, ivec2(middle), 0).rg;
-        front = own < 1.0 ? away(own) - kind.g * \(deepest) : 1e9;
-        most = 0.0;
-        depth = 1.0;
-        nearest = own;
-        rim = false;
-        // Every pixel around, or for wide lines every second or third, so that they do not take longer.
-        float apart = max(1.0, floor(radius / 4.0)), end = radius + fine * 0.5;
-        int reach = min(int(ceil(end / apart)), 7);
-        for (int y = -reach; y <= reach; y++) {
-            for (int x = -reach; x <= reach; x++) {
-                vec2 off = (vec2(float(x), float(y)) + (fine > 1.0 ? 0.5 : 0.0)) * apart;
-                float gap = length(off);
-                if (gap <= end + 0.5) look(off, gap < fine * 1.25);
-            }
+        float fine = u[\(Uniforms.eye)].w, radius = wide(), step = apart(radius), nearest = 1e9;
+        vec2 middle = vec2(gl_FragCoord.x * fine, gl_FragCoord.y);
+        int count = places(radius, fine), last = textureSize(edgeDepth, 0).x - 1;
+        result = vec4(0.0);
+        for (int i = 0; i < count; i++) {
+            ivec2 there = ivec2(clamp(int(floor(middle.x + place(i, fine) * step)), 0, last), int(middle.y));
+            float z = texelFetch(edgeDepth, there, 0).r;
+            if (z >= 1.0) continue;
+            // Of one thing, the closest place counts.
+            float far = away(z);
+            if (far > nearest - 2.5) continue;
+            vec2 kind = texelFetch(edgeKind, there, 0).rg;
+            if (abs(float(there.x) + 0.5 - middle.x) > kind.r * radius + fine * 0.5 + 0.5) continue;
+            nearest = far;
+            result = vec4(kind, (float(there.x) - floor(middle.x) + 128.0) / 255.0, 1.0);
+        }
+    }
+    """
+    /// Looks up and down through what that found. The depth of the line is tested against what has been drawn, and there every pixel
+    /// has several depths, so the inner edge of a line is smooth. The outer one fades.
+    public static let linesFragment = around + """
+    uniform sampler2D edgeSpread;
+    void main() {
+        float fine = u[\(Uniforms.eye)].w, radius = wide(), step = apart(radius);
+        vec2 middle = gl_FragCoord.xy * fine;
+        ivec2 here = ivec2(middle), last = textureSize(edgeDepth, 0) - 1;
+        float own = texelFetch(edgeDepth, here, 0).r, front = 1e9, most = 0.0, depth = 1.0, nearest = own;
+        vec2 kind = texelFetch(edgeKind, here, 0).rg;
+        if (own < 1.0) front = away(own) - kind.g * \(deepest);
+        int count = places(radius, fine);
+        for (int i = 0; i < count; i++) {
+            int row = clamp(int(floor(middle.y + place(i, fine) * step)), 0, last.y);
+            vec4 found = texelFetch(edgeSpread, ivec2(int(gl_FragCoord.x), row), 0);
+            if (found.a < 0.5) continue;
+            ivec2 there = ivec2(clamp(here.x + int(floor(found.b * 255.0 + 0.5)) - 128, 0, last.x), row);
+            float cover = clamp((found.r * radius - length(vec2(there) + 0.5 - middle) + 0.5) / fine + 0.5, 0.0, 1.0);
+            if (cover <= 0.0) continue;
+            float z = texelFetch(edgeDepth, there, 0).r;
+            if (cover >= 0.5) nearest = min(nearest, z);
+            if (cover > most && away(z) < front) { most = cover; depth = z; }
         }
         if (most >= 0.5) depth = nearest;
-        // Where a thing covers only part of this pixel, its own line fills the rest.
-        else if (own < 1.0 && rim) { most = clamp(kind.r * radius / fine + 0.5, 0.0, 1.0); depth = nearest; }
+        else if (own < 1.0) {
+            // Where a thing covers only part of this pixel, its own line fills the rest.
+            bool rim = false;
+            for (int i = 0; i < 4; i++) {
+                ivec2 off = (i < 2 ? ivec2(1, 0) : ivec2(0, 1)) * ((i & 1) == 0 ? 1 : -1) * int(fine);
+                ivec2 there = clamp(here + off, ivec2(0), last);
+                float z = texelFetch(edgeDepth, there, 0).r;
+                if (z >= 1.0 || away(z) - texelFetch(edgeKind, there, 0).g * \(deepest) > front + 0.8) rim = true;
+            }
+            if (rim) { most = clamp(kind.r * radius / fine + 0.5, 0.0, 1.0); depth = nearest; }
+        }
         if (most <= 0.0) discard;
         gl_FragDepth = depth;
         result = vec4(vec3(0.02, 0.02, 0.03) * u[\(Uniforms.filter)].rgb, 1.0) * most;

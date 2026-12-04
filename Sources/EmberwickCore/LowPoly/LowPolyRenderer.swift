@@ -152,8 +152,8 @@ public final class LowPolyRenderer: GameReader {
         let at = previousCamera + (camera - previousCamera) * blend
         focus = V3(at.x, relief.height(at) * 0.8, at.y)
         sky = Sky(clock: clock, ambient: ambient, gloom: gloom)
-        // Pixels of a large view are so small that nobody sees their steps, and twice as many would take too much memory.
-        edgeScale = width * height <= 2_400_000 ? 2 : 1
+        // Pixels of a large view are so small that nobody sees their steps, and four times as many would take too long.
+        edgeScale = width * height <= 1_000_000 ? 2 : 1
         draws.removeAll(keepingCapacity: true)
         lamps.removeAll(keepingCapacity: true)
         ring.width = 0

@@ -232,7 +232,10 @@ public enum Shaders {
         } else if (!leaf && dot(n, toEye) < 0.0) n = -n;
 
         float strength = u[\(Uniforms.ambient)].w * 0.50;
-        float direct = strength > 0.01 ? min(max(dot(n, sun), 0.0) / sun.y, 1.35) * sunlight(at, n * (leaf ? 4.0 : 1.0)) : 0.0;
+        float facing = min(max(dot(n, sun), 0.0) / sun.y, 1.35);
+        // Things are light, half light or dark, with soft steps between. On the ground, those would draw lines around the hills.
+        if (!ground) facing = 0.15 + 0.50 * smoothstep(0.30, 0.42, facing) + 0.50 * smoothstep(0.80, 0.92, facing);
+        float direct = strength > 0.01 ? facing * sunlight(at, n * (leaf ? 4.0 : 1.0)) : 0.0;
         float open = 0.76 + 0.26 * dot(n, normalize(vec3(-0.45, 0.85, 0.40)));
         float lit = direct * strength * 2.0 * air.a;
 
@@ -268,6 +271,8 @@ public enum Shaders {
             float rim = pow(1.0 - clamp(dot(n, toEye), 0.0, 1.0), 2.5);
             if (!ground) col += light * rim * (figure ? 0.22 + 0.34 * lit : 0.08 + 0.26 * lit);
         }
+        // Stronger colors, but not in the light of lamps and in the mist.
+        col = max(mix(vec3(lum(col)), col, 1.25), 0.0);
         col += albedo * lamps * u[\(Uniforms.shade)].w * (figure ? 0.62 : 1.0);
         col = mix(col, max(col, albedo * 1.12), glow);
         col = mix(col, mist.rgb, mist.a * (1.0 - glow * 0.7) * (figure ? 0.75 : 1.0));

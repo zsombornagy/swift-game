@@ -98,7 +98,8 @@ The map shows only what you have seen, and next to it how the journey has gone s
 
 ### A bot that finishes the game
 
-The whole game runs without a window, so it can be tested without one. A bot plays it from the title to the ending, with nothing but the buttons that a player has.
+The whole game runs without a window, so it can be tested without one. A bot plays it from the title to the ending, with the buttons that a player has,
+though it knows the whole map from the start.
 Other tests generate hundreds of islands, solve every puzzle, damage saves, and make sure that nothing flickers, blinks or lurches.
 [More about the tests](docs/how-it-works.md#tests-and-a-bot-that-finishes-the-game)
 

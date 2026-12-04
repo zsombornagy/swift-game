@@ -282,8 +282,11 @@ In the code: [`Synth.swift`](../Sources/EmberwickCore/Audio/Synth.swift), [`Soun
 
 ## Tests, and a bot that finishes the game
 
-A bot can play the whole game by itself. It explores, shops, dodges, clears the shrines and beats the king. It has no shortcuts: all it can do is press the
-buttons that a player has, and it needs a moment to notice a monster, as a person does.
+A bot can play the whole game by itself. It shops, dodges, clears the shrines and beats the king. It can only press the buttons that a player has, and it
+needs a moment to notice a monster, as a person does.
+
+But it does not explore. It knows the whole map from the start, with every shrine and every hidden trader, and always goes to the nearest shrine that is
+left. It is there to show that an island can be finished and how hard the fights are, not how easily a person finds the way.
 
 To find its way, it counts how many steps every tile is away from where it wants to go. Then it keeps walking to a neighboring tile with a smaller
 number. In this picture it wants to go to a shrine. Yellow tiles are close to it, blue ones are far away, and each stripe is five steps wide:

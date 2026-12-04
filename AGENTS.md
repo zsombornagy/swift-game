@@ -16,13 +16,14 @@ to get wrong and what no test or compiler would tell you.
 - Saves and themes come from outside. Whatever is in one, the game must not crash. Keep old saves readable: add lines, and do
   not change what existing ones mean.
 
-## How it must look
+## What looks broken in any style
+
+The style itself is an experiment, and no rule. `docs/how-it-works.md` describes the present one. Change that text when the style changes.
 
 - No dithering, no screen shake, and no flicker or shimmer while the camera moves.
 - Nothing blinks in and out of existence: not text, not markers, not the player after a hit. Use smooth movement instead.
 - Compute light, shadow, fog and water at fixed world positions, never screen positions.
-- In 3D the ground is smooth and calm, and only people and monsters have an outline, so that they stand out. Facets are for things.
-- Plants, people and monsters are covered in small overlapping pieces (`crown`, `coat` and `drape`), never smooth balls.
+- Whatever the style, people and monsters must be easy to see in front of everything else.
 - No two faces of different colors in one plane, or they flicker. `testNothingFlickers` looks for them: add new models to it.
 - Anything that follows something in the world goes on a world layer. The interface layer moves in whole pixels, so it
   would visibly shake there.

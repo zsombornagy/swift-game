@@ -185,7 +185,11 @@ struct GroundBuilder {
 
     private func kind(_ x: Float, _ z: Float) -> Ground {
         let k = painter.kind(world, Int(x.rounded(.down)), Int(z.rounded(.down)))
-        return k == .water ? .sand : k
+        guard k == .water else { return k }
+        // The land goes on to the edge, and only a beach has sand there.
+        let t = Tile(Int(x.rounded(.down)) >> 4, Int(z.rounded(.down)) >> 4)
+        for dy in -1...1 { for dx in -1...1 where world.ground(Tile(t.x + dx, t.y + dy)) == .sand { return .sand } }
+        return world.biome(t).ground
     }
 
     /// Where one kind of ground ends between two corners. The same from both sides, or there would be cracks.
@@ -226,11 +230,29 @@ struct GroundBuilder {
         }
     }
 
-    /// What leads down into the water, and the bed of it.
+    /// What leads down into the water, and the bed of it: dark earth below the turf, and smooth like the rest of the ground.
     private func bank(_ a: Corner, _ b: Corner, _ c: Corner, _ ground: inout Mesh) {
-        let m = (a.at + b.at + c.at) * (1 / 3)
-        let bed = Self.beds[world.biome(Tile(Int(m.x.rounded(.down)) >> 4, Int(m.z.rounded(.down)) >> 4)).rawValue]
-        ground.triangle(a.at, b.at, c.at, bed[m.y > -9 ? 0 : m.y > -17 ? 1 : 2])
+        func put(_ p: Corner) -> Mesh.Soft {
+            let x = Int(p.at.x.rounded(.down)), z = Int(p.at.z.rounded(.down))
+            let t = Tile(x >> 4, z >> 4), land = world.biome(t), bed = Self.beds[land.rawValue]
+            guard p.wet else { return (p.at, V3(0, 1, 0), Self.banks[Int(p.kind.rawValue)]) }
+            let deep = clamp((-13 - p.at.y) / 14, 0, 1)
+            let below = deep < 0.5 ? bed[0].mixed(bed[1], deep * 2) : bed[1].mixed(bed[2], deep * 2 - 1)
+            // Right below the edge it is half earth.
+            return (p.at, V3(0, 1, 0), below.mixed(Self.banks[Int(land.ground.rawValue)], world.contains(t) && world.sea[t] ? 0 : 0.6 * (1 - deep)))
+        }
+        ground.soft(put(a), put(b), put(c))
+    }
+    /// The earth of every kind of ground where it breaks off, in the order of `Ground`.
+    private static let banks: [Paint] = Ground.allCases.map { k in
+        switch k {
+        case .water, .sand: Paint("j").mixed(Paint("t"), 0.25)
+        case .meadow, .path, .plank: Paint("t").mixed(Paint("b"), 0.4)
+        case .autumn: Paint("b")
+        case .fen: Paint("M").mixed(Paint("b"), 0.4)
+        case .snow: Paint("X")
+        case .stone: Paint("N")
+        }
     }
 
     /// Large, soft patches a little lighter or darker. Detail is left to what stands on the ground.

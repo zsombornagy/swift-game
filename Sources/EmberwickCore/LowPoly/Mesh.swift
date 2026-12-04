@@ -281,7 +281,7 @@ struct Mesh {
                 let last = ramp[ramp.count - 1]
                 var others: [Ball] = []
                 for (i, o) in parts.enumerated() where i != k { others.append(o.0) }
-                blob(ball.at, ball.reach * 0.97, [ramp[0] * 0.45, ramp[0] * 0.65, ramp[0], ramp[1], ramp[2], last], seed: seed + k, lumps: 0.20, detail: 3,
+                blob(ball.at, ball.reach * 0.97, [ramp[0] * 0.45, ramp[0] * 0.65, ramp[0], ramp[1], ramp[2], last], seed: seed + k, lumps: 0.20, detail: 2,
                      others: others)
             } else {
                 blob(ball.at, ball.reach * 0.88, [ramp[0] * 0.62, ramp[0] * 0.80, ramp[min(1, ramp.count - 1)] * 0.85], seed: seed + k, lumps: 0.12, detail: 2)
@@ -297,11 +297,11 @@ struct Mesh {
                 var buried = false
                 for (i, o) in parts.enumerated() where i != k {
                     let q: V3 = (p - o.0.at) / o.0.reach
-                    if q.dot(q) < 0.72 { buried = true }
+                    if q.dot(q) < (clumps ? 1.08 : 0.72) { buried = true }
                 }
                 if buried { continue }
                 let out = (dir / r).unit, placedOut = (pose(out) - pose.o).unit
-                if placedOut.dot(LowPolyRenderer.back) < -0.45 { continue }
+                if placedOut.dot(LowPolyRenderer.back) < (clumps ? -0.15 : -0.45) { continue }
                 // It hangs: outward, down, and a little to one side.
                 let side = out.cross(abs(out.y) > 0.95 ? V3(1, 0, 0) : V3(0, 1, 0)).unit, down = side.cross(out)
                 let turn = (h3 - 0.5) * (clumps ? 0.9 : 3.4), flow: V3 = down * -cos(turn) + side * sin(turn)

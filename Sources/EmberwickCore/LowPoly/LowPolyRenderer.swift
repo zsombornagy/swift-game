@@ -87,8 +87,8 @@ public final class LowPolyRenderer: GameReader {
     static let right = V3(1, 0, 0), up = V3(0, cos(pitch), -sin(pitch)), back = V3(0, sin(pitch), cos(pitch))
 
     /// Meadow, autumn, fen and snow.
-    private static let shadeByDay = [V3(0.075, 0.190, 0.300), V3(0.235, 0.095, 0.235), V3(0.045, 0.165, 0.190), V3(0.190, 0.260, 0.480)]
-    private static let lightByDay = [V3(1.00, 0.930, 0.720), V3(1.00, 0.780, 0.500), V3(0.840, 0.930, 0.620), V3(1.00, 0.900, 0.860)]
+    private static let shadeByDay = [V3(0.075, 0.190, 0.300), V3(0.165, 0.095, 0.265), V3(0.045, 0.165, 0.190), V3(0.190, 0.260, 0.480)]
+    private static let lightByDay = [V3(1.00, 0.930, 0.720), V3(1.00, 0.860, 0.600), V3(0.840, 0.930, 0.620), V3(1.00, 0.900, 0.860)]
     private static let shadeAtNight = [V3(0.030, 0.060, 0.150), V3(0.095, 0.035, 0.135), V3(0.015, 0.075, 0.095), V3(0.060, 0.085, 0.215)]
     private static let lightAtNight = [V3(0.300, 0.440, 0.700), V3(0.500, 0.330, 0.620), V3(0.230, 0.520, 0.500), V3(0.480, 0.600, 0.900)]
 

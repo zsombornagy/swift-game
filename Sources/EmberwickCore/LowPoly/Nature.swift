@@ -14,27 +14,27 @@ extension Mesh {
         switch p.biome {
         case .meadow:
             switch v {
-            case 0...3: broadleaf(Paint.ramp(["GhwH", "Ghwl", "Gh2H", "hwHl"][v]), seed, clumps: true)
-            case 4, 5: broadleaf(Paint.ramp("Ghwl"), seed, fruit: Paint(v == 4 ? "R" : "W"), clumps: true)
-            case 6, 7: oak(Paint.ramp(v == 6 ? "GhwH" : "Gh2H"), seed, clumps: true)
-            case 8, 9: birch(Paint.ramp("hwHl"), seed, clumps: true)
+            case 0...3: broadleaf(Paint.ramp(["GhwH", "Ghwl", "Gh2H", "hwHl"][v]), seed)
+            case 4, 5: broadleaf(Paint.ramp("Ghwl"), seed, fruit: Paint(v == 4 ? "R" : "W"))
+            case 6, 7: oak(Paint.ramp(v == 6 ? "GhwH" : "Gh2H"), seed)
+            case 8, 9: birch(Paint.ramp("hwHl"), seed)
             case 10: poplar(Paint.ramp("GhwH"), seed)
-            default: sapling(Paint.ramp("hwHl"), seed, clumps: true)
+            default: sapling(Paint.ramp("hwHl"), seed)
             }
         case .autumn:
             switch v {
-            case 0...5: broadleaf(Paint.ramp(["roOy", "RPOy", "aAey", "roOe", "rRPO", "oOyY"][v]), seed)
+            case 0...5: broadleaf(Paint.ramp(["roOy", "rRPO", "aAey", "roOO", "rRRP", "oOyy"][v]), seed)
             case 6, 7: oak(Paint.ramp(v == 6 ? "roOy" : "aAey"), seed)
             case 8, 9: birch(Paint.ramp(v == 8 ? "oOyY" : "AeyY"), seed)
             case 10: sapling(Paint.ramp("roOy"), seed)
-            default: bare(Paint("d"), Paint("b"), Paint.ramp("oO"), seed)
+            default: bare(Paint("d"), Paint("b"), Paint.ramp("roO"), seed)
             }
         case .fen:
             switch v {
             case 0...5: willow(Paint.ramp(["mMqQ", "GMqQ", "mGMq", "mMqQ", "GMqQ", "MqQe"][v]), seed)
             case 6, 7: oak(Paint.ramp("mMqQ"), seed)
             case 8: sapling(Paint.ramp("mMqQ"), seed)
-            default: bare(Paint("k"), Paint("n"), Paint.ramp("Mq"), seed)
+            default: bare(Paint("k"), Paint("n"), Paint.ramp("mMq"), seed)
             }
         case .snow:
             switch v {
@@ -42,7 +42,7 @@ extension Mesh {
             case 6, 7: pine(seed, snow: false, 1)
             case 8, 9: pine(seed, snow: true, 0.68)
             case 10: birch(Paint.ramp("xXXW"), seed)
-            default: bare(Paint("d"), Paint("b"), Paint.ramp("XW"), seed)
+            default: bare(Paint("d"), Paint("b"), Paint.ramp("xXW"), seed)
             }
         }
         wind = 0
@@ -76,34 +76,24 @@ extension Mesh {
         clumps(balls, ramp, seed: seed)
     }
 
-    private mutating func broadleaf(_ ramp: [Paint], _ seed: Int, fruit: Paint? = nil, clumps: Bool = false) {
+    private mutating func broadleaf(_ ramp: [Paint], _ seed: Int, fruit: Paint? = nil) {
         trunk(3, 22)
-        if clumps {
-            heap([Ring(1, 41, 0, 7.8, 6.6), Ring(3, 34.5, 6.2, 7.8, 6.6), Ring(5, 26.5, 8.5, 7.6, 6.8, lift: 2)], ramp, seed)
-        } else {
-            let light = Array(ramp.dropFirst())
-            crown([((V3(0, 29, 0), V3(14, 11.5, 14)), ramp), ((V3(-3, 38, 2), V3(10.5, 9, 10.5)), light), ((V3(8, 27, 6), V3(8, 7, 8)), ramp),
-                     ((V3(-9, 28, 6), V3(6.5, 6, 6.5)), ramp)], seed: seed)
-        }
+        heap([Ring(1, 41, 0, 7.8, 6.6), Ring(3, 34.5, 6.2, 7.8, 6.6), Ring(5, 26.5, 8.5, 7.6, 6.8, lift: 2)], ramp, seed)
         guard let fruit else { return }
         for k in 0..<9 {
-            let a = Float(k) * 2.4, h = Float((k * 5) % 9), out: Float = clumps ? 15.4 - h * 0.15 : 13.6
+            let a = Float(k) * 2.4, h = Float((k * 5) % 9), out: Float = 15.4 - h * 0.15
             blob(V3(sin(a) * out, 24 + h * 1.6, cos(a) * out), 1.5, [fruit * 0.85, fruit], lumps: 0, detail: 1)
         }
     }
 
-    private mutating func oak(_ ramp: [Paint], _ seed: Int, clumps: Bool = false) {
+    private mutating func oak(_ ramp: [Paint], _ seed: Int) {
         trunk(4.2, 24)
         beam(V3(0, 18, 0), V3(-12, 30, 2), 2, 1.2, Paint("b"))
         beam(V3(0, 18, 0), V3(12, 31, -2), 2, 1.2, Paint("b"))
-        if clumps {
-            return heap([Ring(1, 46, 0, 9, 7), Ring(4, 39.5, 9.5, 8.8, 7.4, flat: 0.8), Ring(6, 31, 15, 8.8, 7.6, lift: 2, flat: 0.7)], ramp, seed)
-        }
-        crown([((V3(0, 34, 0), V3(17, 12, 16)), ramp), ((V3(-13, 31, 3), V3(10, 8.5, 10)), ramp), ((V3(13, 33, -2), V3(11, 9, 10)), ramp),
-                 ((V3(1, 45, 0), V3(11, 8, 11)), Array(ramp.dropFirst()))], seed: seed)
+        heap([Ring(1, 46, 0, 9, 7), Ring(4, 39.5, 9.5, 8.8, 7.4, flat: 0.8), Ring(6, 31, 15, 8.8, 7.6, lift: 2, flat: 0.7)], ramp, seed)
     }
 
-    private mutating func birch(_ ramp: [Paint], _ seed: Int, clumps: Bool = false) {
+    private mutating func birch(_ ramp: [Paint], _ seed: Int) {
         for (x, lean, high) in [(Float(-1.6), Float(-3), Float(31)), (2.2, 4, 26)] {
             beam(V3(x, -2, 0), V3(x + lean, high, 0), 1.5, 1, sides: 8, Paint("S"))
             for k in 0..<3 {
@@ -111,11 +101,7 @@ extension Mesh {
                 block(V3(x + lean * t, high * t, 0), V3(1.5, 0.6, 1.5), Paint("k"))
             }
         }
-        if clumps {
-            return heap([Ring(1, 42, -0.5, 5.6, 5.6), Ring(2, 35.5, 3.6, 6.2, 5.8), Ring(3, 28, 5, 6, 5.6, lift: 2)], ramp, seed)
-        }
-        crown([((V3(-3, 33, 0), V3(8, 10, 8)), ramp), ((V3(5, 28, 2), V3(7, 8, 7)), ramp), ((V3(0, 41, -1), V3(6, 7, 6)), Array(ramp.dropFirst()))],
-              seed: seed)
+        heap([Ring(1, 42, -0.5, 5.6, 5.6), Ring(2, 35.5, 3.6, 6.2, 5.8), Ring(3, 28, 5, 6, 5.6, lift: 2)], ramp, seed)
     }
 
     private mutating func poplar(_ ramp: [Paint], _ seed: Int) {
@@ -124,10 +110,9 @@ extension Mesh {
              ramp, seed)
     }
 
-    private mutating func sapling(_ ramp: [Paint], _ seed: Int, clumps: Bool = false) {
+    private mutating func sapling(_ ramp: [Paint], _ seed: Int) {
         trunk(1.6, 14)
-        if clumps { return heap([Ring(1, 23.5, 0, 4.8, 4.4), Ring(3, 16.5, 3.6, 4.8, 4.6, lift: 1)], ramp, seed) }
-        crown([((V3(0, 17, 0), V3(7.5, 7, 7.5)), ramp), ((V3(1, 23, 0), V3(5, 5, 5)), Array(ramp.dropFirst()))], seed: seed, size: 3.8)
+        heap([Ring(1, 23.5, 0, 4.8, 4.4), Ring(3, 16.5, 3.6, 4.8, 4.6, lift: 1)], ramp, seed)
     }
 
     /// Dead, with forking branches and a few clinging tufts.
@@ -141,29 +126,20 @@ extension Mesh {
             let tip = mid + V3(sin(a + 0.8) * 5, 9, cos(a + 0.8) * 5), side = mid + V3(sin(a - 0.9) * 7, 4, cos(a - 0.9) * 7)
             beam(mid, tip, 1.1, 0.3, dark)
             beam(mid, side, 0.9, 0.3, light)
-            if k % 2 == 0 { crown([((tip, V3(2.6, 2.4, 2.6)), tuft)], seed: seed + k, size: 2.8) }
+            if k % 2 == 0 { clumps([(tip, V3(3.2, 2.9, 3.2))], tuft, seed: seed + k) }
         }
     }
 
     private mutating func willow(_ ramp: [Paint], _ seed: Int) {
         trunk(3.8, 28, Paint("d").mixed(Paint("n"), 0.3))
-        crown([((V3(0, 36, 0), V3(16, 9, 16)), ramp), ((V3(2, 42, 0), V3(9, 6, 9)), Array(ramp.dropFirst()))], seed: seed)
-        // Curtains of leaves hang almost to the ground.
-        line = 0.25
-        let n = 26
-        for k in 0..<n {
-            let a = Float(k) / Float(n) * 2 * .pi, b = a + 0.25, r: Float = 14.5, h = Float((k * 7 + seed) % 5)
-            let low: Float = 13 + h * 2.2
-            let p = V3(sin(a) * r, 36, cos(a) * r), q = V3(sin(b) * r, 36, cos(b) * r)
-            let end = V3(sin(a + 0.12) * (r + 2.5), low, cos(a + 0.12) * (r + 2.5))
-            let was = (wind, calm)
-            // These swing at the lower end.
-            wind = 0.02
-            calm = 0
-            triangle(p, end, q, ramp[k % 3])
-            (wind, calm) = was
+        // Wide and flat on top, with long bunches that hang almost to the ground.
+        heap([Ring(1, 44, 0, 9.5, 6), Ring(5, 38, 9.5, 8.4, 6.2, lift: 1)], ramp, seed)
+        var bunches: [Ball] = []
+        for k in 0..<9 {
+            let a = (Float(k) + 0.5) / 9 * 2 * .pi, long: Float = 9 + Float((k * 5 + seed) % 4) * 1.3
+            bunches.append((V3(sin(a) * 14, 36 - long, cos(a) * 14), V3(4.6, long, 4.6)))
         }
-        line = 1
+        clumps(bunches, ramp, seed: seed + 20)
     }
 
     private mutating func pine(_ seed: Int, snow: Bool, _ k: Float) {
@@ -177,8 +153,8 @@ extension Mesh {
             boughs(from: low, to: high, r, green[min(2, t)].mixed(Paint("h"), 0.12 * Float(t)), spin: spin)
             // Snow lies on the upper part of every tier.
             if snow {
-                let cut: Float = t == 3 ? 0.35 : 0.55, rr: Float = r * (1 - cut) + 0.5
-                post(0, 0, from: low + (high - low) * cut, to: high + 0.9, rr, 0.3, sides: 12, Paint(t == 3 ? "W" : "Z"), spin: spin)
+                let cut: Float = t == 3 ? 0.30 : 0.27
+                boughs(from: low + (high - low) * cut, to: high + 0.9, r * (1 - cut) + 1.1, Paint("W"), spin: spin)
             }
         }
         pose = was
@@ -201,14 +177,8 @@ extension Mesh {
         pose = pose.turned(Float(p.look % 600) / 100)
         wind = 0.02
         calm = 2
-        var parts: [(Ball, [Paint])] = [((V3(-1, 5, 0), V3(7, 6, 6.5)), ramp)]
-        if v % 3 != 1 { parts.append(((V3(5, 3.6, 1), V3(4.8, 4.4, 4.6)), ramp)) }
-        if p.biome == .meadow {
-            let more = v % 3 != 1
-            heap([Ring(1, 7.6, 0, 4.8, 4.2), Ring(more ? 5 : 4, 4, more ? 4.4 : 3.4, 4.2, 3.8, flat: 0.85)], ramp, seed, at: V3(more ? 0.5 : -1, 0, 0))
-        } else {
-            crown(parts, seed: seed, size: 3.4)
-        }
+        let more = v % 3 != 1
+        heap([Ring(1, 7.6, 0, 4.8, 4.2), Ring(more ? 5 : 4, 4, more ? 4.4 : 3.4, 4.2, 3.8, flat: 0.85)], ramp, seed, at: V3(more ? 0.5 : -1, 0, 0))
         if v == 0 || v == 4 {
             let berry = Paint(p.biome == .snow ? "R" : v == 0 ? "P" : p.biome == .fen ? "V" : "Y")
             for k in 0..<7 {

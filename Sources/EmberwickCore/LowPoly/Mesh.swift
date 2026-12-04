@@ -273,53 +273,6 @@ struct Mesh {
         }
     }
 
-    /// A crown of leaves: a dark inside, and many small leaves on it that stick out at the rim. `size` is how long one is.
-    mutating func crown(_ parts: [(Ball, [Paint])], seed: Int, size: Float = 4.6) {
-        var low = parts[0].0.at - parts[0].0.reach, high = parts[0].0.at + parts[0].0.reach
-        for p in parts { low = pointwiseMin(low, p.0.at - p.0.reach); high = pointwiseMax(high, p.0.at + p.0.reach) }
-        let middle = (low + high) * 0.5, half = (high - low) * 0.5
-        let was = material
-        let drawn = line
-        material = .leaf
-        // Loose leaves would be a scribble.
-        line *= 0.35
-        for (k, (ball, ramp)) in parts.enumerated() {
-            blob(ball.at, ball.reach * 0.88, [ramp[0] * 0.62, ramp[0] * 0.80, ramp[min(1, ramp.count - 1)] * 0.85], seed: seed + k, lumps: 0.12, detail: 2)
-            let r = ball.reach, n = max(16, Int((r.x * r.y + r.y * r.z + r.z * r.x) * 4.19 / (size * size * 0.50)))
-            for j in 0..<n {
-                // Evenly around a ball, and then a little off.
-                let h = Mesh.scatter(seed * 31 + k * 7 + 5, j), h1 = Float(h & 255) / 255, h2 = Float(h >> 8 & 255) / 255, h3 = Float(h >> 16 & 255) / 255
-                let y = 1 - 2 * (Float(j) + 0.5) / Float(n)
-                guard y > -0.75 else { continue }
-                let a = Float(j) * 2.399963 + h1 * 0.5, flat = (1 - y * y).squareRoot(), dir = V3(sin(a) * flat, y, cos(a) * flat)
-                let p: V3 = ball.at + dir * r * (0.90 + h2 * 0.16)
-                var buried = false
-                for (i, o) in parts.enumerated() where i != k {
-                    let q: V3 = (p - o.0.at) / o.0.reach
-                    if q.dot(q) < 0.72 { buried = true }
-                }
-                if buried { continue }
-                let out = (dir / r).unit, placedOut = (pose(out) - pose.o).unit
-                if placedOut.dot(LowPolyRenderer.back) < -0.45 { continue }
-                // It hangs: outward, down, and a little to one side.
-                let side = out.cross(abs(out.y) > 0.95 ? V3(1, 0, 0) : V3(0, 1, 0)).unit, down = side.cross(out)
-                let turn = (h3 - 0.5) * 3.4, flow: V3 = down * -cos(turn) + side * sin(turn)
-                let along: V3 = (flow + out * (0.15 + 0.55 * h1)).unit, across = along.cross(out).unit
-                let long = size * (0.75 + 0.5 * h2), wide = long * 0.36
-                let round = ((p - middle) / half + out * 0.7).unit, normal = (pose(round) - pose.o).unit
-                let t = clamp(((p.y - low.y) / (high.y - low.y)) * 0.80 + h3 * 0.32 - 0.06, 0, 0.999)
-                let tone = packed(ramp[Int(t * Float(ramp.count))] * (0.90 + 0.18 * h1))
-                let foot = p - along * (long * 0.4), tip = p + along * (long * 0.6), l = p - across * wide, m = p + across * wide
-                for v in [foot, l, tip, foot, tip, m] {
-                    let w = pose(v)
-                    vertices.append(Vertex(x: w.x, y: w.y, z: w.z, nx: normal.x, ny: normal.y, nz: normal.z, color: tone, extra: extra(v.y, glassy ? 0.51 + 0.49 * line : outline)))
-                }
-            }
-        }
-        material = was
-        line = drawn
-    }
-
     /// A crown of smooth clumps, each with a scalloped edge below. They have to be as deep as they are wide.
     ///
     /// The viewer never turns, so every clump is a dome that faces them, with most corners where its edge is seen.

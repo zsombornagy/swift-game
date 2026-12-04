@@ -86,10 +86,14 @@ struct GroundBuilder {
     let relief: Relief
     let painter: GroundPainter
     private let noise = Noise(seed: 60606)
-    private static let tones: [(Paint, Paint, Paint)] = [
+    private static let tones: [(Paint, Paint, Paint)] = ([
         // Darker, as it is, and lighter, in the order of `Ground`.
         ("j", "j", "J"), ("j", "J", "J"), ("h", "2", "w"), ("a", "3", "A"), ("M", "4", "q"), ("X", "5", "Z"), ("a", "6", "6"), ("N", "N", "s"), ("6", "6", "6"),
-    ].map { (Paint($0.0), Paint($0.1), Paint($0.2)) }
+    ] as [(Character, Character, Character)]).enumerated().map { k, t in
+        // Dry, greenish grass under orange trees, or they would not stand out from it.
+        func paint(_ key: Character) -> Paint { k == Int(Ground.autumn.rawValue) ? Paint(key).mixed(Paint("Q"), 0.55) : Paint(key) }
+        return (paint(t.0), paint(t.1), paint(t.2))
+    }
     private struct Corner { var at: V3, normal: V3, kind: Ground, wet: Bool }
     private static let beds = ["jtn", "jtn", "QMm", "Xxu"].map { Paint.ramp($0) }
 
@@ -247,7 +251,11 @@ struct GroundBuilder {
 
         init(_ theme: Theme) {
             let stops = Water.stops(theme)
-            clear = stops.clear.map { Paint($0) }
+            // More of a teal than in the pixel art, whose blue turns gray in this light.
+            clear = stops.clear.enumerated().map { k, c in
+                // What a theme chose stays as it is.
+                theme.water[Water.colors[k].name] == nil ? Paint(c).mixed(Paint(30, 150, 160), 0.42) : Paint(c)
+            }
             murky = stops.murky.map { Paint($0) }
             icy = stops.icy.map { Paint($0) }
         }
